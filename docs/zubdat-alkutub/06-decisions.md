@@ -1682,3 +1682,8 @@
 ## 2026-11-28 — فحص النطق بنموذج large-v3
 
 - يسري هنا قرار فحص النطق المحلي بنموذج whisper «large-v3» (التعريف في سجل «بالإسلام»، `src/voice/pronunciation/whisperTool.ts`).
+
+## 2026-11-29 — نسخ محرر المحتوى (٢٨ نوفمبر): 014–020
+
+- **014–020 جديدة** (`014-al-muwatta-al-eidayn` و`015-muqaddima-2` و`016-al-muwatta-husn-al-khuluq` و`017-muqaddima-3` و`018-al-muwatta-al-kalam` و`019-muqaddima-4` و`020-muqaddima-5`، أسماء خطة العشرين)، بسلسلتي «الموطأ» (`muwatta`) و«المقدمة» (`muqaddima`)، بنسخة المحرر كما هي؛ خانات الأسابيع ١٤–٢٠ أُضيفت إلى `stock.json` (والأسبوع ٩ التجميعي كما هو)، وبنودها في الدفعتين ٣٤ و٣٥.
+- **الأداة:** `npx bal -c <القناة> editor-apply <ملف المحرر> [--write]` (`src/editorial/applyEditorFile.ts`، الخريطة: «تطبيق ملف محرر المحتوى»): تقسيم حتمي لأقسام ملف المحرر الثمانية إلى `script.md` (كلامه بحروفه، والصيغة وحدها تتغيّر؛ نص الآية من Tanzil بمرجعه وحده) و`research.md` و`scenes.md` (كل صف «بالكلمات وحدها» حتى يُعتمد قالب، D228) و`publish.draft.json` (الشورتس بصيغة D241 للمسودات) و`pronunciation-list.md` (لا يُولَّد منه `tashkeel.md`؛ التشكيل بتبادل D254 بمعيار المالك الانتقائي «ج» وضبط الوقف) و`scholarly-items.md`، ومرور المحرر في `editor-review.json`. ودفعات المراجعة العلمية من القسم ٨: `scripts/editor-scholarly-batches.mts`. أداة لا قاعدة، فلا رقم قرار جديد. `tests/editor-apply.test.ts`.
