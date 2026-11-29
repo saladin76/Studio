@@ -35,6 +35,7 @@ import type { ChannelInfo } from "../channel/types";
 import { ShortTitleStill } from "./scenes/ShortTitle";
 import { DESK_STILLS, ReaderDeskBoard } from "./zubdat/desk/ReaderDeskBoard";
 import { PM_STILLS, PlaceMapBoard } from "./dafatir/prophets/PlaceMapBoard";
+import { VB_STILLS, VerticalNotebookBoard } from "./dafatir/vertical/VerticalNotebookBoard";
 
 /** نماذج أساليب بديلة (أساس اقتراحات الستوري بورد قبل اعتماد أسلوب الحلقة). */
 const styleDemos = { silhouette: SilhouetteDemo, "flat-modern": FlatModernDemo, "paper-cut": PaperCutDemo, isometric: IsometricDemo } as const;
@@ -157,6 +158,8 @@ export const RemotionRoot: React.FC = () => (
     {DESK_STILLS.map((s) => <Still key={s.id} id={s.id} component={ReaderDeskBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* D251: ستوري بورد «الخريطة الحيّة» و«المكان والنور» (دفاتر الزمن) — صور للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
     {PM_STILLS.map((s) => <Still key={s.id} id={s.id} component={PlaceMapBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {/* D243 + D228: ستوري بورد النسخة العمودية لدفاتر الزمن (ثلاثة اتجاهات على ستة مشاهد من 002) — 1080×1920 للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
+    {VB_STILLS.map((s) => <Still key={s.id} id={s.id} component={VerticalNotebookBoard} {...sizes.portrait} defaultProps={s.props} />)}
     <Still id="thumbnail" component={Thumbnail} width={1280} height={720} defaultProps={{ themeId: "paper" as const, title: "لماذا نؤجّل ما نعرف أنه مهم؟", highlight: "نعرف أنه مهم", element: "hourglass-patience" }} />
     {/* نسخة المراجعة البصرية (الأمر 014): بملء الإطار، بلا صوت، ولا تُنشر */}
     <Composition id="review-014-landscape" component={ReviewReel014} durationInFrames={review014Frames()} fps={config.video.fps} {...sizes.landscape} defaultProps={{ orientation: "landscape" as const }} />
