@@ -172,6 +172,7 @@ S=/Volumes/bal-share
 npx bal storyboard-stills zubdat-desk --share $S          # من نسخة فيها الكود مدفوعًا (commit على GitHub)
 npx bal worker-status --share $S
 npx bal storyboard-stills-collect zubdat-desk --share $S  # إلى ~/Desktop/للمراجعة/ستوري-بورد/زبدة-مكتب-القارئ/
+# المجموعات المسجَّلة: zubdat-desk (D247)، وzubdat-ink («الحبر العصري»، D255) إلى ستوري-بورد/زبدة-الحبر-العصري/
 ```
 
 - **الإصدار 3** بغلاف الإصدار 2 نفسه، فيأخذها العامل الجاري بلا إعادة تشغيل؛ والفحص الكامل في العملية الفرعية بكود commit المهمة: مجموعة مسجَّلة في `STORYBOARD_SETS` وتكوينات `storyboard-` منها وحدها، صور ثابتة (Still) بأبعاد المجموعة.
