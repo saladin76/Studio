@@ -11,14 +11,17 @@ import { useSceneFrame, clamp } from "./motion";
 import { estimateTimings } from "./timing";
 import { eventArrivals } from "./Timeline";
 import type { SceneBase, StringFields } from "./types";
+import { routePolicy } from "../../geo/routeDocumented";
 
 /**
  * «الخريطة المتحركة»: خريطة حقيقية (Natural Earth) لمنطقة الأحداث تُضبط على الأماكن المذكورة،
  * ومسار يُرسم من مكان إلى مكان وعليه رمز يتحرك (قافلة، جيش، سفينة)، والدبابيس تسقط حين يصلها المسار.
  * أسلوبان بألوان «دفتر الأفق»: رَقّ بالحبر البني وشريط التاريخ الأحمر، أو غسق بالرملي وشمس الغروب.
  * كل مكان يظهر ويصله المسار وقت نطق اسمه.
+ * D253: في سياق نبي أو صحابي يُكتب `routeDocumented` (full/partial/none): غير الموثَّق أماكن بلا خط (وطلب الخط مرفوض)،
+ * والجزئي يُوسم «تقريبي»، ولا رمز يتحرك على المسار في الثلاثة (src/geo/routeDocumented.ts).
  */
-export type MapJourneyProps = SceneBase & StringFields<"title" | "places" | "mode" | "mover" | "look" | "rivers" | "zoom">;
+export type MapJourneyProps = SceneBase & StringFields<"title" | "places" | "mode" | "mover" | "look" | "rivers" | "zoom" | "routeDocumented">;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const landGeo = feature(land50 as any, (land50 as any).objects.land) as unknown as GeoJSON.FeatureCollection;
@@ -120,10 +123,11 @@ export const MapJourney: React.FC<MapJourneyProps> = (props) => {
   const target: [number, number] = frame < firstAt ? pull(first, interpolate(frame, [0, firstAt], [0, 0.85], ease)) : frame < lastAt ? pull(head, 0.85) : pull(head, interpolate(frame, [lastAt + 6, Math.max(lastAt + 30, durationInFrames - 4)], [0.85, 0], ease));
   const [fx, fy] = zoom === "off" ? [W / 2, H / 2] : target;
   const titleIn = interpolate(frame, [0, 14], [0, 1], clamp);
-  const route = mode !== "points";
+  const policy = routePolicy(props.routeDocumented, mode !== "points", title ? `مسار «${title}»` : "المسار");
+  const route = policy.path;
 
   const moverIcon = (() => {
-    if (!route || mover === "none" || !geo.route.length || prog <= 0 || prog >= 1) return null;
+    if (!route || !policy.mover || mover === "none" || !geo.route.length || prog <= 0 || prog >= 1) return null;
     const nxt = geo.route[Math.min(geo.route.length - 1, (k < 0 ? geo.route.length - 1 : k) + 1)] ?? head;
     const ang = (Math.atan2(nxt[1] - head[1], nxt[0] - head[0]) * 180) / Math.PI;
     const flip = Math.abs(ang) > 90;
@@ -178,6 +182,10 @@ export const MapJourney: React.FC<MapJourneyProps> = (props) => {
               </g>
             );
           })}
+          {route && policy.label && geo.route.length ? (() => {
+            const mid = geo.route[Math.floor(geo.route.length / 2)]!;
+            return <text x={mid[0]} y={mid[1] - 22} textAnchor="middle" fontFamily={look.font} fontWeight={700} fontSize={portrait ? 36 : 32} fill={look.route} stroke={look.halo} strokeWidth={7} paintOrder="stroke" opacity={Math.min(1, prog * 3)} direction="rtl">{policy.label}</text>;
+          })() : null}
           {moverIcon}
         </g>
         <rect width={W} height={H} fill="none" style={{ filter: "none" }} />
