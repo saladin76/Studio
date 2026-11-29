@@ -15,9 +15,9 @@ import { writeJsonAtomic } from "../../io/atomicJson";
  */
 
 export const FASTER_WHISPER_VERSION = "1.1.1";
-/** whisper «small»: multilingual, Arabic-capable, the smallest that hears Arabic well enough on a laptop CPU. */
-export const MODEL = "small";
-/** A Hugging Face revision (commit) of Systran/faster-whisper-small to pin; empty = the repository's main at install time (installed.json says which was asked for). */
+/** whisper «large-v3» (طلب المالك ٢٨ نوفمبر): أدق نماذج whisper للعربية؛ أبطأ على المعالج (نحو ٣ جيجا) لكن «small» أخطأ في تجربة التشكيل أكثر من الصوت نفسه. */
+export const MODEL = "large-v3";
+/** A Hugging Face revision (commit) of Systran/faster-whisper-large-v3 to pin; empty = the repository's main at install time (installed.json says which was asked for). */
 export const MODEL_REVISION = "";
 export const SIZES = { packagesMb: 260, modelMb: 484 };
 export const REQUIRED_FREE_MB = Math.round((SIZES.packagesMb + SIZES.modelMb) * 1.5);

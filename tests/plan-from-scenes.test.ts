@@ -22,6 +22,8 @@ import type { Plan } from "../src/plan/types";
  */
 const DIR = "channels/dafatir-alzaman/episodes";
 const EPS = ["002", "004", "006", "008"];
+/** لقطات بانتظار التصميم بأمر المالك (فقرتا محرر 006، الدفعة ٢١): «بالكلمات وحدها» حتى تُصمَّم؛ لا تدخل نسخة نهائية */
+const PENDING: Record<string, string[]> = { "006": ["c1-s19a", "c1-s28a"] };
 const dirOf = (e: string) => path.join(DIR, readdirSync(DIR).find((d) => d.startsWith(`${e}-`))!);
 const channel = loadChannel("dafatir-alzaman");
 const build = (e: string) => {
@@ -30,6 +32,8 @@ const build = (e: string) => {
   const { plan, report } = planFromScenes({
     parsed, scenesMd: readFileSync(`${dirOf(e)}/scenes.md`, "utf8"), channel,
     quran: quranFromScript(parsed).texts, series: tracked.series, shorts: tracked.shorts, now: tracked.updatedAt,
+    // D246 «أ»: حقول المالك/المحرر على مشاهد الخطة القائمة (carryAllowed بلا carryAuto، quotePinned) تبقى
+    owner: tracked,
   });
   return { parsed, plan, report, tracked };
 };
@@ -42,8 +46,20 @@ describe.each(EPS)("الخطة المصمَّمة من scenes.md — %s", (ep) =
   it("الخطة المتتبَّعة هي ما يبنيه الأمر الآن (بلا نصوص الآيات، كما تُكتب)", () => {
     // اختيارات المالك فوق الخطة المبنية (نبرة الحلقة ونبرة المشهد وعلم «عُدّل») لا تُعدّ خروجًا عن scenes.md
     // D246: استمرار البطاقات محسوب من توقيت الصوت حيث وُجد (على جهاز الاستوديو)، فلا يُقارن هنا بالتقدير
+    // D246 «أ»: وما يتبع التوقيت أيضًا — الإذن الآلي بالاستمرار (carryAuto) والجزء الآلي (versePartialAuto) — يُفحص اتساقه في
+    // tests/dafatir-quote-carry.test.ts لا مطابقته للتقدير
     const OWNER = new Set(["tone", "edited", ...CARRY_KEYS]);
-    const strip = (p: Plan) => JSON.parse(JSON.stringify({ ...p, updatedAt: "" }, (k, v) => (OWNER.has(k) ? undefined : k === "text" && typeof v === "string" ? "" : v)));
+    const timing = (p: Plan) => ({ ...p, chapters: p.chapters.map((c) => ({ ...c, scenes: c.scenes.map((x) => {
+      const pr: Record<string, string> = { ...x.props };
+      if (pr.carryAuto) { delete pr.carryAuto; delete pr.carryAllowed; }
+      // كلمة نزول البطاقة تتبع زمن اكتمال الرسم (الصوت الحقيقي على جهاز الاستوديو أو التقدير هنا)
+      delete pr.verseFrom; delete pr.hadithFrom;
+      if (pr.versePartialAuto) { delete pr.versePartialAuto; delete pr.versePartial; delete pr.verseText; }
+      // بطاقة مثبّتة بقرار المالك (002 c1-s51، الدفعة ١٣ البند ٣٢١: كاملة): موضعها ونصها قرار لا يعيد الأمر حسابه
+      if (x.id === "c1-s51" && x.props.verseKey === "5:32") { for (const k of ["quotePinned", "quoteFirm", "verseFrom", "verseSide", "verseText", "versePartial", "versePartialAuto"]) delete pr[k]; }
+      return { ...x, props: pr };
+    }) })) });
+    const strip = (p: Plan) => JSON.parse(JSON.stringify({ ...timing(p), updatedAt: "" }, (k, v) => (OWNER.has(k) ? undefined : k === "text" && typeof v === "string" ? "" : v)));
     const scrub = (p: Plan) => { const x = strip(p); for (const s of x.chapters.flatMap((c: Plan["chapters"][number]) => c.scenes)) if (s.template === "hadith-card") delete s.props.text; return x; };
     expect(scrub(tracked)).toEqual(scrub(plan));
   });
@@ -62,11 +78,11 @@ describe.each(EPS)("الخطة المصمَّمة من scenes.md — %s", (ep) =
     expect(scenes.some((s) => s.template === "end-screen")).toBe(false);
     for (const s of scenes) {
       expect(["horizon-shot", "verse-card", "hadith-card"], s.id).toContain(s.template);
-      if (s.template === "horizon-shot") expect(HZ_META[s.props.shot!], `${s.id} ${s.props.shot}`).toBeTruthy();
+      if (s.template === "horizon-shot" && !(PENDING[ep] ?? []).includes(s.id)) expect(HZ_META[s.props.shot!], `${s.id} ${s.props.shot}`).toBeTruthy();
     }
     expect(new Set(scenes.map((s) => s.id)).size).toBe(scenes.length);
     expect(report.unknownShots).toEqual([]);
-    expect(report.wordsOnly).toEqual([]);
+    expect(report.wordsOnly).toEqual(PENDING[ep] ?? []);
   });
 
   it("كل لقطة معتمدة (بوابة D228)، ولا خطأ خطة مبكر", () => {
