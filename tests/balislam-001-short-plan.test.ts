@@ -12,11 +12,14 @@ const live = scenes("plan.json");
 const before = new Map(scenes("versions/2026-11-19-before-5min/plan.json").map((s) => [s.id, s]));
 
 describe("بالإسلام 001 — the short plan", () => {
-  it("says what the script says: no scene differs, no script line without a scene", async () => {
+  // ٢٩ نوفمبر: السكريبت أعاد بناءه محرر المحتوى بالبنية الجديدة (D252)، فهذه الخطة خطة النسخة السابقة ومتجاوزة
+  // (plan-superseded.md)، تبقى للقراءة حتى تُصمَّم خطة جديدة؛ والاختبارات بعدها تحرس تصميمها هي كما كان.
+  it("is marked superseded by the D252 rebuild: the script no longer matches it, and nothing is built on it", async () => {
+    expect(readFileSync(path.join(E, "plan-superseded.md"), "utf8")).toMatch(/متجاوزة[\s\S]*D252/);
     const { scriptTextDivergence } = await import("../src/plan/scriptSync");
     const { runWithChannel } = await import("../src/channel");
     const d = await runWithChannel("balislam", () => scriptTextDivergence(path.join(E, "script.md"), JSON.parse(readFileSync(path.join(E, "plan.json"), "utf8"))));
-    expect(d).toEqual({ scenes: [], unplaced: [] });
+    expect(d.scenes.length).toBeGreaterThan(0);
   });
   it("is shorter than the 163-scene design, with unique ids", () => {
     expect(live.length).toBeLessThan(before.size / 2);

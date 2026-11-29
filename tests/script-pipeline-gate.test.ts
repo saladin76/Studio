@@ -260,9 +260,11 @@ describe("D234: البذور في المستودع", () => {
         expect(isOwnerContentPath(f)).toBe(true);
       }
   });
-  it("«دفاتر الزمن» 001 المنشورة موروثة صراحة (D234)؛ و«بالإسلام» 001 بلا مرور", () => {
+  it("«دفاتر الزمن» 001 المنشورة موروثة صراحة (D234)؛ و«بالإسلام» 001 مرور المحرر لنسخته هو (٢٩ نوفمبر، لا موروث)", () => {
     const rec = JSON.parse(read("channels/dafatir-alzaman/episodes/001-adam-beginning/editor-review.json")) as EditorReview;
     expect(rec.passes[0]!.grandfathered).toMatch(/D234/);
-    expect(existsSync(path.join(root, "channels/balislam/episodes/001-know-the-truth/editor-review.json"))).toBe(false);
+    const b = JSON.parse(read("channels/balislam/episodes/001-know-the-truth/editor-review.json")) as EditorReview;
+    expect(b.passes.at(-1)!.by.trim()).toBeTruthy();
+    expect(b.passes.at(-1)!.grandfathered).toBeUndefined();
   });
 });
