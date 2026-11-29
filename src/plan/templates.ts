@@ -610,6 +610,7 @@ export const templateDefs: TemplateDef[] = [
       { key: "title", label: "عنوان الخريطة", type: "text", placeholder: "من دمشق إلى قرطبة" },
       { key: "places", label: "الأماكن بالترتيب", type: "textarea", help: "سطر لكل مكان: دمشق، بغداد، قرطبة… أو مكان غير معروف بإحداثياته: «اسم | 35.2, 31.7»" },
       { key: "mode", label: "العرض", type: "select", options: [{ value: "route", label: "مسار يُرسم بين الأماكن" }, { value: "points", label: "أماكن تظهر تباعًا بلا مسار" }] },
+      { key: "routeDocumented", label: "توثيق الطريق (نبي أو صحابي، D253)", type: "select", help: "في قصة نبي أو صحابي أو آل البيت أو أمهات المؤمنين: «غير موثَّق» يعرض الأماكن بلا خط، و«جزئيًا» يرسمه بوسم «تقريبي»؛ ولا شيء يتحرك على المسار", options: [{ value: "", label: "قصة عامة (بلا أحد منهم)" }, { value: "full", label: "موثَّق تفصيلًا" }, { value: "partial", label: "موثَّق جزئيًا (تقريبي)" }, { value: "none", label: "غير موثَّق: البدء والنهاية وحدهما" }] },
       { key: "mover", label: "ما يتحرك على المسار", type: "select", options: [{ value: "caravan", label: "قافلة" }, { value: "army", label: "جيش (راية)" }, { value: "ship", label: "سفينة" }, { value: "none", label: "لا شيء" }] },
       { key: "look", label: "الشكل", type: "select", options: [{ value: "parchment", label: "رَقّ قديم بالحبر" }, { value: "night", label: "ليل سينمائي بالذهب" }] },
       { key: "zoom", label: "الكاميرا", type: "select", options: [{ value: "in", label: "تقترب ببطء" }, { value: "follow", label: "تتبع المسار" }, { value: "off", label: "ثابتة" }] },
