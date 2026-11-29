@@ -1542,6 +1542,41 @@ program
   });
 
 program
+  .command("editor-apply")
+  .description("يطبّق ملف محرر المحتوى (الأقسام الثمانية) على حلقة كما هو: script.md وresearch.md وscenes.md وpublish.draft.json وpronunciation-list.md وscholarly-items.md، ويسجّل مرور المحرر. بلا --write يعرض فقط")
+  .argument("<file>", "ملف المحرر (مثل ~/Desktop/للمراجعة/من-المحرر/…/دفاتر-الزمن-014.md)")
+  .option("--episode <n>", "رقم الحلقة (الافتراضي من اسم الملف)")
+  .option("--slug <slug>", "اسم مجلد حلقة جديدة (بعد الرقم)")
+  .option("--series <id>", "معرّف السلسلة (لحلقة جديدة)")
+  .option("--domain <id>", "المجال (لحلقة جديدة)")
+  .option("--type <type>", "«مشكلة» أو «مفهوم» («بالإسلام»، إن لم تذكره مقدمة المحرر)")
+  .option("--series-number <n>", "ترتيب الحلقة في سلسلتها")
+  .option("--on <date>", "تاريخ ملف المحرر كما يُذكر في السكريبت", "٢٨ نوفمبر")
+  .option("--at <iso>", "تاريخ رد المحرر لسجل المرور (ISO)")
+  .option("--write", "اكتب الملفات وسجّل مرور المحرر")
+  .action(async (file: string, opts: { episode?: string; slug?: string; series?: string; domain?: string; type?: string; seriesNumber?: string; on: string; at?: string; write?: boolean }) => {
+    const { applyEditorFile } = await import("../editorial/applyEditorFile");
+    const { tanzilText } = await import("../quran/tanzil");
+    const { currentChannelId, channelsDir } = await import("../channel");
+    const channel = currentChannelId();
+    const r = applyEditorFile({ channel, file, channelsRoot: channelsDir(), ...(opts.episode ? { episode: opts.episode } : {}), ...(opts.slug ? { slug: opts.slug } : {}),
+      ...(opts.series ? { series: opts.series } : {}), ...(opts.domain ? { domain: opts.domain } : {}), ...(opts.type ? { type: opts.type } : {}),
+      ...(opts.seriesNumber ? { seriesNumber: Number(opts.seriesNumber) } : {}), appliedOn: opts.on, write: opts.write === true, verse: tanzilText });
+    console.log(`${channel} ${r.episode} «${r.title}» ← ${path.relative(projectRoot, r.dir)}${r.created ? " (جديدة)" : ""}: ${r.sentences} جملة، ${r.shorts} شورتًا، ${r.scholarly.length} بندًا للمراجعة.`);
+    for (const v of r.missingVerses) console.log(`  آية بلا نص (تبقى علامتها): ${v}`);
+    for (const p of r.shortProblems) console.log(`  ${p}`);
+    if (!opts.write) { console.log("  (عرض فقط؛ أضف --write)"); return; }
+    const st = await import("../studio/scriptPipelineStore");
+    const { scriptSha256 } = await import("../studio/scriptPipeline");
+    const scriptPath = path.join(r.dir, "script.md");
+    const prev = st.readEditorReview(r.dir, channel, r.episode);
+    const sha = scriptSha256(await readFile(scriptPath, "utf8"));
+    if (prev?.passes.at(-1)?.scriptSha256 === sha) { console.log("  مرور المحرر مسجّل لهذا النص من قبل."); return; }
+    await st.recordEditorPass(scriptPath, { by: "محرر المحتوى", recordedBy: "المنسّق", ...(opts.at ? { at: opts.at } : {}), note: `نسخة المحرر نفسها (${path.basename(file).normalize("NFC")}) طُبّقت بأداة editor-apply` });
+    console.log("  سُجّل مرور المحرر.");
+  });
+
+program
   .command("thumbnails")
   .description("الأغلفة الثلاثة وحدها (عنوان، مشهد، سؤال) من publish.json: بلا فيديو ولا صوت ولا مساس بالنسخة النهائية")
   .argument("<episode>", "رقم الحلقة")
