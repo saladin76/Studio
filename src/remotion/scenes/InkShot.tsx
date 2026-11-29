@@ -20,7 +20,7 @@ import type { SceneBase, StringFields } from "./types";
 export type InkShotProps = SceneBase & StringFields<"shot" | "task" | "labels" | "cues">;
 
 /** يدمج لحظات الأحداث في مسار الكاميرا: ميل نحو موضع الحدث مع تقريب خفيف، إلا في نوافذ السكون */
-const withFocus = (keys: CamKey[], focus: [number, number, number][], still: [number, number][], len: number): CamKey[] => {
+export const withFocus = (keys: CamKey[], focus: [number, number, number][], still: [number, number][], len: number): CamKey[] => {
   const base = [...keys].sort((a, b) => a.t - b.t);
   const inStill = (t: number) => still.some(([a, b]) => t > a - len && t < b);
   const added = focus
@@ -53,10 +53,10 @@ export const safeFrame = (c: { x: number; y: number; z: number }) => {
   return { x: clampX(c.x), y, z };
 };
 
-type Reg = { r: [number, number, number, number]; t: number };
+export type Reg = { r: [number, number, number, number]; t: number };
 
 /** صندوق ما ظهر من عناصر المشهد (وما سيظهر خلال لحظة)، يتسع تدريجيًا فلا يقفز التقريب */
-const contentBox = (regs: Reg[], frame: number): [number, number, number, number] | null => {
+export const contentBox = (regs: Reg[], frame: number): [number, number, number, number] | null => {
   const list = [...regs].sort((a, b) => a.t - b.t);
   let b: [number, number, number, number] | null = null;
   for (const { r, t } of list) {
@@ -73,7 +73,7 @@ const contentBox = (regs: Reg[], frame: number): [number, number, number, number
  * الكاميرا لا تقص عنصرًا ظهر (قرار مراجعة G5): كل ما ظهر يبقى داخل الإطار بهامش، وأسفله فوق شريط الترجمة.
  * فتقترب الكاميرا حين تكون الصفحة قليلة العناصر، وتبتعد كلما امتلأت. وبلا عناصر بعدُ: المنطقة الآمنة.
  */
-const fitFrame = (c: { x: number; y: number; z: number }, box: [number, number, number, number] | null) => {
+export const fitFrame = (c: { x: number; y: number; z: number }, box: [number, number, number, number] | null) => {
   if (!box) return safeFrame(c);
   const m = 70;
   const [x0, y0, x1, y1] = [box[0] - m, box[1] - m, box[2] + m, box[3] + m];
@@ -92,7 +92,7 @@ const fitFrame = (c: { x: number; y: number; z: number }, box: [number, number, 
   return z >= 1 ? { x: cx, y: cy, z } : { x, y, z };
 };
 
-const SACRED = /الله|لله|ربنا|ربه|ربك|سبحانه|تعالي|تعالى/;
+export const SACRED = /الله|لله|ربنا|ربه|ربك|سبحانه|تعالي|تعالى/;
 
 /**
  * المشهد بالكلمات وحدها (D-5): لقطة صُممت على كلمات لم تعد في النص لا يُرسم منها شيء (القاعدة الثالثة)، بل جملة

@@ -16,6 +16,7 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:
 import { DESK_BOARDS, boardFileName, boardVariantName } from "../../remotion/zubdat/desk/boards";
 import { PM_BOARDS, PM_FOLDER, pmFileName, pmVariantName } from "../../remotion/dafatir/prophets/boards";
 import { VB_BOARDS, VB_EPISODE, VB_FOLDER, vbFileName, vbVariantName } from "../../remotion/dafatir/vertical/boards";
+import { INK_MODERN_BOARDS, inkBoardFileName, inkBoardVariantName } from "../../remotion/zubdat/inkModern/boards";
 import { git, headCommit } from "./git";
 import { ensureQueue, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
 
@@ -64,6 +65,18 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: VB_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: vbFileName(b),
       scene: b.scene, variant: vbVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // D255: «الحبر العصري» — تحديث قالب الحبر القديم المعتمد لزبدة الكتب (لا تغييره)
+  "zubdat-ink": {
+    channel: "zubdat-alkutub",
+    episode: "001-awwal-marra-osalli",
+    folder: "زبدة-الحبر-العصري",
+    width: 1920,
+    height: 1080,
+    boards: INK_MODERN_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: inkBoardFileName(b),
+      scene: b.scene, variant: inkBoardVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
 };
