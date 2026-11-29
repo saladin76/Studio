@@ -38,6 +38,8 @@ import { PM_STILLS, PlaceMapBoard } from "./dafatir/prophets/PlaceMapBoard";
 import { CHAR_STILLS, CharacterBoard } from "./balislam/characters/CharacterBoard";
 import { FL_STILLS, FeaturelessBoard } from "./dafatir/characters/FeaturelessBoard";
 
+import { VB_STILLS, VerticalNotebookBoard } from "./dafatir/vertical/VerticalNotebookBoard";
+
 import { INK_MODERN_STILLS, InkModernBoard } from "./zubdat/inkModern/InkModernBoard";
 
 /** نماذج أساليب بديلة (أساس اقتراحات الستوري بورد قبل اعتماد أسلوب الحلقة). */
@@ -161,6 +163,8 @@ export const RemotionRoot: React.FC = () => (
     {DESK_STILLS.map((s) => <Still key={s.id} id={s.id} component={ReaderDeskBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* D251: ستوري بورد «الخريطة الحيّة» و«المكان والنور» (دفاتر الزمن) — صور للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
     {PM_STILLS.map((s) => <Still key={s.id} id={s.id} component={PlaceMapBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {/* D243 + D228: ستوري بورد النسخة العمودية لدفاتر الزمن (ثلاثة اتجاهات على ستة مشاهد من 002) — 1080×1920 للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
+    {VB_STILLS.map((s) => <Still key={s.id} id={s.id} component={VerticalNotebookBoard} {...sizes.portrait} defaultProps={s.props} />)}
 
     {INK_MODERN_STILLS.map((s) => <Still key={s.id} id={s.id} component={InkModernBoard} {...sizes.landscape} defaultProps={s.props} />)}
 
