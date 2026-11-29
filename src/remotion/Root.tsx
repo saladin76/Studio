@@ -36,6 +36,7 @@ import { ShortTitleStill } from "./scenes/ShortTitle";
 import { DESK_STILLS, ReaderDeskBoard } from "./zubdat/desk/ReaderDeskBoard";
 import { PM_STILLS, PlaceMapBoard } from "./dafatir/prophets/PlaceMapBoard";
 import { CHAR_STILLS, CharacterBoard } from "./balislam/characters/CharacterBoard";
+import { FL_STILLS, FeaturelessBoard } from "./dafatir/characters/FeaturelessBoard";
 
 import { INK_MODERN_STILLS, InkModernBoard } from "./zubdat/inkModern/InkModernBoard";
 
@@ -165,6 +166,8 @@ export const RemotionRoot: React.FC = () => (
 
     {/* ستوري بورد شخصيات «بالإسلام» (D248/D250، D228) — صور للمراجعة وحدها على جهاز الرندر (مهمة stills)، لا قالب إنتاج */}
     {CHAR_STILLS.map((s) => <Still key={s.id} id={s.id} component={CharacterBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {/* شخصيات «دفاتر الزمن» بلا ملامح (D249/D253، D228) — صور للمراجعة وحدها على جهاز الرندر (مهمة stills)، لا قالب إنتاج */}
+    {FL_STILLS.map((s) => <Still key={s.id} id={s.id} component={FeaturelessBoard} {...sizes.landscape} defaultProps={s.props} />)}
     <Still id="thumbnail" component={Thumbnail} width={1280} height={720} defaultProps={{ themeId: "paper" as const, title: "لماذا نؤجّل ما نعرف أنه مهم؟", highlight: "نعرف أنه مهم", element: "hourglass-patience" }} />
     {/* نسخة المراجعة البصرية (الأمر 014): بملء الإطار، بلا صوت، ولا تُنشر */}
     <Composition id="review-014-landscape" component={ReviewReel014} durationInFrames={review014Frames()} fps={config.video.fps} {...sizes.landscape} defaultProps={{ orientation: "landscape" as const }} />
