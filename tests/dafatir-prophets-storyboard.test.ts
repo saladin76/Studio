@@ -78,13 +78,17 @@ describe("D251: لوحات «الخريطة الحيّة» و«المكان وا
     for (const b of PM_BOARDS) expect(`${b.title} ${b.motion}`).not.toMatch(/آثار (الأقدام|أقدام)|خطوات|هالة|يد /);
   });
 
-  it("D253: المسار لا يُرسم إلا موثَّقًا، وبلا توثيق النقطتان وحدهما، وطلب خط بلا توثيق مرفوض", () => {
+  it("D253: المسار لا يُرسم إلا موثَّقًا (routeDocumented)، وغير الموثَّق نقطتان وحدهما، والجزئي «تقريبي»، ولا علامة تتحرك", () => {
     const from = { name: "أ", at: [39.8, 21.4] as [number, number] }, to = { name: "ب", at: [39.6, 24.5] as [number, number] };
-    expect(routeDrawing({ from, to })).toEqual({ pins: [from, to], path: false, label: null });
-    expect(() => routeDrawing({ from, to, drawPath: true })).toThrow(/D253/);
-    expect(() => routeDrawing({ from, to, drawPath: true, documented: { source: " " } })).toThrow(/D253/);
-    expect(routeDrawing({ from, to, drawPath: true, documented: { source: "مصدر" } }).path).toBe(true);
-    expect(routeDrawing({ from, to, drawPath: true, documented: { source: "مصدر" } }).label).toBe("مسار تقريبي"); // owner-pin-ok: نص الوسم من الكود
+    const via = [{ name: "ج", at: [39.7, 23] as [number, number] }];
+    expect(routeDrawing({ from, to, routeDocumented: "none" })).toEqual({ pins: [from, to], path: false, label: null, mover: false });
+    expect(() => routeDrawing({ from, to, routeDocumented: "none", drawPath: true, source: "مصدر" })).toThrow(/D253/);
+    expect(() => routeDrawing({ from, to, routeDocumented: "none", via })).toThrow(/D253/);
+    expect(() => routeDrawing({ from, to, routeDocumented: "partial", drawPath: true })).toThrow(/D253/);
+    expect(() => routeDrawing({ from, to, routeDocumented: "full", drawPath: true, source: " " })).toThrow(/D253/);
+    const partial = routeDrawing({ from, to, via, routeDocumented: "partial", drawPath: true, source: "مصدر" });
+    expect(partial).toEqual({ pins: [from, ...via, to], path: true, label: "تقريبي", mover: false }); // owner-pin-ok: نص الوسم من الكود (D253)
+    expect(routeDrawing({ from, to, routeDocumented: "full", drawPath: true, source: "مصدر" })).toMatchObject({ path: true, label: null, mover: false });
   });
 
   it("مسجَّلة «مقترح» في approvals.json بالنماذج نفسها، ولا اعتماد قبل اختيار المالك", () => {

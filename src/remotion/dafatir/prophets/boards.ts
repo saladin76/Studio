@@ -12,6 +12,8 @@
  * (tests/dafatir-prophets-storyboard.test.ts).
  */
 
+import { ROUTE_APPROX_LABEL, routePolicy, type RouteDocumented } from "../../../geo/routeDocumented";
+
 export type PmVariant = "a" | "b" | "c" | "d";
 export type PmDirection = "map" | "place";
 export const PM_VARIANT_AR: Record<PmVariant, string> = { a: "أ", b: "ب", c: "ج", d: "د" };
@@ -43,25 +45,30 @@ export const FORBIDDEN_ELEMENTS = [
 ] as const;
 
 /**
- * D253 (٣): مسار على «الخريطة الحيّة». إن ثبت البدء والنهاية وحدهما تُعرض النقطتان وحدهما، ولا يُرسم الطريق التفصيلي؛
- * و«مسار تقريبي» لا يُرسم إلا لطريق تقريبي موثَّق فعلًا (documented بمصدره). لا علامة تتحرك عليه أبدًا.
+ * D253 (٣): مسار على «الخريطة الحيّة» (السياسة المشتركة في src/geo/routeDocumented.ts). إن ثبت البدء والنهاية وحدهما
+ * (`routeDocumented: "none"`) تُعرض النقطتان وحدهما ورسم الطريق التفصيلي مرفوض؛ والموثَّق جزئيًا ("partial") يُوسم «تقريبي»؛
+ * والموثَّق ("full" أو "partial") لا يُرسم إلا بمصدره (source). لا علامة تتحرك عليه أبدًا.
  */
 export type PmRoute = {
   from: { name: string; at: [number, number] };
   to: { name: string; at: [number, number] };
-  /** محطات موثَّقة بين البدء والنهاية (تُرسم دبابيس) */
+  /** محطات موثَّقة بين البدء والنهاية (تُرسم دبابيس)؛ لا محطات لمسار غير موثَّق */
   via?: { name: string; at: [number, number] }[];
-  /** الطريق نفسه موثَّق تقريبيًا بمصدره؛ بلاه لا خط بين الدبابيس */
-  documented?: { source: string };
-  /** يُطلب رسم الخط (مسار تقريبي) */
+  /** توثيق الطريق نفسه: كامل، أو جزئي (يُوسم «تقريبي»)، أو لا شيء (النقطتان وحدهما) */
+  routeDocumented: RouteDocumented;
+  /** مصدر توثيق الطريق في research.md (مطلوب لرسم خط) */
+  source?: string;
+  /** يُطلب رسم الخط */
   drawPath?: boolean;
 };
-export type PmRouteDrawing = { pins: { name: string; at: [number, number] }[]; path: boolean; label: "مسار تقريبي" | null };
-/** ما يُرسم لمسار: الدبابيس دائمًا، والخط وحده إن كان موثَّقًا؛ طلب خط بلا توثيق مرفوض */
+export type PmRouteDrawing = { pins: { name: string; at: [number, number] }[]; path: boolean; label: typeof ROUTE_APPROX_LABEL | null; mover: false };
+/** ما يُرسم لمسار: الدبابيس دائمًا، والخط وحده إن كان موثَّقًا بمصدره؛ طلب خط بلا توثيق مرفوض */
 export const routeDrawing = (r: PmRoute): PmRouteDrawing => {
-  const documented = Boolean(r.documented?.source?.trim());
-  if (r.drawPath && !documented) throw new Error(`D253: لا يُرسم مسار بين «${r.from.name}» و«${r.to.name}» بلا توثيق (documented)؛ تُعرض النقطتان وحدهما.`);
-  return { pins: [r.from, ...(r.via ?? []), r.to], path: Boolean(r.drawPath && documented), label: r.drawPath && documented ? "مسار تقريبي" : null };
+  const where = `المسار بين «${r.from.name}» و«${r.to.name}»`;
+  if (r.routeDocumented === "none" && r.via?.length) throw new Error(`D253: ${where} غير موثَّق، فلا محطات بين نقطتيه؛ تُعرض النقطتان وحدهما.`);
+  const p = routePolicy(r.routeDocumented, Boolean(r.drawPath), where);
+  if (p.path && !r.source?.trim()) throw new Error(`D253: لا يُرسم ${where} بلا مصدر توثيقه (source).`);
+  return { pins: [r.from, ...(r.via ?? []), r.to], path: p.path, label: p.label === ROUTE_APPROX_LABEL ? ROUTE_APPROX_LABEL : null, mover: false };
 };
 
 export type PmBoard = {
