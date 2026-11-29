@@ -47,8 +47,8 @@ describe("the [قول: …] line", () => {
     expect(script("[قول: شاب | نص | صوت: آخر]").parseIssues[0]!.message).toMatch(/حقل غير معروف/);
   });
 
-  it("existing scripts of the three channels have no character line, so their check is unchanged", () => {
-    for (const ch of ["balislam", "dafatir-alzaman", "zubdat-alkutub"]) {
+  it("«دفاتر الزمن» و«زبدة الكتب» بلا سطر شخصية (أسطر «بالإسلام» من المحرر بالهيكل الجديد D250/D252 تمر بالبوابة كسرد)", () => {
+    for (const ch of ["dafatir-alzaman", "zubdat-alkutub"]) {
       const dir = path.join(repo, "channels", ch, "episodes");
       for (const ep of readdirSync(dir)) {
         const f = path.join(dir, ep, "script.md");
