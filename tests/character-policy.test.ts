@@ -173,8 +173,8 @@ describe("D248 name list: normalisation and no false alarms", () => {
   });
 
   it("the other two channels are untouched by the gate, and their known traps do not match", () => {
-    // القاعدة لا تمسهما؛ وفحص الكلمات عليهما للإنذار الكاذب: «سورة …»، «… بن يوسف»، «هارون الرشيد»، «مالك بن أنس بن مالك»
-    for (const ch of ["dafatir-alzaman", "zubdat-alkutub"])
-      for (const t of spoken(ch)) if (!/عليه السلام|عليهما السلام/.test(t)) for (const h of sacredMentions(t)) expect(["هارون", "يوسف", "اسحاق", "الزبير", "طلحه"], `${ch}: ${t}`).not.toContain(h.phrase);
+    // القاعدة لا تمسهما؛ وفخاخ الإنذار الكاذب المعروفة فيهما لا تطابق (وحلقات الأنبياء الجديدة فيهما ذكرٌ حقيقي لا فخ)
+    for (const t of ["سورة يوسف", "عبد الله بن يوسف", "هارون الرشيد", "ابن إسحاق", "عروة بن الزبير", "علي بن أبي طلحة", "مالك بن أنس بن مالك"])
+      expect(sacredMentions(t).map((h) => h.phrase), t).toEqual([]);
   });
 });
