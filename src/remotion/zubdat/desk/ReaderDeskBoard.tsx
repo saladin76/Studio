@@ -90,7 +90,7 @@ const Box: React.FC<{ x: number; y: number; dashed?: boolean; c?: string }> = ({
 );
 
 // ───────────────────────── المكتب والضوء ─────────────────────────
-const Desk: React.FC<{ seed: number; x0: number; y0: number; x1: number; y1: number }> = ({ seed, x0, y0, x1, y1 }) => {
+export const Desk: React.FC<{ seed: number; x0: number; y0: number; x1: number; y1: number }> = ({ seed, x0, y0, x1, y1 }) => {
   const planks = useMemo(() => {
     const r = rng(seed);
     const out: { y: number; h: number; tint: number; grain: string[]; knots: { x: number; y: number; rx: number }[] }[] = [];
@@ -133,7 +133,7 @@ const Desk: React.FC<{ seed: number; x0: number; y0: number; x1: number; y1: num
 };
 
 /** شريطا ضوء الشباك المائلان (فوق كل شيء، بمزج «screen») */
-const Sun: React.FC<{ id: string; x0: number; y0: number; x1: number; y1: number }> = ({ id, x0, y0, x1, y1 }) => {
+export const Sun: React.FC<{ id: string; x0: number; y0: number; x1: number; y1: number }> = ({ id, x0, y0, x1, y1 }) => {
   const hgt = y1 - y0, slope = 0.55 * hgt;
   const band = (x: number, w: number) => `${x},${y0} ${x + w},${y0} ${x + w - slope},${y1} ${x - slope},${y1}`;
   return (
