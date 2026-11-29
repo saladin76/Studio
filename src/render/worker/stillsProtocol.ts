@@ -15,7 +15,7 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { DESK_BOARDS, boardFileName, boardVariantName } from "../../remotion/zubdat/desk/boards";
 import { PM_BOARDS, PM_FOLDER, pmFileName, pmVariantName } from "../../remotion/dafatir/prophets/boards";
-
+import { VB_BOARDS, VB_EPISODE, VB_FOLDER, vbFileName, vbVariantName } from "../../remotion/dafatir/vertical/boards";
 import { INK_MODERN_BOARDS, inkBoardFileName, inkBoardVariantName } from "../../remotion/zubdat/inkModern/boards";
 
 import { CHAR_BOARDS, CHAR_EPISODE, CHAR_FOLDER, charFileName, charVariantName } from "../../remotion/balislam/characters/boards";
@@ -55,6 +55,18 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: PM_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: pmFileName(b),
       scene: b.scene, variant: pmVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // D243 + D228: النسخة العمودية لدفاتر الزمن، ثلاثة اتجاهات (صفحة واحدة، الدفتر مدوَّرًا، الكاميرا تتبع) × ستة مشاهد من 002، بحجم الإطار العمودي
+  "dafatir-vertical": {
+    channel: "dafatir-alzaman",
+    episode: VB_EPISODE,
+    folder: VB_FOLDER,
+    width: 1080,
+    height: 1920,
+    boards: VB_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: vbFileName(b),
+      scene: b.scene, variant: vbVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
   // D255: «الحبر العصري» — تحديث قالب الحبر القديم المعتمد لزبدة الكتب (لا تغييره)
