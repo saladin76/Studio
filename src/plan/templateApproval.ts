@@ -40,10 +40,15 @@ export const loadApprovals = (root = projectRoot): ApprovalsFile => {
   return raw;
 };
 
-/** مفاتيح المشهد: القالب، ثم القالب ولقطته إن وُجدت */
+/**
+ * مفاتيح المشهد: القالب، ثم القالب ولقطته إن وُجدت، ثم تخطيطه العمودي إن طلبه (D243 + D228: «القالب@portrait/التخطيط»،
+ * مثل «horizon-shot@portrait/page»)؛ فلا يدخل تخطيط عمودي جديد الإنتاج قبل أن يعتمد المالك نموذجه من الستوري بورد.
+ */
 export const sceneTemplateKeys = (scene: { template: string; props?: Record<string, unknown> }): string[] => {
   const shot = typeof scene.props?.shot === "string" && scene.props.shot.trim() ? scene.props.shot.trim() : "";
-  return shot ? [scene.template, `${scene.template}/${shot}`] : [scene.template];
+  const layout = typeof scene.props?.portraitLayout === "string" && scene.props.portraitLayout.trim() ? scene.props.portraitLayout.trim() : "";
+  const keys = shot ? [scene.template, `${scene.template}/${shot}`] : [scene.template];
+  return layout ? [...keys, `${scene.template}@portrait/${layout}`] : keys;
 };
 
 /** هل المفتاح مسموح في الإنتاج: قديم قبل D228، أو معتمد من المالك بسجل كامل */
