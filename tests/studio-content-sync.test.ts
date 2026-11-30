@@ -211,7 +211,7 @@ exit 0
     expect(r.remoteFile(PLAN)).toBe(lines(5, " (owner)"));
     expect(r.remoteFile(PLAN_B)).toBe(lines(5));
     expect(read(r.mac, PLAN_B)).toBe(lines(5, " (bad)"));
-    expect(s.state.state).toBe("pending");
+    expect(s.state.state).toBe("pending"); // owner-pin-ok: حالة الحفظ الآلي على مستودع مصطنع
     expect(s.state.pending).toEqual([PLAN_B]);
     expect(s.state.rejected).toEqual([{ file: PLAN_B, reason: "خطأ جديد في الخطة — c1-s1: لوحة وثائقية بلا صورة" }]);
     expect(s.state.message).toContain("حُفظ الباقي");
@@ -225,7 +225,7 @@ exit 0
     write(r.mac, PLAN_B, lines(5, " (fixed)"));
     await s.tick(true);
     expect(r.remoteFile(PLAN_B)).toBe(lines(5, " (fixed)"));
-    expect(s.state.state).toBe("synced");
+    expect(s.state.state).toBe("synced"); // owner-pin-ok: حالة الحفظ الآلي على مستودع مصطنع
     expect(s.state.rejected).toBeUndefined();
   });
 

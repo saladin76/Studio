@@ -158,6 +158,12 @@ describe("D272: ستوري بورد الحلقة المختار فوق الأس�
     expect(storyboardPlanRefusal(sb, "010", plan("doc-plate"))).toMatch(/لا تستعمل القوالب المختارة/);
   });
 
+  it("حلقة التجارب (999) لا تُنشأ خطتها بالمولِّد الافتراضي (حادثة ٢٢:٣٩)", () => {
+    const script = path.join(os.tmpdir(), "no-such", "dafatir-alzaman", "episodes", "999-tajarib", "script.md");
+    expect(planWriteRefusal(script, { creating: true, plan: "default", approvals: null })).toMatch(/حلقة تجارب/);
+    expect(planWriteRefusal(script, { creating: false, plan: "default", approvals: null })).toBeNull();
+  });
+
   it("الخطة القائمة لا يُعاد فحصها بالستوري بورد (يملكها المالك)، والجديدة تُفحص", () => {
     const script = path.join(os.tmpdir(), "no-such", "dafatir-alzaman", "episodes", "010-x", "script.md");
     expect(planWriteRefusal(script, { creating: false, plan: "default", approvals: approvals() })).toBeNull();

@@ -8,7 +8,8 @@
  *    (`storyboard:<المجلد>/مشهد-N`، والمجلد ينتهي برقم الحلقة، وقناته قناتها) لا تُنشأ خطتها من السكريبت بالمولِّد
  *    الافتراضي أبدًا (doc-plate وأمثاله). تُبنى من خطة المشاهد بالقوالب التي تنفّذ النماذج المختارة؛ وإن لم يختر المالك
  *    بعد، أو اختار ولم تُبرمج قوالب النماذج، يُرفض البناء برسالة واضحة بدل الرجوع إلى الافتراضي.
- * 3. القراءة لا تكتب شيئًا (GET يعرض «لا خطة بعد» بسببه، ولا ينشئ plan.json ولا out/).
+ * 3. «حلقة التجارب» (999، D265) لا تُنشأ خطتها بالمولِّد الافتراضي أبدًا.
+ * 4. القراءة لا تكتب شيئًا (GET يعرض «لا خطة بعد» بسببه، ولا ينشئ plan.json ولا out/).
  *
  * نقي إلا قراءة السكريبت وسجل القوالب.
  */
@@ -16,6 +17,7 @@ import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 import { DRAFT_STATUS } from "../studio/stock";
+import { TRIAL_EPISODE, TRIAL_LABEL, isTrialEpisode } from "../channel/trialEpisode";
 import { OWNER_APPROVED, loadApprovals, sceneTemplateKeys, type ApprovalsFile } from "./templateApproval";
 import type { Plan } from "./types";
 
@@ -47,6 +49,9 @@ export const isDraftScript = (scriptPath: string): boolean => {
 
 export const draftPlanRefusal = (episode?: string) =>
   `الحلقة${episode ? ` ${episode}` : ""} سكريبتها «مسودة» (لم تعتمده بعد المحرر والمراجعة العلمية): لا تُبنى لها خطة مشاهد ولا تُكتب plan.json قبل اعتمادك للسكريبت (D234، D272).`;
+
+export const trialPlanRefusal = () =>
+  `«${TRIAL_LABEL}» (${TRIAL_EPISODE}) لا تُبنى لها خطة مشاهد بالأسلوب الافتراضي آليًا (D265، D272)؛ مشهد التجربة يُصمَّم ويُحفظ بقرار.`;
 
 export type EpisodeStoryboard = {
   folder: string;
@@ -115,6 +120,8 @@ export const planWriteRefusal = (scriptPath: string, o: { creating: boolean; pla
   const { channel, episode } = episodeOfScriptPath(scriptPath);
   if (isDraftScript(scriptPath)) return draftPlanRefusal(episode);
   if (!o.creating || !episode) return null;
+  // D265/D272: حلقة التجارب لا تُنشأ خطتها بالمولِّد الافتراضي أبدًا (فتح صفحتها أنشأ doc-plate بلا صور، ٣٠ نوفمبر ٢٢:٣٩)
+  if (o.plan === "default" && isTrialEpisode(scriptPath)) return trialPlanRefusal();
   const a = o.approvals === undefined ? approvalsOrNull() : o.approvals;
   return a ? storyboardPlanRefusal(episodeStoryboard(a, channel, episode), episode, o.plan) : null;
 };
@@ -128,6 +135,7 @@ export const assertPlanWritable = (scriptPath: string, o: Parameters<typeof plan
 export const missingPlanReason = (scriptPath: string): string => {
   const { channel, episode } = episodeOfScriptPath(scriptPath);
   if (isDraftScript(scriptPath)) return draftPlanRefusal(episode);
+  if (isTrialEpisode(scriptPath)) return trialPlanRefusal();
   const a = approvalsOrNull();
   const sb = a && episode ? episodeStoryboard(a, channel, episode) : null;
   const why = sb && episode ? storyboardPlanRefusal(sb, episode, "default") : null;
