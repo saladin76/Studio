@@ -12,7 +12,7 @@
     "watermark": true,
     "chapterLabel": false
   },
-  "updatedAt": "2026-11-30T06:48:55.155Z",
+  "updatedAt": "2026-11-30T11:15:20.526Z",
   "intro": false,
   "chapters": [
     {
@@ -156,7 +156,7 @@
         {
           "id": "c1-s12",
           "template": "horizon-shot",
-          "narration": "كيف عرفا أن الله تقبّل قربانًا وردّ آخر؟ القرآن لا يذكر ذلك.",
+          "narration": "كيف عرفا أن الله تقبّل قربانًا ولم يتقبّل من الآخر؟ القرآن لا يذكر ذلك.",
           "line": 54,
           "props": {
             "shot": "bd02-offerings"
@@ -262,12 +262,13 @@
         {
           "id": "c1-s26",
           "template": "horizon-shot",
-          "narration": "فما زالت نفسه تهوّن عليه الجريمة حتى استجاب لها.",
+          "narration": "فما زالت نفسه تجعل الجريمة هيّنة عليه حتى استجاب لها.",
           "line": 74,
           "props": {
             "shot": "bd02-dusk-plain"
           },
-          "sfx": []
+          "sfx": [],
+          "edited": true
         },
         {
           "id": "c1-s28",

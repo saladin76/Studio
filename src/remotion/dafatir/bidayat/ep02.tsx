@@ -194,7 +194,7 @@ const OfferingsShot = reverent((q) => {
   const no = k.draw(1, "يتقبل", 0.7);
   const qm = k.on(2, "كيف");
   const flashY = S === 2 ? bounce(t, k.at("تقبل"), k.at("تقبل") + 0.8) : 0;
-  const flashN = S === 2 ? bounce(t, k.at("ورد"), k.at("ورد") + 0.8) : 0;
+  const flashN = S === 2 ? bounce(t, k.at("يتقبل"), k.at("يتقبل") + 0.8) : 0;
   const seal = k.on(2, "يذكر");
   const cam = k.cam(NEUTRAL, [
     [0, "قرب", { cx: 960, cy: 620, s: 1.08 }, 1.2],
@@ -329,11 +329,11 @@ const TwoLoads = reverent((q) => {
 
 // ─── c1-s25 / c1-s26: سهل الغروب ───
 const DuskPlain = reverent((q) => {
-  const k = cueKit(q, ["الكلام", "تهون"]);
+  const k = cueKit(q, ["الكلام", "هين"]);
   const { t, S } = k;
   const ghost = S === 0 ? bounce(t, k.at("الكلام"), k.at("الكلام") + 1.8) : 0;
   const wind = S === 0 ? k.on(0, "النفس", 0.8) : 1;
-  const short = S === 1 ? bounce(t, k.at("تهون"), k.at("تهون") + 1.2) : 0;
+  const short = S === 1 ? bounce(t, k.at("هين"), k.at("هين") + 1.2) : 0;
   // قرار المالك (٢٧ نوفمبر): حُذفت «خطوة بعد خطوة» من الجملة، فحُذفت شَرطات الحبر التي رُسمت عليها (لا عنصر بلا كلمته)
   const set = S === 1 ? prog(t, k.at("استجاب", 1.4) - 0.05, k.at("استجاب", 1.4) + 1.4) : 0;
   const cam = k.cam(NEUTRAL, [
