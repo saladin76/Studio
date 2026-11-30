@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { channelPaths, loadChannel } from "../channel";
 import { listScriptEpisodeDirs } from "../script/episodes";
 import type { ManualDay, ShortItem } from "./shortsSchedule";
+import { withoutTrial } from "../channel/trialEpisode";
 
 const json = async <T>(file: string): Promise<T | null> => {
   try { return existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as T) : null; } catch { return null; }
@@ -19,7 +20,7 @@ export const channelShorts = async (channelId?: string): Promise<{ name: string;
   const ch = loadChannel(channelId);
   const cp = channelPaths(channelId);
   const items: ShortItem[] = [];
-  for (const name of await listScriptEpisodeDirs(cp.episodes)) {
+  for (const name of withoutTrial(await listScriptEpisodeDirs(cp.episodes))) { // D265: خارج الجدول
     const dir = path.join(cp.episodes, name);
     const id = name.slice(0, 3);
     const status = (await json<{ published?: { date?: string }; scheduled?: string }>(path.join(dir, "status.json"))) ?? {};
@@ -44,7 +45,7 @@ export const channelEpisodes = async (channelId?: string) => {
   const { loadPlan } = await import("../plan/io");
   const items: import("./episodeSchedule").EpisodeItem[] = [];
   const dated: import("./episodeSchedule").DatedEpisode[] = [];
-  for (const name of await listScriptEpisodeDirs(cp.episodes)) {
+  for (const name of withoutTrial(await listScriptEpisodeDirs(cp.episodes))) { // D265: خارج الجدول
     const dir = path.join(cp.episodes, name);
     const id = name.slice(0, 3);
     const link = episodeSeriesOf(dir);

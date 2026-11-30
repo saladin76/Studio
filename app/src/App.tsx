@@ -1,4 +1,5 @@
 import { UpdateBanner } from "./ui/UpdateBanner";
+import { lengthTag } from "../../src/studio/episodeFacts";
 import { PlanSaveQueue } from "./planSaveQueue";
 import { PlanBackupRestore, PlanSaveRecovery, clearPlanBackup, readPlanBackup } from "./PlanSaveRecovery";
 import { withServerFields } from "./planMerge";
@@ -515,7 +516,7 @@ export const App: React.FC = () => {
     { id: "one", label: "مشهدًا مشهدًا", current: tab === "episode" && sceneView === "one", onSelect: () => { setSceneView("one"); go("episode"); } },
     // «الشورتس»: the segments are picked at any time (D83), so step ٢ shows the way to them (owner review, 18 Nov)
     { id: "shorts", label: "الشورتس", current: false, onSelect: () => { setSceneView("one"); go("episode"); setShortsAsk((n) => n + 1); } },
-    { id: "voice", label: "متتابعة", sub: plan ? (() => { const l = episodeLength(plan, media, config.video.fps); return `${l.source === "voice" ? "" : "≈ "}${duration(l.seconds)}`; })() : undefined, current: tab === "voice", onSelect: () => go("voice") },
+    { id: "voice", label: "متتابعة", sub: plan ? (() => { const l = episodeLength(plan, media, config.video.fps); return `${duration(l.seconds)} ${lengthTag(l)}`; })() : undefined, current: tab === "voice", onSelect: () => go("voice") },
     { id: "fix", label: "تحتاج إصلاحًا", badge: fixCount || undefined, current: tab === "episode" && sceneView === "fix", onSelect: () => { setSceneView("fix"); go("episode"); } },
   ] : here === 2 && done[0] ? [
     // D68: without recitations the same view holds only the watch-only pre-final preview, so it is named for it.
@@ -523,7 +524,7 @@ export const App: React.FC = () => {
     { id: "seams", label: "الوصلات", sub: w?.assembly && w.seams.length ? arNum(w.seams.length) : undefined, current: final === "seams", onSelect: () => setFinalView("seams") },
     { id: "master", label: "النسخة الأساسية", sub: "4K", current: final === "master", onSelect: () => setFinalView("master") },
   ] : [];
-  const stepSub = here === 0 ? (done[0] ? "معتمد" : "ينتظرك") : here === 1 && w ? `${arNum(w.progress.approvedScenes)} من ${arNum(w.progress.totalScenes)}`
+  const stepSub = here === 0 ? (done[0] ? "معتمد" : "ينتظرك") : here === 1 && w ? (w.published ? "منشورة" : `${arNum(w.progress.approvedScenes)} من ${arNum(w.progress.totalScenes)}`)
     : here === 2 && done[0] ? views.find((v) => v.current)?.label : here === 3 && done[3] ? "مأذون" : undefined;
   const epTitle = episodeTitle(episodes?.find((e) => e.id === epId)?.title || plan?.title || "");
   const channelName = channels.find((c) => c.id === cid)?.name ?? channel.name;

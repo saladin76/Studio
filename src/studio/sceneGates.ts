@@ -5,6 +5,7 @@ import { verifyVideoEvidence } from "./videoEvidence";
 import { sceneFirstProgress, assertExactMasterApproved, assertExactMasterReadyForPublish, approvedSceneInputsSha256, type SceneFirstProduction } from "./sceneProduction";
 import { type CommandAction, type SignedSceneLedger, type CurrentInput, sha, hex64, sign, byteSha256, fileGeneration, safeSceneId, stateFileFor, saveLedger, optionalSha, sceneFile, assemblyFile, masterFile, exists } from "./sceneLedgerStore";
 import { withState, draftOf, awaitingChange } from "./sceneLedgerState";
+import { assertNotTrial } from "../channel/trialEpisode";
 
 /**
  * The gates (work ٨): the owner check, which scene may be rendered, and every requirement before voice, assembly,
@@ -219,7 +220,10 @@ export const requireScenesReadyForMaster = async (episode: string): Promise<void
 /** Exact approved Master (enough to cut shorts/reels from it). Publishing needs requirePublishAllowed. */
 export const requireSceneMasterReady = (episode: string): Promise<void> => masterCheck(episode, assertExactMasterApproved);
 /** The only gate for publishing: approved Master AND an explicit publish permission for those bytes. */
-export const requirePublishAllowed = (episode: string): Promise<void> => masterCheck(episode, assertExactMasterReadyForPublish);
+export const requirePublishAllowed = async (episode: string): Promise<void> => {
+  assertNotTrial(episode, "نشر"); // D265
+  return masterCheck(episode, assertExactMasterReadyForPublish);
+};
 
 /**
  * What the Drive handoff (D53, src/package/driveHandoff.ts) may deliver: the same gate as publishing
@@ -233,6 +237,7 @@ export type PublishHandoffFacts = {
   publish: { by: string; at: string; seq: number | null };
 };
 export const publishHandoffFacts = async (episode: string): Promise<PublishHandoffFacts> => {
+  assertNotTrial(episode, "تسليم إلى Drive"); // D265
   let facts: PublishHandoffFacts | null = null;
   await masterCheck(episode, (p, actual) => assertExactMasterReadyForPublish(p, actual), (doc, current, actual) => {
     const m = doc.state.master!;

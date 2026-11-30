@@ -10,6 +10,7 @@
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { readFile, rename, writeFile } from "node:fs/promises";
+import { isTrialEpisode } from "../../channel/trialEpisode";
 
 export const CHANNEL_ROTATION = ["dafatir-alzaman", "zubdat-alkutub", "balislam"] as const;
 export const ROTATION_FILE = "rotation.json";
@@ -35,10 +36,11 @@ export const episodeRanks = (jobs: Job[], current: EpisodeKey | null): Map<strin
   const key = (e: EpisodeKey) => `${e.channel}/${e.episode}`;
   const oldest = new Map<string, Job>();
   for (const j of jobs) { const k = key(j); const o = oldest.get(k); if (!o || j.createdAt < o.createdAt) oldest.set(k, j); }
+  // D265: «حلقة تجارب» لا تأخذ دورًا: مهامها بعد كل حلقات الإنتاج
   const eps = [...oldest.values()];
   const start = current && eps.some((e) => sameEp(current, e)) ? rotIndex(current.channel) : rotIndex(channelAfter(current?.channel));
   const turnDistance = (ch: string) => { const i = rotIndex(ch); return i >= CHANNEL_ROTATION.length ? 99 : (i - start + CHANNEL_ROTATION.length) % CHANNEL_ROTATION.length; };
-  eps.sort((a, b) => Number(!sameEp(current, a)) - Number(!sameEp(current, b)) || turnDistance(a.channel) - turnDistance(b.channel)
+  eps.sort((a, b) => Number(isTrialEpisode(a.episode)) - Number(isTrialEpisode(b.episode)) || Number(!sameEp(current, a)) - Number(!sameEp(current, b)) || turnDistance(a.channel) - turnDistance(b.channel)
     || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   return new Map(eps.map((e, i) => [key(e), i]));
 };
@@ -63,7 +65,7 @@ export const readRotation = async (queueDir: string): Promise<RotationState> => 
  * دالة خالصة على الحالة.
  */
 export const noteClaim = (s: RotationState, job: EpisodeKey, now: Date): RotationState => {
-  if (sameEp(s.current, job)) return s;
+  if (sameEp(s.current, job) || isTrialEpisode(job.episode)) return s; // D265: التجارب لا تغيّر الدور
   const expected = channelAfter(s.current?.channel);
   const skipped: string[] = [];
   for (let ch = expected; ch !== job.channel && skipped.length < CHANNEL_ROTATION.length; ch = channelAfter(ch)) skipped.push(ch);

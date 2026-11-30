@@ -41,6 +41,8 @@ const buildOverview = async (episodesDir: string, load: RouteCtx["load"]) => {
       out.push({
         id,
         dir: d,
+        // D265: «حلقة تجارب» (999) خارج الجدول وخط الإنتاج والنشر
+        trial: id === "999",
         title: fm.title ?? "",
         domain: fm.domain ?? "",
         lang: fm.lang ?? "",

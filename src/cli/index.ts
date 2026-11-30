@@ -306,6 +306,28 @@ program
   });
 
 program
+  .command("quote-check")
+  .description("فحص فقط (D266): جمل مقطوعة داخل حديث «…» أو آية ﴿…﴾ في ملف الجمل (علامة فتح أو إغلاق بلا نظيرتها). لا يكتب شيئًا؛ الإصلاح «ادمج مع التالية» في «الجمل»")
+  .argument("[episode]", "رقم الحلقة (الافتراضي: كل حلقات القناة)")
+  .action(async (episode: string | undefined) => {
+    const { channelPaths } = await import("../channel");
+    const { listScriptEpisodeDirs } = await import("../script/episodes");
+    const { loadSentencesDoc } = await import("../voice/sentenceContext");
+    const { brokenQuoteSentences } = await import("../voice/sentences");
+    const root = channelPaths().episodes;
+    const dirs = episode ? [path.basename(path.dirname(await resolveScriptPath(episode)))] : await listScriptEpisodeDirs(root);
+    let bad = 0;
+    for (const d of dirs) {
+      const doc = await loadSentencesDoc(path.join(root, d, "script.md"));
+      const hits = brokenQuoteSentences(Object.values(doc.scenes).flatMap((r) => r.sentences));
+      bad += hits.length;
+      for (const h of hits) console.log(`${d} / ${h.sceneId} / ${h.id}: ${h.reason}\n  «${h.text.slice(0, 120)}»`);
+    }
+    console.log(bad ? `${bad} جملة مقطوعة داخل حديث أو آية.` : "لا جملة مقطوعة داخل حديث أو آية.");
+    if (bad) process.exitCode = 1;
+  });
+
+program
   .command("voice-timing")
   .description("قياس فقط (D110): هل يتجاوز توقيت كلمات التسجيلات المحلية طرفي ملفها بعد فكّه؟ يقرأ الجمل وأجزاء دفاتر الزمن ويصنّفها بقاعدة التركيب (سليم / حُصر بتنبيه / تالف). لا توليد ولا كتابة ولا حذف")
   .argument("[episode]", "رقم الحلقة (الافتراضي: كل الحلقات)")

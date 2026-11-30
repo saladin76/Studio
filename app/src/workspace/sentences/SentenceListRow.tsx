@@ -50,6 +50,7 @@ export const SentenceListRow: React.FC<SentencesPart & { s: SentenceScene; r: Se
         ) : null}
         {why ? <p className="sv-why">{why}</p> : null}
         <TakeNote m={m} r={r} />
+        {r.quoteBroken ? <p className="sv-why sv-quote-broken" role="alert">مقطوعة داخل حديث أو آية: {r.quoteBroken}</p> : null}
         {r.contextChanged ? <p className="sp-hint">تغيّر ما حولها منذ توليدها؛ أعد توليدها إن بدا الوصل غير طبيعي.</p> : null}
       </div>
       <div className="sv-ctl">

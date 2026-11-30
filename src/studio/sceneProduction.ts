@@ -110,7 +110,7 @@ export const approveStoryboard = (p: SceneFirstProduction, by: string, at: strin
   return { ...p, storyboard: { ...p.storyboard, approval: { by, at, sha256 } } };
 };
 
-const validSceneApproval = (s: SceneState): boolean =>
+export const validSceneApproval = (s: SceneState): boolean =>
   s.status === "approved" && Boolean(s.approval && s.previewSha256 &&
     s.approval.previewSha256 === s.previewSha256 &&
     s.approval.sourceSha256 === s.sourceSha256 &&

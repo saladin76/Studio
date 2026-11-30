@@ -12,6 +12,7 @@ import { seriesIdIssue } from "../channel/series";
 import { DRAFT_STATUS, hasFrozenVoiceException, isDraftStatus, productionRefusal, stockIssues, stockViews, type EpisodeFacts, type Stock, type StockEpisodeView } from "./stock";
 import { ownerApprovalRefusal, scriptPipeline, editorState } from "./scriptPipeline";
 import { editorGateRefusal, readEditorReview } from "./scriptPipelineStore";
+import { withoutTrial } from "../channel/trialEpisode";
 
 export const STOCK_FILE = "stock.json";
 /** اعتماد المالك لسكريبت المسودة: محلي موقّع بمفتاح الجهاز، لا يُرفع (مثل سجل إنتاج المشاهد) */
@@ -74,7 +75,7 @@ const readApproval = (dir: string, ch: string, num: string, scriptSha: string): 
 export const episodeFacts = async (ch: string): Promise<EpisodeFacts[]> => {
   const epDir = channelPaths(ch).episodes;
   const out: EpisodeFacts[] = [];
-  for (const d of await listScriptEpisodeDirs(epDir)) {
+  for (const d of withoutTrial(await listScriptEpisodeDirs(epDir))) { // D265: خارج «خطة-٢٠»
     const dir = path.join(epDir, d);
     const text = await readFile(path.join(dir, "script.md"), "utf8");
     const fm = scriptFrontmatter(text);

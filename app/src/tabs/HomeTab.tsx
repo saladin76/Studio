@@ -13,16 +13,21 @@ import { NewSeriesDialog, SeriesGrid } from "./Series";
 import { EPISODE_DRAG_TYPE, dragEpisodes, encodeDrag, episodesIn, seriesOfEpisode, sharedSeries } from "./seriesView";
 import { MoveEpisodesDialog, RowMoveButton, SelectionDock, useEpisodeMover } from "./MoveEpisodes";
 import { OwnerText } from "../ui/OwnerText";
+import { TRIAL_LABEL } from "../../../src/channel/trialEpisode";
+import { lengthTag, sceneCounts, sceneCountsLine } from "../../../src/studio/episodeFacts";
 
 type StageState = "done" | "warn" | "todo" | "na";
 type Stage = { key: string; label: string; state: StageState; note: string };
 
 
+/** D264: منشورة من سجل النشر (وإذن النشر الموقّع إن وُجد)، لا من مقاطع المشاهد. */
+export const isPublished = (e: Pick<Overview, "status" | "production">): boolean => e.production && e.production.published !== undefined ? Boolean(e.production.published) : Boolean(e.status.published);
+
 /** مراحل الحلقة من السكريبت إلى النشر، وحالة كل مرحلة. */
 export const stagesOf = (e: Overview): Stage[] => {
   const stale = e.package.video && e.planUpdatedAt && e.package.updatedAt && e.planUpdatedAt > e.package.updatedAt;
   return [
-    { key: "script", label: "السكريبت", state: e.check.ok ? "done" : "warn", note: e.check.ok ? (e.length ? `صالح — ${duration(e.length.seconds)} ${e.length.source === "voice" ? "مقيسة" : "مدة الخطة"}` : "صالح") : countAr(e.check.errors, ERRORS) },
+    { key: "script", label: "السكريبت", state: e.check.ok ? "done" : "warn", note: e.check.ok ? (e.length ? `صالح — ${duration(e.length.seconds)} ${lengthTag(e.length)}` : "صالح") : countAr(e.check.errors, ERRORS) },
     { key: "scenes", label: "المشاهد", state: !e.scenes ? "todo" : e.blocking ? "warn" : "done", note: !e.scenes ? "لم تُولَّد" : e.blocking ? `${num(e.blocking)} يمنع النسخة النهائية` : arabicCountAr(e.scenes, SCENES) },
     {
       key: "voice",
@@ -63,21 +68,25 @@ export type HomeStep = { n: string; title: string; done: boolean; tab: HomeStepT
 type HomeStepTab = "script" | "storyboard" | "episode" | "review" | "publish";
 export const fourSteps = (e: Overview): HomeStep[] => {
   const p = e.production;
-  return [
+  const steps: HomeStep[] = [
     { n: "١", title: "التجهيز", done: Boolean(p?.script && p?.storyboard), tab: "storyboard" },
     { n: "٢", title: "المشاهد", done: Boolean(p?.canAssemble), tab: "episode" },
     { n: "٣", title: "النسخة النهائية", done: Boolean(p?.masterApproved), tab: "review" },
     { n: "٤", title: "النشر", done: Boolean(p?.publishAllowed && e.status.published), tab: "publish" },
   ];
+  return isPublished(e) ? steps.map((s) => ({ ...s, done: true })) : steps;
 };
 export const nextLine = (e: Overview): { text: string; tab: HomeStepTab } => {
   const p = e.production;
+  // D264: a published episode says so first, whatever its scene clips (D240 deletes them after publishing).
+  if (e.trial) return { text: `${TRIAL_LABEL}: لا تُنشر ولا تُجدول`, tab: "episode" };
+  if (isPublished(e)) return { text: `نُشرت ${arDigits((p?.published?.date ?? e.status.published?.date)!)}`, tab: "publish" };
   if (!e.check.ok) return { text: `في السكريبت ما يحتاج إصلاحًا (${num(e.check.errors)})`, tab: "script" };
   if (!p) return { text: "افتح الحلقة لقراءة حالتها", tab: "storyboard" };
   if (!p.script || !p.storyboard) return { text: "راجع التجهيز (الستوري بورد والسكريبت) واعتمده", tab: "storyboard" };
   // D145: scenes are approved in any order, so the line counts what is left rather than naming «the next» one.
   if (!p.canAssemble) return p.totalScenes > p.approvedScenes
-    ? { text: `باقي ${countAr(p.totalScenes - p.approvedScenes, SCENES)} من ${num(p.totalScenes)} للاعتماد، بأي ترتيب`, tab: "episode" }
+    ? { text: `${sceneCountsLine(p.counts ?? sceneCounts(p))}؛ اعتمد الباقي بأي ترتيب`, tab: "episode" }
     : { text: "كل المشاهد معتمدة؛ آيات بانتظار تلاواتها", tab: "review" };
   if (!p.assemblyApproved) return { text: "شاهد الحلقة مجمّعة واعتمدها", tab: "review" };
   if (!p.masterApproved) return { text: "اعتمد النسخة النهائية", tab: "review" };
@@ -286,7 +295,7 @@ export const HomeTab: React.FC<{
                     <div className="ledger-main">
                       <button type="button" className="ledger-open" onClick={() => onOpen(e.id, next.tab)}>
                         <span className="ledger-k">الحلقة {arDigits(e.id.replace(/^0+(?=\d)/, ""))}{series && seriesOfEpisode(e) !== GENERAL_SLUG ? <span className="ledger-series">، <i style={{ background: seriesName(seriesOfEpisode(e))?.derived?.accent }} aria-hidden="true" />{seriesName(seriesOfEpisode(e))?.name ?? ""}</span> : null}</span>
-                        <span className="ledger-title"><b>{episodeTitle(e.title) || e.dir}</b></span>
+                        <span className="ledger-title"><b>{episodeTitle(e.title) || e.dir}</b>{e.trial ? <small className="ledger-trial" title="للتجارب وحدها: خارج الجدول وخط الإنتاج والنشر"> {TRIAL_LABEL}</small> : null}</span>
                       </button>
                       <div className="ledger-pg">
                         <ol className="ledger-steps" aria-label={`الخطوة ${Math.min(at + 1, steps.length)} من ${steps.length}`}>
@@ -301,7 +310,7 @@ export const HomeTab: React.FC<{
                       </div>
                     </div>
                     <span className="ledger-len" title={e.length ? lengthSource(e.length) : undefined}>
-                      {e.length ? <><b><Num className="clk">{duration(e.length.seconds)}</Num></b>{e.length.source === "voice" ? "مقيسة" : "مدة الخطة"}</> : null}
+                      {e.length ? <><b><Num className="clk">{duration(e.length.seconds)}</Num></b>{lengthTag(e.length)}</> : null}
                     </span>
                     <RowMenu label={`خيارات الحلقة ${arDigits(e.id)}`} items={[...(canMove ? [{ label: "انقل إلى سلسلة…", onSelect: () => setMoving([e.id]) }] : []), { label: "حذف الحلقة…", danger: true, onSelect: () => setDel({ id: e.id, title: e.title || e.dir, typed: "" }) }]} />
                   </li>

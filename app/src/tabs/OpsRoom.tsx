@@ -154,7 +154,7 @@ export const OpsRoom: React.FC<{
             const sch = d.channel.schedule;
             const used = new Set<string>();
             // ترتيب الحلقات المرشحة للأيام القادمة: غير المنشورة وغير المجدولة، الأقدم أولًا (000 تجريبية لا تُقترح)
-            const queue = d.episodes.filter((e) => e.id !== "000" && !e.status.published && !e.status.scheduled).sort((a, b) => a.id.localeCompare(b.id));
+            const queue = d.episodes.filter((e) => e.id !== "000" && !e.trial && !e.status.published && !e.status.scheduled).sort((a, b) => a.id.localeCompare(b.id));
             return (
               <React.Fragment key={d.channel.id}>
                 <button className="ops-ch" style={{ borderInlineStartColor: color(d.channel.id) }} onClick={() => setEditCh(d.channel.id)} title="تعديل يوم الحلقة والساعة">
@@ -339,7 +339,7 @@ const DayEditor: React.FC<{ ops: OpsChannel; date: string; auto: { ep: string; n
   const [note, setNote] = useState(cal.note ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const longOptions = ops.episodes.filter((e) => !e.status.published && (!e.status.scheduled || e.status.scheduled === date));
+  const longOptions = ops.episodes.filter((e) => !e.trial && !e.status.published && (!e.status.scheduled || e.status.scheduled === date));
   const eps = [...ops.episodes].sort((a, b) => a.id.localeCompare(b.id));
 
   const save = async () => {

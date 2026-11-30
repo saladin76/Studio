@@ -8,7 +8,7 @@ import { isSupersededVersion, isTone } from "./tones";
 import type { PlanScene } from "../plan/types";
 import { coreOf, quranMask, type LexiconEntry } from "./lexicon";
 import { lexiconEffects, type LexiconEffect } from "./pronunciationRules";
-import { contextFingerprint, sentenceStatus, sceneAdoption, sceneSpans, words, recordedOnOtherText, recordedText, type SceneSpan, type Sentence, type SentenceAudio, type SentencesDoc, type SentenceStatus, type TimedWord } from "./sentences";
+import { contextFingerprint, sentenceStatus, sceneAdoption, sceneSpans, words, recordedOnOtherText, recordedText, quoteImbalance, type SceneSpan, type Sentence, type SentenceAudio, type SentencesDoc, type SentenceStatus, type TimedWord } from "./sentences";
 import { loadCtx, allScenes, isNarrated, sceneSentences, voiceOf, flatten, neighbours, coverageOf, wordFixRefusal, waitingReason, autoSendOf, sendOf, wouldRepeat, type Ctx, type Flat } from "./sentenceContext";
 
 /** نموذج القراءة لـ«الجمل»: كل مشهد بجمله وصفوف آياته وبسملته، وكلمات كل جملة وتصحيحاتها. يقرأ فقط. */
@@ -72,6 +72,8 @@ export type SentenceRow = {
    * (المشهد ثم الحلقة ثم «متوسط»). paceExempt: لماذا لا تُغيَّر سرعتها (البسملة، الآية، السكون المقصود)، أو null.
    */
   speed: string; inheritedSpeed: string; paceExempt: string | null;
+  /** «مقطوعة داخل حديث أو آية» (D266): « أو ﴿ بلا نظيرته في الجملة نفسها؛ سبب بالعربية أو null */
+  quoteBroken: string | null;
 };
 export type VerseRow = {
   id: string; sceneId: string; kind: "verse-card"; ayahKey: string; reference: string;
@@ -159,6 +161,7 @@ export const readSentences = async (episode: string): Promise<SentencesRead> => 
         recordedTone: v.pinnedTone ?? null,
         ...toneRow(ctx, scene, list, s, flat),
         ...sentenceSpeedRow(pace, scene.id, s.text),
+        quoteBroken: quoteImbalance(s.text),
         paceExempt: sceneExempt ?? (s.kind === "basmala" ? "البسملة تسجيل المالك: لا تُغيَّر سرعتها" : s.kind === "verse" ? "نص قرآني: لا يُغيَّر" : null),
       };
     });

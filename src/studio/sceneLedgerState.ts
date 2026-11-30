@@ -5,7 +5,7 @@ import { open } from "node:fs/promises";
 import { resolveScriptPath } from "../script/episodes";
 import { readPlanFile } from "../plan/io";
 import { recordBoardsAfterPreparation } from "../plan/storyboard";
-import { approveScript, approveStoryboard, changeScript, changeStoryboard, reviseSceneInput, sceneFirstProgress, sceneSeams, type SceneFirstProduction } from "./sceneProduction";
+import { approveScript, approveStoryboard, changeScript, changeStoryboard, reviseSceneInput, sceneFirstProgress, sceneSeams, validSceneApproval, type SceneFirstProduction } from "./sceneProduction";
 import { correctionInboxView } from "./notesInbox";
 import { AFTER_PREPARATION_ACTION, productionBlocks, textBlocks, type AfterPreparationChange, type AfterPreparationWhat } from "./afterPreparation";
 import { type AuditEvent, type SignedSceneLedger, type CurrentInput, sign, optionalFileGeneration, stateFileFor, readLedger, saveLedger, serialized, sceneFile, assemblyFile, masterFile, exists } from "./sceneLedgerStore";
@@ -89,7 +89,8 @@ export const view = (data: SignedSceneLedger, current: Pick<CurrentInput, "voice
       // recitation is produced with a silent placeholder and can only be approved conditionally.
       readyForAv: Boolean(current.voiceReady[s.id]),
       recitationPending: Boolean(current.recitationPending[s.id]),
-      approved: s.status === "approved" && Boolean(s.approval),
+      // D264: the same valid approval the counts and the assembly gate use (one number everywhere)
+      approved: validSceneApproval(s),
       conditional: s.status === "approved" && s.approval?.recitationPending === true,
       // 11 Nov: re-opened by a change after «اعتمد التجهيز» (reviewed here like any scene), and what blocks producing it.
       ...(s.status !== "approved" ? (() => { const a = afterPreparationOf(data.history, s.id); return a ? { afterPreparation: a } : {}; })() : {}),

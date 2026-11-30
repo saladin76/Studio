@@ -16,7 +16,8 @@
  */
 import path from "node:path";
 import { existsSync, statSync } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { publishedFact, sceneCounts } from "./episodeFacts";
 import { correctionInboxView } from "./notesInbox";
 import { optionalSha, sceneFile, assemblyFile, masterFile } from "./sceneLedgerStore";
 import { view, withState, draftOf, awaitingChange } from "./sceneLedgerState";
@@ -35,6 +36,12 @@ export {
 export type { SceneRenderMode, PublishHandoffFacts } from "./sceneGates";
 export { decideSceneProduction, NO_ASSEMBLY_MESSAGE } from "./sceneDecisions";
 
+/** D264: the episode's publish fact (status.json + the signed grant-publish event); null while unpublished. */
+const publishedOf = async (scriptPath: string, history: Parameters<typeof publishedFact>[1]) => {
+  const status = await readFile(path.join(path.dirname(scriptPath), "status.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => null);
+  return publishedFact(status, history);
+};
+
 /**
  * ملخص خفيف لحالة الحلقة في الخطوات الأربع (للقائمة الرئيسية): بلا حساب بصمات الملفات الكبيرة.
  * `steps`: التجهيز (السكريبت والستوري بورد معًا) ← المشاهد ← النسخة النهائية ← إذن النشر.
@@ -43,7 +50,9 @@ export const summarizeSceneProduction = (episode: string) =>
   withState(episode, async (doc, current) => {
     const v = view(doc, current);
     const preparation = v.script.approved && v.storyboard.approved && v.boards.current;
+    const published = await publishedOf(current.scriptPath, doc.history);
     return { steps: [preparation, v.progress.canAssemble, v.progress.masterApproved, v.progress.publishAllowed] as [boolean, boolean, boolean, boolean],
+      published, counts: sceneCounts(v.progress, v.scenes),
       preparation, script: v.script.approved, storyboard: v.storyboard.approved,
       approvedScenes: v.progress.approvedScenes, totalScenes: v.progress.totalScenes,
       canAssemble: v.progress.canAssemble, assemblyApproved: v.progress.assemblyApproved,
@@ -111,6 +120,10 @@ const inspectLedger = (episode: string) =>
     return {
       ...v, scenes: scenes as (typeof scenes[number] & { newerTake?: { state: "produce" | "blocked"; sentences: number[]; missing: number[] } })[],
       scriptPath: current.scriptPath,
+      /** D264: «منشورة» from the publish record and the signed grant, never from the scene clips (D240 deletes them). */
+      published: await publishedOf(current.scriptPath, doc.history),
+      /** D264: the one scene count every screen shows (approved + to watch + to produce = total). */
+      counts: sceneCounts(v.progress, scenes),
       /** «جاهز ١٢ من ٣١»: approved, submitted for review, or with a current draft ready to watch. */
       prepared: {
         ready: scenes.filter(s => s.approved || (s.status === "in_review" && s.previewSha256) || s.draft === "ready").length,

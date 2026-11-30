@@ -77,7 +77,7 @@ export const verseRef = (ref: string | null | undefined): string => {
 /** One episode length everywhere (D52): the plan's own duration, with where the number comes from. */
 export type EpisodeLength = { seconds: number; source: "voice" | "plan" };
 export const lengthSource = (l: Pick<EpisodeLength, "source">): string =>
-  l.source === "voice" ? "مقيسة من صوت الراوي" : "مدة الخطة قبل تسجيل الصوت";
+  l.source === "voice" ? "مقيسة من صوت الراوي (بعد وصل المشاهد)" : "تقديري: مدة الخطة قبل اكتمال صوت الراوي";
 
 /** Technical text that must never reach the owner's main screens. */
 export const TECHNICAL_TEXT: RegExp[] = [/c\d+-s\d+/, /\bMaster\b/, /(?:^|[\s«(])\/(?:home|Users|tmp|var|private)\/\S+/];
