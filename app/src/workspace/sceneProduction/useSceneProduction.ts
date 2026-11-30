@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type SceneProductionRead, type SceneOwnerAction, type ScenePrepareRead } from "../../api";
+import { useSceneWorker } from "../useSceneWorker";
 import { channelProductionProfile } from "../../../../src/channel/productionRules";
 import type { Plan } from "../../../../src/plan/types";
 import { planIssues } from "../../../../src/plan/validate";
@@ -112,6 +113,13 @@ export const useSceneProduction = (props: SceneProductionProps) => {
     );
     return () => { alive = false; };
   }, [episodeId, channelId]);
+  // D262: where each scene sent to the render worker is (polled only while something is on its way); one that arrives
+  // or fails is read again at once so its new draft shows without a reload
+  const { worker, workerOf, bump: pollWorker } = useSceneWorker(episodeId, channelId, () => {
+    void api.sceneProduction(episodeId, channelId).then(setData).catch(() => {});
+    onUpdated?.();
+  });
+
   // KI-001: the line under a sent note follows the notes indicator (sent, or the real reason) without a reload
   useEffect(() => {
     const on = () => { void api.sceneProduction(episodeId, channelId).then(setData).catch(() => {}); };
@@ -132,7 +140,8 @@ export const useSceneProduction = (props: SceneProductionProps) => {
     setSentToWorker(null);
     try {
       const r = await api.renderSceneAv(episodeId, channelId, sceneId, sourceSha256);
-      if (r.queued) setSentToWorker({ id: sceneId, text: r.message });
+      // D257/D262: sent to the Windows queue, or waiting for the edits to be saved (it then goes by itself)
+      if (r.queued || r.waiting) { setSentToWorker({ id: sceneId, text: r.message }); pollWorker(); }
       await refresh();
       onUpdated?.();
       setReviewed(false);
@@ -382,7 +391,7 @@ export const useSceneProduction = (props: SceneProductionProps) => {
     stripRef, videoRef, videoSeconds, setVideoSeconds, problem, setProblem, problemText, setProblemText, toneChoice, setToneChoice,
     confirming, setConfirming, sentNotes, voiceBusy, voiceMsg, advanced, shortsOpen, setShortsOpen, sentencesKey,
     allSentences, setAllSentences, prepJob, setPrepJob, moreRef, assemblyRef, voiceProgress, onVoiceProgress,
-    markSeam, refresh, renderCurrentScene, renderMsg: sentToWorker && sentToWorker.id === currentId ? sentToWorker.text : "", assembleScenes, humanReviewFocus, currentId, nextOpenId, scene, candidate, previewUrl, allApproved,
+    markSeam, refresh, renderCurrentScene, worker, workerOf, renderMsg: sentToWorker && sentToWorker.id === currentId ? sentToWorker.text : "", assembleScenes, humanReviewFocus, currentId, nextOpenId, scene, candidate, previewUrl, allApproved,
     act, draftReady, reviewCurrent, seamsAll, seamsDone, planScenes, issues, sceneMode, order, shownId,
     voiceOf, generateVoice, submitTone, keys, reelOpen, setReelOpen, headRef, reasonsHost, setReasonsHost, openScene, seamAt, setSeamAt,
   };

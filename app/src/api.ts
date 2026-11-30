@@ -282,6 +282,14 @@ export type DriveHandoffRead = {
   canOpen: boolean;
 };
 
+/** GET /api/episodes/:id/scene-worker (D262; the shape of src/studio/sceneWorkerProgress.ts) */
+export type SceneWorkerStage = "saving" | "queued" | "rendering" | "importing" | "ready" | "failed";
+export type SceneWorkerState = { stage: SceneWorkerStage; message: string; job?: string; position?: number; waiting?: number; percent?: number; at?: string };
+export type SceneWorkerRead = {
+  scenes: Record<string, SceneWorkerState>;
+  worker: { mounted: boolean; online: boolean; busy: boolean; job?: string; at?: string };
+  inFlight: boolean; needsImport: boolean;
+};
 /** GET /api/episodes/:id/shorts */
 export type ShortsRead = { saved: PlanShort[] | null; suggested: PlanShort[]; scenes: ShortsScene[]; divisions: number; titleMax: number };
 
@@ -301,11 +309,16 @@ export const api = {
   renderSceneAv: (episode: string, channel: string, sceneId: string,
     expectedSha256: string) =>
     // D257: on the Mac the scene is sent to the render worker (`queued`), never rendered here; elsewhere it renders.
-    call<{ ok: true; version: number; preview: string; queued?: undefined; message?: undefined }
-      | { ok: true; queued: true; sceneId: string; job: string; fresh: boolean; commit: string; message: string }>(
+    // D262: or, while the owner's edits are not saved to main yet, kept as an intent that goes by itself once saved.
+    call<{ ok: true; version: number; preview: string; queued?: undefined; waiting?: undefined; message?: undefined }
+      | { ok: true; queued: true; waiting?: undefined; sceneId: string; job: string; fresh: boolean; commit: string; message: string }
+      | { ok: true; queued: false; waiting: "save"; sceneId: string; message: string }>(
       `/api/episodes/${episode}/scene-av-render`, {
         method: "POST", json: { sceneId, expectedSha256 },
       }, channel),
+  /** D262: the live state of each scene sent to the render worker (polled only while something is on its way). */
+  sceneWorker: (episode: string, channel: string) =>
+    call<SceneWorkerRead>(`/api/episodes/${episode}/scene-worker`, undefined, channel),
   /** «معاينة قبل النهائية»: all current scene cuts in order, recitations missing; never an approval. */
   preFinal: (episode: string, channel: string) =>
     call<{ preview: string | null; entry: { title: string; version: number; updatedAt: string | null } | null }>(

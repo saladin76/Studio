@@ -15,6 +15,7 @@ import type { SceneProductionModel } from "./useSceneProduction";
 import { SeamReview, SeamRow, arNumOf } from "./SeamReview";
 import { ar } from "./notes";
 import { assemblyMissing } from "./sceneStates";
+import { SceneWorkerLine } from "./WorkerLine";
 import { SCENES, countAr } from "../../../../src/i18n/count";
 
 /**
@@ -147,8 +148,9 @@ export const DecisionPanel: React.FC<Final> = ({ m, p }) => {
     <section className="scene-first-panel sp" aria-label="القرار الحالي في إنتاج الحلقة">
       {!data && !error ? <p role="status">جارٍ تحميل حالة الحلقة…</p> : null}
       {error ? <p className="scene-first-error" role="alert"><OwnerText text={error} /></p> : null}
-      {/* D257: the scene was sent to the render worker (Windows); nothing renders on the Mac */}
-      {m.renderMsg && !error ? <p className="sp-hint s3-sent-worker" role="status"><OwnerText text={m.renderMsg} /></p> : null}
+      {/* D257/D262: where «أنتج هذا المشهد» is (live from the render worker); nothing renders on the Mac */}
+      {m.workerOf(currentId) ? <SceneWorkerLine w={m.workerOf(currentId)!} />
+        : m.renderMsg && !error ? <p className="sp-hint s3-sent-worker" role="status"><OwnerText text={m.renderMsg} /></p> : null}
       {!data ? null : currentId && scene ? (
         <div className="sp-grid">
           <div className="sp-media">

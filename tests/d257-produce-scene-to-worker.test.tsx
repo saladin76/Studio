@@ -49,6 +49,8 @@ const stubs = (): Plugin => ({
       export const submitStudioScenes = async (ep, share, o) => {
         globalThis.__d257Submits.push({ ep, share, scenes: o?.scenes });
         if (globalThis.__d257SubmitError) throw new Error(globalThis.__d257SubmitError);
+        // D262: «لم يُحفظ بعد» من assertCommitMatchesWorkingTree (رمز NOT_SAVED_YET)
+        if (globalThis.__d262NotSaved) throw Object.assign(new Error(globalThis.__d262NotSaved), { code: "NOT_SAVED_YET" });
         const id = "balislam-984-scene-" + o.scenes[0] + "-0123456789ab";
         return globalThis.__d257Existing ? { sent: [], existing: [id], commit: "c".repeat(40) } : { sent: [id], existing: [], commit: "c".repeat(40) };
       };`;
@@ -146,7 +148,7 @@ afterAll(async () => {
   await new Promise<void>((resolve) => server?.close(() => resolve()));
   await vite?.close();
   for (const k of ENV_KEYS) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
-  for (const k of ["__d257Submits", "__d257LocalRenders", "__d257SubmitError", "__d257Existing"]) delete (globalThis as any)[k];
+  for (const k of ["__d257Submits", "__d257LocalRenders", "__d257SubmitError", "__d257Existing", "__d262NotSaved"]) delete (globalThis as any)[k];
   if (root) await rm(root, { recursive: true, force: true });
   if (share) await rm(share, { recursive: true, force: true });
   await rm(path.join(repo, "renders", ".private-media", "_render", CH, EP_DIR), { recursive: true, force: true });
@@ -211,6 +213,31 @@ describe("D257: «إنتاج المشهد» على الماك يرسل المش�
     } finally { (globalThis as any).__d257SubmitError = undefined; }
   });
 
+  it("D262: تعديلات لم تُحفظ في main بعد: لا رفض ولا صمت؛ «ينتظر حفظ تعديلاتك…» فورًا، والنية محفوظة تظهر في حالة المشهد", async () => {
+    (globalThis as any).__d262NotSaved = "ملفات الحلقة أو الكود تختلف عن آخر commit، والعامل يرندر الـcommit حرفيًا.";
+    const intents = path.join(epDir, "out", "worker-studio", "produce-intents.json");
+    try {
+      const s = await state();
+      const r = await produce("c1-s1", s.scenes[0].sourceSha256);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      expect(r.body).toMatchObject({ ok: true, queued: false, waiting: "save", sceneId: "c1-s1" });
+      expect(r.body.message).toMatch(/^ينتظر حفظ تعديلاتك في المستودع/);
+      expect(existsSync(intents)).toBe(true);
+      const w = await call("GET", `episodes/${EP}/scene-worker`);
+      expect(w.status).toBe(200);
+      expect(w.body.inFlight).toBe(true);
+      expect(w.body.scenes["c1-s1"]).toMatchObject({ stage: "saving" });
+      expect(w.body.scenes["c1-s1"].message).toMatch(/^ينتظر حفظ تعديلاتك/);
+      expect(localRenders).toEqual([]);
+    } finally {
+      (globalThis as any).__d262NotSaved = undefined;
+      // the studio's loop would send it by itself once saved; this test leaves nothing behind for the next ones
+      await rm(intents, { force: true });
+    }
+    const after = await call("GET", `episodes/${EP}/scene-worker`);
+    expect(after.body).toMatchObject({ inFlight: false, scenes: {} });
+  });
+
   it("البوابات كما هي: بصمة مدخلات قديمة تُرفض قبل أي إرسال", async () => {
     submits.length = 0;
     const r = await produce("c1-s1", "f".repeat(64));
@@ -260,7 +287,7 @@ describe("D257: أين يُنتج المشهد", () => {
 
 describe("D257: الواجهة تقول ما حدث", () => {
   const panel = (m: Record<string, unknown>) => renderToStaticMarkup(
-    <DecisionPanel m={{ data: null, error: "", renderMsg: "", humanReviewFocus: [], ...m } as never}
+    <DecisionPanel m={{ data: null, error: "", renderMsg: "", humanReviewFocus: [], workerOf: () => null, ...m } as never}
       p={{ episodeId: "984", onOpenScene: () => {}, onOpenPublish: () => {}, onOpenReview: () => {}, onUpdated: () => {} } as never} />);
 
   it("بعد الإرسال: سطر حالة «أُرسل المشهد إلى جهاز الرندر…»؛ وعند الرفض: السبب العربي نفسه تنبيهًا، بلا سطر الإرسال", () => {
@@ -273,10 +300,10 @@ describe("D257: الواجهة تقول ما حدث", () => {
 
   it("الزر في «٢ المشاهد» و«القرار الحالي» يمر على الدالة نفسها، وهي تحفظ رسالة الإرسال للمشهد نفسه وتعرض أي رفض", () => {
     const hook = readFileSync(path.join(repo, "app/src/workspace/sceneProduction/useSceneProduction.ts"), "utf8");
-    expect(hook).toMatch(/const r = await api\.renderSceneAv\([^)]*\);\s*if \(r\.queued\) setSentToWorker\(\{ id: sceneId, text: r\.message \}\);/);
+    expect(hook).toMatch(/const r = await api\.renderSceneAv\([^)]*\);[^]*?if \(r\.queued \|\| r\.waiting\) \{ setSentToWorker\(\{ id: sceneId, text: r\.message \}\);/);
     expect(hook).toMatch(/catch \(e\) \{\s*setError\(\(e as Error\)\.message\);/);
     expect(hook).toContain("renderMsg: sentToWorker && sentToWorker.id === currentId ? sentToWorker.text : \"\"");
     const step = readFileSync(path.join(repo, "app/src/workspace/sceneProduction/SceneStep.tsx"), "utf8");
-    expect(step).toContain('{m.renderMsg && !m.error ? <p className="sp-hint s3-sent-worker" role="status">');
+    expect(step).toContain('m.renderMsg && !m.error ? <p className="sp-hint s3-sent-worker" role="status">');
   });
 });

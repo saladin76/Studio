@@ -95,6 +95,14 @@ const readJson = async <T>(f: string, fallback: T): Promise<T> => { try { return
 
 /* ── git: الـcommit الذي يرندر به العامل يجب أن يكون محتوى الماك نفسه ── */
 
+/**
+ * D262: «لم يُحفظ بعد» ليس رفضًا نهائيًا: الحفظ الآلي سيحفظ ويدفع، فالاستوديو يحفظ نية «أنتج هذا المشهد» ويرسله وحده بعده.
+ * علامة بالرمز لا بالصنف (وحدات الاستوديو تُحمَّل عبر vite، فـ instanceof بين نسختين غير مضمون).
+ */
+export const NOT_SAVED_YET = "NOT_SAVED_YET" as const;
+const notSavedYet = (message: string) => Object.assign(new Error(message), { code: NOT_SAVED_YET });
+export const isNotSavedYetError = (e: unknown): boolean => Boolean(e && typeof e === "object" && (e as { code?: unknown }).code === NOT_SAVED_YET);
+
 export const assertCommitMatchesWorkingTree = async (repo: string, channel: string, episodeFolder: string) => {
   const ep = `channels/${channel}/episodes/${episodeFolder}`;
   // versions/ أرشيف نسخ سابقة محلي (فيه فيديو لا يُرفع)، والرندر لا يقرؤه؛ فلا يمنع الإرسال.
@@ -104,10 +112,10 @@ export const assertCommitMatchesWorkingTree = async (repo: string, channel: stri
     `channels/${channel}`, `:(exclude)channels/${channel}/episodes`]);
   if (code.code !== 0) throw new Error(`git status: ${code.err}`);
   const changed = [epState.out, code.out].filter(Boolean).join("\n");
-  if (changed) throw new Error(`ملفات الحلقة أو الكود تختلف عن آخر commit، والعامل يرندر الـcommit حرفيًا. احفظها أولًا (الحفظ الآلي في الاستوديو) ثم أعد الإرسال:\n${changed.slice(0, 800)}`);
+  if (changed) throw notSavedYet(`ملفات الحلقة أو الكود تختلف عن آخر commit، والعامل يرندر الـcommit حرفيًا. احفظها أولًا (الحفظ الآلي في الاستوديو) ثم أعد الإرسال:\n${changed.slice(0, 800)}`);
   const head = await headCommit(repo);
   const remote = await git(repo, ["branch", "-r", "--contains", head]);
-  if (remote.code !== 0 || !remote.out.trim()) throw new Error(`الـcommit ${head.slice(0, 8)} غير موجود على GitHub بعد؛ العامل يجلبه من هناك. انتظر الحفظ الآلي ثم أعد الإرسال.`);
+  if (remote.code !== 0 || !remote.out.trim()) throw notSavedYet(`الـcommit ${head.slice(0, 8)} غير موجود على GitHub بعد؛ العامل يجلبه من هناك. انتظر الحفظ الآلي ثم أعد الإرسال.`);
   return head;
 };
 
