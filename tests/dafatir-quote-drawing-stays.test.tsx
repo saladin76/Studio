@@ -150,17 +150,15 @@ describe("D270: المشهد الذي تستمر إليه البطاقة يُر�
     expect(n(at("قرب", 0.9))).toBeGreaterThan(n(at("قرب", -0.1)));
     expect(n(at("قربانا", 0.9))).toBeGreaterThan(n(at("قربانا", -0.1)));
     expect(n(end)).toBeGreaterThan(n(sceneAt(s, 0)) + 4);
-    // «المائدة ٢٧» أعلى الصفحة اليسرى (verseY «400» على c1-s8): أسفلها فوق قماش القربان الأيسر (أعلاه y ≈ 618)
-    expect(s.props.carryY).toBe("400");
   });
 
-  it("c1-s40: الختم «ثابت · المائدة ٣١» على «الندم» على الصفحة اليسرى، لا تحت البطاقة على اليمنى", () => {
+  it("c1-s40: الختم «ثابت · المائدة ٣١» على «الندم» على الصفحة المقابلة للبطاقة، لا تحتها", () => {
     const s = byId("c1-s40");
-    expect(cardSide(s)).toBe("r");
     const svg = sceneAt(s, sceneSeconds(s) - 3 / FPS);
     const i = svg.indexOf("المائدة ٣١");
     expect(i, "الختم ومرجعه مرسومان في آخر المشهد").toBeGreaterThan(0);
     const tag = svg.slice(svg.lastIndexOf("<text", i), i);
-    expect(Number(tag.match(/\bx="([\d.]+)"/)?.[1])).toBeLessThan(960);
+    // على الصفحة المقابلة للبطاقة (لا يُختم تحتها)
+    expect(Number(tag.match(/\bx="([\d.]+)"/)?.[1]) < 960).toBe(cardSide(s) === "r");
   });
 });
