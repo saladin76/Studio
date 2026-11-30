@@ -26,6 +26,8 @@ export const CONTENT_PATH_RES = [
   /^channels\/[a-z0-9-]+\/episodes\/[^/]+\/storyboards\/index\.json$/,
   // ملفات القناة: النطق، الأفكار، التقويم، إعدادات القناة وأدوات المحرك، الهوية
   /^channels\/[a-z0-9-]+\/(pronunciations\.json|pronunciation\.json|ideas\.json|calendar\.json|channel\.json|identity\.json)$/,
+  // D254: القاموس الثابت المشترك للقنوات الثلاث (يكتبه استيراد رد مدقق النطق في الاستوديو)
+  /^pronunciation\/قاموس-النطق\.md$/,
   // السلاسل والتصنيفات (D71)
   /^channels\/[a-z0-9-]+\/series\/[^/]+\/series\.json$/,
   // سجل العلماء وسجل الكتب (D206): «زبدة الكتب» صاحبتهما، و«دفاتر الزمن» تقرؤهما
