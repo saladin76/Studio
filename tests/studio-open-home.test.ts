@@ -1,5 +1,5 @@
 /**
- * D85 (owner decision 11 Nov): the Studio opens on «الرئيسية» of the last channel chosen. A reload while working
+ * D85 (owner decision 11 Nov): the Studio opens on «الرئيسية» of the last channel chosen; D267 (30 Nov): on «مطلوب منك». A reload while working
  * keeps the place; a link pasted or clicked during the session still opens its place.
  */
 import { readFileSync } from "node:fs";
@@ -17,24 +17,24 @@ const perf = (type?: string, legacy?: number) => ({
 describe("فتح جديد ← الرئيسية", () => {
   it("an old hash and an old remembered step land on home of the last channel", () => {
     const b = bootPlace({ hash: "#/zubdat-alkutub/001/episode", navigation: "open", stored: oldPlace });
-    expect(b).toEqual({ channel: "zubdat-alkutub", episode: "001", tab: "home" });
-    expect(studioHash(b)).toBe("#/zubdat-alkutub/home");
+    expect(b).toEqual({ channel: "zubdat-alkutub", episode: "001", tab: "todo" });
+    expect(studioHash(b)).toBe("#/zubdat-alkutub/todo");
   });
   // D156 (owner, 18 Nov): «رئيسية القناة اللي في الرابط». Was D85: the last channel chosen won over the hash.
   it("the channel the link names wins over the last channel chosen, on its home, without the other channel's episode", () => {
     const b = bootPlace({ hash: "#/balislam/002/storyboard", navigation: "open", stored: { channel: "dafatir-alzaman", episode: "003", tab: "review" } });
-    expect(b).toEqual({ channel: "balislam", episode: undefined, tab: "home" });
-    expect(studioHash(b)).toBe("#/balislam/home");
+    expect(b).toEqual({ channel: "balislam", episode: undefined, tab: "todo" });
+    expect(studioHash(b)).toBe("#/balislam/todo");
     // a link without a channel keeps the last channel and its episode
-    expect(bootPlace({ hash: "", navigation: "open", stored: { channel: "dafatir-alzaman", episode: "003" } })).toEqual({ channel: "dafatir-alzaman", episode: "003", tab: "home" });
+    expect(bootPlace({ hash: "", navigation: "open", stored: { channel: "dafatir-alzaman", episode: "003" } })).toEqual({ channel: "dafatir-alzaman", episode: "003", tab: "todo" });
   });
   it("no stored channel: the hash names the channel; nothing at all: home with no channel", () => {
-    expect(bootPlace({ hash: "#/balislam/001/episode", navigation: "open", stored: {} })).toEqual({ channel: "balislam", episode: undefined, tab: "home" });
-    expect(bootPlace({ hash: "", navigation: "open", stored: { channel: null, episode: null, tab: null } })).toEqual({ channel: undefined, episode: undefined, tab: "home" });
+    expect(bootPlace({ hash: "#/balislam/001/episode", navigation: "open", stored: {} })).toEqual({ channel: "balislam", episode: undefined, tab: "todo" });
+    expect(bootPlace({ hash: "", navigation: "open", stored: { channel: null, episode: null, tab: null } })).toEqual({ channel: undefined, episode: undefined, tab: "todo" });
   });
   it("a stored series page or settings page is not reopened either", () => {
-    expect(bootPlace({ hash: "#/balislam/series/ramadan", navigation: "open", stored: { channel: "balislam", tab: "series" } }).tab).toBe("home");
-    expect(bootPlace({ hash: "#/balislam/settings", navigation: "open", stored: { channel: "balislam", tab: "settings" } }).tab).toBe("home");
+    expect(bootPlace({ hash: "#/balislam/series/ramadan", navigation: "open", stored: { channel: "balislam", tab: "series" } }).tab).toBe("todo");
+    expect(bootPlace({ hash: "#/balislam/settings", navigation: "open", stored: { channel: "balislam", tab: "settings" } }).tab).toBe("todo");
   });
 });
 
@@ -65,8 +65,8 @@ describe("رابط أثناء الجلسة يعمل", () => {
     expect(bootPlace({ hash: "#/balislam/001/episode", search: "?link", navigation: "open", stored: { channel: "zubdat-alkutub", tab: "home" } }))
       .toEqual({ channel: "balislam", episode: "001", tab: "episode" });
     expect(bootPlace({ hash: "#/balislam/001/review", search: "?link&n=3", navigation: "open", stored: {} }).tab).toBe("review");
-    expect(bootPlace({ hash: "#/balislam/001/review", search: "?n=3", navigation: "open", stored: {} }).tab).toBe("home");
-    expect(bootPlace({ hash: "#/balislam/001/review", search: "?linked", navigation: "open", stored: {} }).tab).toBe("home");
+    expect(bootPlace({ hash: "#/balislam/001/review", search: "?n=3", navigation: "open", stored: {} }).tab).toBe("todo");
+    expect(bootPlace({ hash: "#/balislam/001/review", search: "?linked", navigation: "open", stored: {} }).tab).toBe("todo");
   });
   it("App boots through bootPlace and follows hashchange with parseStudioHash (not the boot rule)", () => {
     const app = src("app/src/App.tsx");

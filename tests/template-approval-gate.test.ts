@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, writeFil
 import os from "node:os";
 import path from "node:path";
 import {
-  OWNER_APPROVED, PROPOSED, approveTemplate, assertTemplatesApproved, keyApproved, loadApprovals, proposeTemplate, unapprovedScenes, type ApprovalsFile,
+  OWNER_APPROVED, OWNER_REJECTED, PROPOSED, approveTemplate, assertTemplatesApproved, keyApproved, loadApprovals, proposeTemplate, rejectedScenes, unapprovedScenes, type ApprovalsFile,
 } from "../src/plan/templateApproval";
 import { registryTemplateKeys } from "../src/plan/templateRegistryKeys";
 
@@ -20,6 +20,28 @@ const tmpRoot = (a: ApprovalsFile) => {
   return root;
 };
 const base = (): ApprovalsFile => ({ version: 1, legacy: ["ink-shot", "horizon-shot", "horizon-shot/lib-term"], templates: {} });
+
+describe("D267: الأسلوب المرفوض لقناته لا يُرندر ولو كان قديمًا قبل D228", () => {
+  const withRejected = (): ApprovalsFile => ({ ...base(), legacy: [...base().legacy, "alley-tale", "board-story"],
+    rejected: { "alley-tale": { channel: "balislam", nameAr: "حكايات الحارة", by: "المالك", at: "2026-11-30T18:00:00.000Z", reason: "D267" } } });
+  const inChannel = (channel: string, ...scenes: { id: string; template: string }[]) => ({ ...(planOf(...scenes) as object), channel }) as never;
+  it("المرفوض يوقف الرندر في قناته، ويمر في غيرها", () => {
+    expect(() => assertTemplatesApproved(inChannel("balislam", { id: "c1-s1", template: "alley-tale" }), withRejected())).toThrow(/c1-s1: alley-tale \(مرفوض من المالك\)/);
+    expect(() => assertTemplatesApproved(inChannel("dafatir-alzaman", { id: "c1-s1", template: "alley-tale" }), withRejected())).not.toThrow();
+    expect(keyApproved(withRejected(), "alley-tale", "balislam")).toBe(false);
+    expect(unapprovedScenes(inChannel("balislam", { id: "s", template: "alley-tale" }), withRejected())[0]!.status).toBe(OWNER_REJECTED);
+  });
+  it("مشاهد الأسلوب المرفوض تُعدّ للأرشفة (لا حذف)", () => {
+    expect(rejectedScenes(inChannel("balislam", { id: "a", template: "alley-tale" }, { id: "b", template: "verse-card" }), withRejected()))
+      .toEqual([{ sceneId: "a", key: "alley-tale", nameAr: "حكايات الحارة" }]);
+  });
+  it("السجل الحقيقي: «حكايات الحارة» لبالإسلام و«السبورة المتصلة» لزبدة الكتب مرفوضان", () => {
+    const a = loadApprovals();
+    expect(keyApproved(a, "alley-tale", "balislam")).toBe(false);
+    expect(keyApproved(a, "board-story", "zubdat-alkutub")).toBe(false);
+    expect(keyApproved(a, "ink-shot", "zubdat-alkutub")).toBe(true);
+  });
+});
 
 describe("D228: بوابة اعتماد القوالب", () => {
   it("القالب القديم قبل D228 يمر", () => {
@@ -73,7 +95,7 @@ describe("D228: بوابة اعتماد القوالب", () => {
     expect(loadApprovals().legacy.length).toBe(359);
   });
 
-  it("لا تُحجب أي حلقة قائمة في المستودع", () => {
+  it("لا تُحجب أي حلقة قائمة في المستودع إلا بأسلوب رفضه المالك لقناتها (D267)", () => {
     const a = loadApprovals();
     const root = path.join(__dirname, "..", "channels");
     for (const ch of readdirSync(root)) {
@@ -83,7 +105,7 @@ describe("D228: بوابة اعتماد القوالب", () => {
         const f = path.join(eps, e, "plan.json");
         if (!existsSync(f)) continue;
         const plan = JSON.parse(readFileSync(f, "utf8"));
-        if (plan.chapters) expect(unapprovedScenes(plan, a).map((x) => `${e}:${x.key}`)).toEqual([]);
+        if (plan.chapters) expect(unapprovedScenes(plan, a).filter((x) => x.status !== OWNER_REJECTED).map((x) => `${e}:${x.key}`)).toEqual([]);
       }
     }
   });

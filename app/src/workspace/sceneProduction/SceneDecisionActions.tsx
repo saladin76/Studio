@@ -36,6 +36,8 @@ export const SceneDecisionActions: React.FC<{
   readyForAv: boolean;
   /** KI-066: a sentence take not in the video yet that «أنتج هذا المشهد» carries (shown even beside a ready draft) */
   newerTake?: "produce" | "blocked";
+  /** D267: اسم الأسلوب المرفوض إن كان المشهد به (المقطع مؤرشف) */
+  archived?: string;
   pending: boolean;
   problem: { kind: ProblemKind; at: number } | null;
   problemText: string;
@@ -94,13 +96,14 @@ export const SceneDecisionActions: React.FC<{
   // Owner review, 18 Nov: «اعتمد المشهد» stayed open on a draft older than the scene's newer take («أنتج هذا المشهد»):
   // the shown preview is no longer what the scene will be, so the approval waits for the new production.
   const outdated = p.newerTake === "produce";
-  const review = p.stage === "review" && !outdated;
+  const review = p.stage === "review" && !outdated && !p.archived;
   const voiceLabel = p.voiceBusy ? "جارٍ توليد الصوت…" : p.voice === "ok" ? "أعد توليد الصوت" : "ولّد الصوت";
   const voiceOff = p.voiceBusy || p.pending || !p.canVoice || Boolean(p.preparing);
   const needVoice = p.voice === "missing" || p.voice === "stale";
   // سطر واحد بما ينتظره «اعتمد»، ثم ما يمنع غيره
   const reasons: React.ReactNode[] = [];
-  if (outdated && p.stage === "review") reasons.push("المعاينة المعروضة أقدم من صوت المشهد الحالي: «أنتج هذا المشهد» أولًا، ثم اعتمده.");
+  if (p.archived) reasons.push(`مؤرشف: «${p.archived}» أسلوب رفضتَه لهذه القناة. المقطع القديم محفوظ للأرشيف (لم يُحذف)، ولا يُعتمد ولا يُنتج به جديد؛ يعود المشهد حين يُبنى بأسلوب معتمد (D267).`);
+  else if (outdated && p.stage === "review") reasons.push("المعاينة المعروضة أقدم من صوت المشهد الحالي: «أنتج هذا المشهد» أولًا، ثم اعتمده.");
   else if (!review) reasons.push(
     // QA 12 Nov: the note itself is shown once, above, with its badge («الحركة عند ٠:٠٠»), never its raw «[الحركة @0:00]» tag
     p.awaitingChange != null ? `بانتظار التعديل: إنتاجه بالمدخلات نفسها يعطي النسخة نفسها؛ يُنتج من جديد حين يتغيّر (نبرة، نص، لوحة) أو حين تُجاب ملاحظتك «أُصلحت».`
@@ -131,7 +134,7 @@ export const SceneDecisionActions: React.FC<{
           {tool("النبرة غير مناسبة", "tone", { "aria-pressed": p.problem?.kind === "tone", disabled: !review || p.pending, onClick: () => p.onProblem("tone") })}
           {p.voice !== "none" ? tool(voiceLabel, "regen", { cta: needVoice && !p.preparing, disabled: voiceOff, title: p.canVoice ? voiceLabel : "يتطلب مفتاح الصوت من «الاتصالات والمفاتيح»", onClick: p.onVoice })
             : p.voiceAbsent ? <span className="s3-absent" role="note">{p.voiceAbsent}</span> : null}
-          {(!review || p.newerTake === "produce") && !p.preparing ? tool(p.pending ? "جارٍ الإنتاج…" : "أنتج هذا المشهد", "film", { disabled: p.pending || !p.readyForAv || p.voiceBusy || p.awaitingChange != null,
+          {(!review || p.newerTake === "produce") && !p.preparing ? tool(p.pending ? "جارٍ الإنتاج…" : "أنتج هذا المشهد", "film", { disabled: p.pending || !p.readyForAv || p.voiceBusy || p.awaitingChange != null || Boolean(p.archived),
             ...(p.awaitingChange != null ? { title: "بانتظار التعديل: يُنتج من جديد حين تتغيّر مدخلاته" } : {}), onClick: p.onRender }) : null}
         </div>,
       )}

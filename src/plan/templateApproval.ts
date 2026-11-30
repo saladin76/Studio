@@ -19,6 +19,13 @@ import type { Plan } from "./types";
 
 export const PROPOSED = "مقترح";
 export const OWNER_APPROVED = "معتمد من المالك";
+export const OWNER_REJECTED = "مرفوض من المالك";
+
+/**
+ * D267: أسلوب رفضه المالك لقناة بعينها (مثل «حكايات الحارة» لبالإسلام و«السبورة المتصلة» لزبدة الكتب). الرفض فوق
+ * legacy وفوق أي اعتماد: لا يُرندر بمفتاحه مشهد في تلك القناة، وتُعلَّم مقاطعه القديمة «مؤرشفة» في الاستوديو (لا تُحذف).
+ */
+export type TemplateRejection = { channel: string; nameAr: string; by: string; at: string; reason: string };
 
 export type TemplateApproval = {
   status: typeof PROPOSED | typeof OWNER_APPROVED;
@@ -30,13 +37,14 @@ export type TemplateApproval = {
   variants?: string[];
   approval?: { by: string; at: string; variant: string };
 };
-export type ApprovalsFile = { version: 1; legacy: string[]; templates: Record<string, TemplateApproval> };
+export type ApprovalsFile = { version: 1; legacy: string[]; templates: Record<string, TemplateApproval>; rejected?: Record<string, TemplateRejection> };
 
 export const approvalsPath = (root = projectRoot) => path.join(root, "templates", "approvals.json");
 
 export const loadApprovals = (root = projectRoot): ApprovalsFile => {
   const raw = JSON.parse(readFileSync(approvalsPath(root), "utf8")) as ApprovalsFile;
-  if (raw.version !== 1 || !Array.isArray(raw.legacy) || typeof raw.templates !== "object") throw new Error("templates/approvals.json تالف.");
+  if (raw.version !== 1 || !Array.isArray(raw.legacy) || typeof raw.templates !== "object" || (raw.rejected !== undefined && (typeof raw.rejected !== "object" || Array.isArray(raw.rejected))))
+    throw new Error("templates/approvals.json تالف.");
   return raw;
 };
 
@@ -51,23 +59,41 @@ export const sceneTemplateKeys = (scene: { template: string; props?: Record<stri
   return layout ? [...keys, `${scene.template}@portrait/${layout}`] : keys;
 };
 
-/** هل المفتاح مسموح في الإنتاج: قديم قبل D228، أو معتمد من المالك بسجل كامل */
-export const keyApproved = (a: ApprovalsFile, key: string): boolean => {
+/** D267: رفض المالك لهذا المفتاح في هذه القناة (أو لكل القنوات بـ "*")، أو null */
+export const keyRejection = (a: ApprovalsFile, key: string, channel?: string): TemplateRejection | null => {
+  const r = a.rejected?.[key];
+  return r && (r.channel === "*" || !channel || r.channel === channel) ? r : null;
+};
+
+/** مشاهد الخطة بأسلوب رفضه المالك لقناتها (D267): لتعليم مقاطعها القديمة «مؤرشفة» ومنع رندرها */
+export const rejectedScenes = (plan: Pick<Plan, "chapters"> & { channel?: string }, a: ApprovalsFile): { sceneId: string; key: string; nameAr: string }[] => {
+  const out: { sceneId: string; key: string; nameAr: string }[] = [];
+  for (const c of plan.chapters) for (const s of c.scenes) for (const key of sceneTemplateKeys(s as never)) {
+    const r = keyRejection(a, key, plan.channel);
+    if (r) { out.push({ sceneId: s.id, key, nameAr: r.nameAr }); break; }
+  }
+  return out;
+};
+
+/** هل المفتاح مسموح في الإنتاج: غير مرفوض لقناته (D267)، ثم قديم قبل D228، أو معتمد من المالك بسجل كامل */
+export const keyApproved = (a: ApprovalsFile, key: string, channel?: string): boolean => {
+  if (keyRejection(a, key, channel)) return false;
   if (a.legacy.includes(key)) return true;
   const t = a.templates[key];
   return Boolean(t && t.status === OWNER_APPROVED && t.approval?.by && t.approval.at && t.approval.variant);
 };
 
 export type Unapproved = { sceneId: string; key: string; status: string };
-export const unapprovedScenes = (plan: Pick<Plan, "chapters">, a: ApprovalsFile): Unapproved[] => {
+export const unapprovedScenes = (plan: Pick<Plan, "chapters"> & { channel?: string }, a: ApprovalsFile): Unapproved[] => {
   const out: Unapproved[] = [];
   for (const c of plan.chapters) for (const s of c.scenes) for (const key of sceneTemplateKeys(s as never))
-    if (!keyApproved(a, key)) out.push({ sceneId: s.id, key, status: a.templates[key]?.status ?? "غير مسجَّل" });
+    if (!keyApproved(a, key, plan.channel))
+      out.push({ sceneId: s.id, key, status: keyRejection(a, key, plan.channel) ? OWNER_REJECTED : a.templates[key]?.status ?? "غير مسجَّل" });
   return out;
 };
 
 /** بوابة الرندر (D228): لا يُرندر مشهد بقالب أو لقطة غير معتمدة من المالك */
-export const assertTemplatesApproved = (plan: Pick<Plan, "chapters">, a: ApprovalsFile = loadApprovals()) => {
+export const assertTemplatesApproved = (plan: Pick<Plan, "chapters"> & { channel?: string }, a: ApprovalsFile = loadApprovals()) => {
   const bad = unapprovedScenes(plan, a);
   if (bad.length) throw new Error(`D228: لا رندر بقالب غير معتمد من المالك. اعتمد النموذج من الستوري بورد أولًا:\n${bad.map((b) => `- ${b.sceneId}: ${b.key} (${b.status})`).join("\n")}`);
 };

@@ -30,6 +30,26 @@ export const episodesIn = <T extends SeriesEpisode>(id: string, all: SeriesConfi
 /** The grid: active top-level nodes first (archived last), each with its nested children. */
 export const seriesGrid = (all: SeriesConfig[]): SeriesNode[] => seriesTree(all);
 
+/**
+ * D267 (قرار المالك ٣٠ نوفمبر): مستوى واحد في الرئيسية. كل سلسلة أو تصنيف فيه حلقات مباشرة بطاقةٌ واحدة بلا تداخل،
+ * بترتيب الشجرة نفسه (المؤرشف آخرًا)؛ والفارغ يُخفى (يبقى في «سلاسل بلا حلقات» وفي نافذة النقل، ولا يُحذف). «عام» يظهر
+ * وحده إن كانت فيه حلقة.
+ */
+export const flatSeries = (all: SeriesConfig[], eps: readonly SeriesEpisode[]): { shown: SeriesNode[]; empty: SeriesNode[] } => {
+  const order: SeriesNode[] = [];
+  const walk = (nodes: SeriesNode[]) => { for (const n of nodes) { order.push(n); walk(n.children); } };
+  walk(seriesTree(all));
+  const direct = (id: string) => eps.some((e) => seriesOfEpisode(e) === id);
+  return {
+    shown: order.filter((n) => direct(n.id)),
+    empty: order.filter((n) => !direct(n.id) && n.id !== GENERAL_SLUG && n.status !== "archived"),
+  };
+};
+
+/** Episodes directly in a series card of the one-level grid (D267): a category's own episodes, not its series'. */
+export const directEpisodes = <T extends SeriesEpisode>(id: string, all: SeriesConfig[], eps: readonly T[]): T[] =>
+  episodesIn(id, all, eps).filter((e) => seriesOfEpisode(e) === id);
+
 /** «تصنيف ← سلسلة» path names for a breadcrumb. */
 export const breadcrumb = (id: string, all: SeriesConfig[]) => ancestry(id, all).map((x) => all.find((s) => s.id === x)!).filter(Boolean);
 

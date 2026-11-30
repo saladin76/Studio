@@ -7,7 +7,7 @@ import { parse as parseYaml } from "yaml";
 import { channelPaths } from "../channel";
 import { listScriptEpisodeDirs } from "../script/episodes";
 import { workflowSigningKey } from "./signingKey";
-import { listSeries } from "../channel/seriesStore";
+import { linkNewEpisode, listSeries } from "../channel/seriesStore";
 import { seriesIdIssue } from "../channel/series";
 import { DRAFT_STATUS, hasFrozenVoiceException, isDraftStatus, productionRefusal, stockIssues, stockViews, type EpisodeFacts, type Stock, type StockEpisodeView } from "./stock";
 import { ownerApprovalRefusal, scriptPipeline, editorState } from "./scriptPipeline";
@@ -186,5 +186,7 @@ export const scaffoldStockEpisode = async (o: { channel: string; number: string;
     const src = path.join(o.templatesRoot, "stock", name);
     await writeFile(path.join(dir, name), fill(await readFile(src, "utf8")));
   }
+  // D267: الحلقة في سلسلتها من أول يوم (ملف الانتماء بختمه ورقمه)، لا في «عام» حتى يُنقل يدويًا
+  if (o.series && o.series !== "general") await linkNewEpisode(o.channel, dir, o.series);
   return dir;
 };

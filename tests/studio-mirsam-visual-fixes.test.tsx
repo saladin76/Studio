@@ -56,7 +56,7 @@ describe("no «·» separator in the interface (beside Arabic digits it reads as
 describe("Arabic-Indic digits on the screens the QA listed", () => {
   it("OpsRoom KPIs and dates, LibraryTab counts, PublishTab counts and clock, ChannelBrand, the delete dialog go through format.ts", () => {
     const ops = src("app/src/tabs/OpsRoom.tsx");
-    expect(ops).toContain("<b>{num(longThisWeek)} من {num(scheduledCount)}</b>");
+    expect(ops).toContain("<b>{num(monthUsed)} من {num(LONG_PER_MONTH)}</b>");
     expect(ops).not.toMatch(/<span>\{d\.getDate\(\)\}\/\{d\.getMonth\(\) \+ 1\}<\/span>/);
     expect(ops).not.toMatch(/<b>\{(readyCount|all\.length|ideasCount)\}<\/b>/);
     expect(src("app/src/tabs/LibraryTab.tsx")).toContain("`العناصر (${num(lib.elements.length)})`");

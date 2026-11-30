@@ -63,20 +63,26 @@ export const SentenceListRow: React.FC<SentencesPart & { s: SentenceScene; r: Se
             onClick={() => void run(`gen:${r.id}`, { ...ref(r), action: "generate" })}>{genLabel}</button>
         ) : null}
         <PlayControl m={m} s={s} r={r} n={i + 1} cls="btn ghost sv-play" icons={false} />
-        <select className="sv-tone" aria-label="نبرة الجملة" value={r.tone} disabled={anyBusy || r.kind !== "narration"}
-          title={r.toneSource === "map" ? `اختيار نبرة هنا يكتب إصدارًا جديدًا من خريطة النبرة (${read!.toneMap?.version ?? ""}) لهذه الجملة وحدها` : ""}
-          onChange={(e) => void run(`tone:${r.id}`, { ...ref(r), action: "tone", tone: e.target.value || null })}>
-          <option value="">{inheritLabel(r)}</option>
-          {toneIds.map((t) => <option key={t} value={t}>{tones[t].nameAr}</option>)}
-        </select>
-        {r.kind === "narration" ? <SentenceSpeed episodeId={m.episodeId} channelId={m.channelId} sceneId={r.sceneId} text={r.text} speed={r.speed}
-          inherited={r.inheritedSpeed} exempt={r.paceExempt} disabled={anyBusy} onSaved={() => void m.load()} /> : null}
-        {!r.last ? (
-          <select className="sv-pause" aria-label="الوقفة بعد الجملة" value={r.pauseAfterMs} disabled={anyBusy}
-            onChange={(e) => void run(`pause:${r.id}`, { ...ref(r), action: "pause", ms: Number(e.target.value) })}>
-            {[...new Set([...PAUSES, r.pauseAfterMs])].sort((a, z) => a - z).map((ms) => <option key={ms} value={ms}>وقفة {secAr(ms)}</option>)}
-          </select>
-        ) : <span className="sv-end">نهاية المشهد</span>}
+        {/* D267: النبرة والسرعة والوقفة تحت «متقدم» مطويًا */}
+        <details className="sv-adv">
+          <summary aria-label={`خيارات متقدمة للجملة ${ar(i + 1)}: النبرة والسرعة والوقفة`}>متقدم{r.tone || r.speed ? " •" : ""}</summary>
+          <div className="sv-adv-body">
+            <select className="sv-tone" aria-label="نبرة الجملة" value={r.tone} disabled={anyBusy || r.kind !== "narration"}
+              title={r.toneSource === "map" ? `اختيار نبرة هنا يكتب إصدارًا جديدًا من خريطة النبرة (${read!.toneMap?.version ?? ""}) لهذه الجملة وحدها` : ""}
+              onChange={(e) => void run(`tone:${r.id}`, { ...ref(r), action: "tone", tone: e.target.value || null })}>
+              <option value="">{inheritLabel(r)}</option>
+              {toneIds.map((t) => <option key={t} value={t}>{tones[t].nameAr}</option>)}
+            </select>
+            {r.kind === "narration" ? <SentenceSpeed episodeId={m.episodeId} channelId={m.channelId} sceneId={r.sceneId} text={r.text} speed={r.speed}
+              inherited={r.inheritedSpeed} exempt={r.paceExempt} disabled={anyBusy} onSaved={() => void m.load()} /> : null}
+            {!r.last ? (
+              <select className="sv-pause" aria-label="الوقفة بعد الجملة" value={r.pauseAfterMs} disabled={anyBusy}
+                onChange={(e) => void run(`pause:${r.id}`, { ...ref(r), action: "pause", ms: Number(e.target.value) })}>
+                {[...new Set([...PAUSES, r.pauseAfterMs])].sort((a, z) => a - z).map((ms) => <option key={ms} value={ms}>وقفة {secAr(ms)}</option>)}
+              </select>
+            ) : <span className="sv-end">نهاية المشهد</span>}
+          </div>
+        </details>
         <details className="sv-menu">
           <summary aria-label="المزيد">⋯</summary>
           <div className="sv-menu-pop is-up" role="menu">
