@@ -71,7 +71,18 @@ const withNewerTakes = async <T extends Awaited<ReturnType<typeof inspectLedger>
   let notices: Record<string, import("../voice/sceneTakes").SceneTakeNotice> = {};
   try { notices = await (await import("../voice/sceneTakes")).sceneTakeNotices(episode); } catch { /* no line */ }
   const scriptPath = read.scriptPath;
-  const scenes = read.scenes.map((s) => {
+  // D267: مشاهد بأسلوب رفضه المالك لقناتها: مقطعها القديم «مؤرشف» (لا يُحذف ولا يُعتمد، والرندر الجديد ترفضه بوابة D228)
+  const archived = new Map<string, string>();
+  try {
+    const planFile = path.join(path.dirname(scriptPath), "plan.json");
+    if (existsSync(planFile)) {
+      const { loadApprovals, rejectedScenes } = await import("../plan/templateApproval");
+      const { readFile } = await import("node:fs/promises");
+      for (const r of rejectedScenes(JSON.parse(await readFile(planFile, "utf8")), loadApprovals())) archived.set(r.sceneId, r.nameAr);
+    }
+  } catch { /* no flag */ }
+  const scenes = read.scenes.map((s0) => {
+    const s = archived.has(s0.id) ? { ...s0, archived: { style: archived.get(s0.id)! } } : s0;
     const n = notices[s.id];
     if (!n) return s;
     const video = read.candidates.scenes[s.id] ? sceneFile(scriptPath, s.id) : null;

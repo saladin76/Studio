@@ -37,7 +37,7 @@ describe("labels that said the opposite", () => {
   });
   it("«اعتمد المشهد» waits when the shown preview is older than the scene's newer take", () => {
     const t = src("app/src/workspace/sceneProduction/SceneDecisionActions.tsx");
-    expect(t).toContain('const review = p.stage === "review" && !outdated;');
+    expect(t).toContain('const review = p.stage === "review" && !outdated && !p.archived;');
     expect(t).toContain("«أنتج هذا المشهد» أولًا، ثم اعتمده");
   });
 });

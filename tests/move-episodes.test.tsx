@@ -96,7 +96,8 @@ describe("the channel home: a visible row action, a selection dock, the «عام
     const html = renderToStaticMarkup(<SeriesGrid data={data} items={items} onOpen={noop} onNew={noop} dragging={["001", "002"]} onDropEpisodes={noop} />);
     expect(html).toMatch(/class="sr-card[^"]*is-drop-ok"[^>]*data-series="ramadan"/);
     expect(html).toMatch(/class="sr-card[^"]*is-drop-no"[^>]*data-series="general"/);
-    expect(html).toMatch(/class="sr-card[^"]*is-archived is-drop-no"[^>]*data-series="old"/);
+    // D267: the archived empty series is not on the one-level grid
+    expect(html).not.toContain('data-series="old"');
     expect(text(html)).toContain("أفلِت حلقتين على سلسلة أو تصنيف لنقلها إليه");
   });
   it("the lines after a move and after «تراجع»", () => {

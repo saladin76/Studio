@@ -45,6 +45,7 @@
   },
   "schedule": {
     "longDay": 1,
+    "longDays": [1, 4],
     "time": "19:00",
     "shortsPerDay": 2
   },

@@ -41,6 +41,7 @@ import { GENERAL_SLUG, SERIES_KIND_AR } from "../../src/channel/series";
 import type { SeriesRead } from "./api";
 import { OpsRoom } from "./tabs/OpsRoom";
 import { Awaiting } from "./tabs/Awaiting";
+import { OwnerTodo } from "./tabs/OwnerTodo";
 import { ChannelsWorkspace } from "./tabs/ChannelsWorkspace";
 import { IntegratedReviewWorkspace } from "./workspace/IntegratedReviewWorkspace";
 import { PublishTab } from "./tabs/PublishTab";
@@ -466,6 +467,20 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("hashchange", h);
   }, []);
 
+  /** يفتح حلقة في قناة على خطوة بعينها (من غرفة العمليات و«مطلوب منك»، D267) */
+  const openEpisodeAt = async (ch: string, id: string, t: Tab) => {
+    if (ch === (channelId || channels[0]?.id)) {
+      if (id !== epId && !confirmLeaveScript()) return;
+      if (!await flushBeforeNavigation()) return;
+      setEpId(id);
+      setTab(t);
+      return;
+    }
+    if (!confirmLeaveScript()) return;
+    if (!await flushBeforeNavigation()) return;
+    pendingOpen.current = { ep: id, tab: t };
+    setChannelId(ch);
+  };
   const navigateManage = async (next: Tab) => {
     if (!next || !confirmLeaveScript()) return;
     if (!await flushBeforeNavigation()) return;
@@ -474,6 +489,7 @@ export const App: React.FC = () => {
   };
   const manageItems: ManageItem[] = [
     // غرفة العمليات وإعدادات القناة والهوية أزرار على الشريط نفسه بجوار القنوات (قرار المالك ١٨ نوفمبر، D156)
+    { id: "todo", label: SECTION_TITLES.todo, note: "كل ما ينتظرك في القنوات الثلاث" },
     { id: "ops", label: SECTION_TITLES.ops, note: "القنوات الثلاث وبنك الأفكار", quick: "monitor" },
     { id: "awaiting", label: SECTION_TITLES.awaiting, note: "مسودات المخزون للمراجعة" },
     { id: "channel", label: SECTION_TITLES.channel, quick: "sliders" },
@@ -650,23 +666,21 @@ export const App: React.FC = () => {
 
         {/* D89: a screen that throws shows its error card here; the band, top bar and other steps stay usable */}
         <StudioErrorBoundary scope="screen" label={screenLabel} resetKey={`${channelId}:${epId}:${tab}:${final}:${sceneView}`} onHome={() => void navigateManage("home")}>
-        {tab === "ops" ? (
+        {tab === "todo" ? (
+          <div className="home-wrap studio-todo-workspace">
+            <OwnerTodo refreshKey={homeKey} onGo={async (t) => {
+              if (t.kind === "episode") return void openEpisodeAt(t.channel, t.episode, t.tab);
+              if (!confirmLeaveScript()) return;
+              if (!await flushBeforeNavigation()) return;
+              if (t.channel !== (channelId || channels[0]?.id)) setChannelId(t.channel);
+              setTab(t.section);
+            }} />
+          </div>
+        ) : tab === "ops" ? (
           <div className="home-wrap studio-ops-workspace">
             <OpsRoom
             refreshKey={homeKey}
-            onOpen={async (ch, id, t) => {
-              if (ch === (channelId || channels[0]?.id)) {
-                if (id !== epId && !confirmLeaveScript()) return;
-                if (!await flushBeforeNavigation()) return;
-                setEpId(id);
-                setTab(t);
-                return;
-              }
-              if (!confirmLeaveScript()) return;
-              if (!await flushBeforeNavigation()) return;
-              pendingOpen.current = { ep: id, tab: t };
-              setChannelId(ch);
-            }}
+            onOpen={(ch, id, t) => void openEpisodeAt(ch, id, t)}
             onStartIdea={async (ch, idea, suggested) => {
               if (ch !== (channelId || channels[0]?.id)) {
                 if (!confirmLeaveScript()) return;

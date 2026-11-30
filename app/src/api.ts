@@ -64,7 +64,16 @@ export type Overview = {
   scenes: number;
   voice: { done: number; total: number };
   blocking: number;
-  package: { video: boolean; shorts: number; planned?: number; thumbnails: number; updatedAt: number | null };
+  package: { video: boolean; shorts: number; planned?: number; thumbnails: number; updatedAt: number | null;
+    /** D267: أرقام الشورتس المقطوعة غير المنشورة وغير الملغاة، وعدد المنشور والملغى في الخطة */
+    available?: number[]; publishedShorts?: number; cancelledShorts?: number };
+  /** D267: مشاهد بأسلوب رفضه المالك لقناتها (مقاطعها القديمة مؤرشفة) */
+  rejected?: { scenes: number; styles: string[] };
+  /** D267 (غرفة العمليات وحدها): حالة السكريبت، والمرحلة الحقيقية، والجاهزية للنشر، وموعد الموسم */
+  script?: import("../../src/studio/opsPlan").ScriptLine | null;
+  stage?: import("../../src/studio/opsPlan").LineStage;
+  ready?: boolean;
+  season?: { date: string; name: string };
   planUpdatedAt: number | null;
   /** One episode length everywhere (D52): the plan's duration, "voice" once measured from the narration. */
   length?: { seconds: number; source: "voice" | "plan" } | null;
@@ -93,7 +102,9 @@ export type EpisodeStatus = { /** اعتماد النسخة الأساسية ب�
 export type Idea = { id: string; title: string; note?: string; domain?: string; style?: string; createdAt: string };
 /** يوم في تقويم القناة: شورتس محددة (حلقة + رقم الشورت)، أو بلا نشر، وملاحظة */
 export type CalendarDay = { shorts?: { ep: string; n: number }[]; off?: boolean; note?: string };
-export type OpsChannel = { calendar: Record<string, CalendarDay>; channel: { id: string; name: string; language: string; schedule: { longDay: number; time?: string; shortsPerDay?: number } | null; domains: Record<string, ChannelDomain> }; episodes: Overview[]; ideas: Idea[] };
+export type OpsChannel = { calendar: Record<string, CalendarDay>; channel: { id: string; name: string; language: string; schedule: { longDay: number; longDays?: number[]; time?: string; shortsPerDay?: number } | null; domains: Record<string, ChannelDomain> }; episodes: Overview[]; ideas: Idea[];
+  /** D267: قوالب «مقترح» تنتظر اختيار المالك، وملفات دفعة المحرر التي تنتظر رده */
+  templatesProposed?: string[]; editorBatchFiles?: string[] };
 export type PackageInfo = { files: { name: string; size: number; mtime: number }[]; youtube: string; checklist: string; /** بأي جودة رُندرت الحلقة */ render?: { quality: "master" | "preview"; label: string; width: number; height: number; voiced: boolean; at: string } | null };
 export type StoryboardInfo = { status: import("../../src/plan/storyboard").StoryboardStatus; motion: import("../../src/render/storyboardMotion").StoryboardMotion | null; motionStale?: string[]; auditNeedsReview?: boolean; motionAuditNeedsReview?: boolean };
 export type LongJob = { id: string; kind: string; episode?: string; title: string; status: "running" | "done" | "error"; pct: number; log: string[]; error?: string; startedAt: number; queued?: boolean };
@@ -201,6 +212,8 @@ export type SceneProductionRead = {
      * المشهد» carries it; `blocked`: the sentences in `missing` have no current take, so the scene's sound cannot hold it yet.
      */
     newerTake?: { state: "produce" | "blocked"; sentences: number[]; missing: number[] };
+    /** D267: أسلوب رفضه المالك لهذه القناة: المقطع القديم مؤرشف (لا يُعتمد ولا يُنتج به جديد) */
+    archived?: { style: string };
     /** D148: a conversation's change reached this machine after the scene's video was made (src/studio/remoteChanges.ts). */
     remoteChange?: RemoteSceneChangeView;
     /** D242: the render worker's last cut of this scene was refused for motion below the channel minimum («يحتاج إصلاح»). */

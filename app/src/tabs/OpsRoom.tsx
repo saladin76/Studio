@@ -2,18 +2,20 @@ import { styleIds, styleNameAr, styleTemplate } from "../../../src/plan/styles";
 import { SCENES, arabicCountAr, everyWeekday } from "../../../src/i18n/count";
 import React, { useEffect, useMemo, useState } from "react";
 import { api, type CalendarDay, type Idea, type OpsChannel, type Overview } from "../api";
-import { stagesOf } from "./HomeTab";
 import { arDigits, episodeTitle, num } from "../ui/format";
 import { useScrollLock } from "../ui/scrollLock";
 import { OwnerText } from "../ui/OwnerText";
 import { NightlyPanel } from "./NightlyPanel";
+import { LINE_STAGES, LONG_PER_MONTH, channelLongDays, lineStage, monthLongCount, planCalendar, readyToPublish, stageLabel, type CalChannel, type LineStage } from "../../../src/studio/opsPlan";
 
 /**
  * «غرفة العمليات»: القنوات كلها في شاشة واحدة.
  * - الأسبوع: يوم الحلقة الطويلة لكل قناة، وما سينزل فيه، والشورتس في باقي الأيام.
  * - خط الإنتاج: كل حلقات القنوات حسب مرحلتها.
  * - بنك الأفكار: لكل قناة، وكل فكرة تتحول حلقة بضغطة.
- * - التنوّع: تنبيه إن تكرر أسلوب الحلقة السابقة في القناة نفسها.
+ * - التنوّع (D267): بين السلاسل لا داخل السلسلة الواحدة؛ تنبيه إن جاءت حلقة من سلسلة أخرى بأسلوب الحلقة التي قبلها.
+ * - D267: سعة الخطة ٢٠ حلقة طويلة في الشهر للقنوات معًا وشورتان يوميًا لكل قناة؛ لا يُقترح للنشر إلا الجاهز
+ *   (Master معتمد وإذن النشر)، وحلقات المواسم في مواعيدها، والشورتس من المقطوع فعلًا؛ وخط الإنتاج بالمرحلة الحقيقية.
  */
 
 export type OpsSection = "week" | "pipeline" | "ideas" | "night";
@@ -34,35 +36,21 @@ const styleKey = (s: string) => styleTemplate(s) ?? s;
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-type Stage = "script" | "scenes" | "voice" | "video" | "ready" | "scheduled" | "published";
-const STAGES: { key: Stage; label: string }[] = [
-  { key: "script", label: "النص" },
-  { key: "scenes", label: "المشاهد" },
-  { key: "voice", label: "الصوت" },
-  { key: "video", label: "الفيديو" },
-  { key: "ready", label: "فحوص فنية مكتملة" },
-  { key: "scheduled", label: "مجدولة" },
-  { key: "published", label: "منشورة" },
-];
-const stageOf = (e: Overview): Stage => {
-  if (e.status.published) return "published";
-  if (e.status.scheduled) return "scheduled";
-  const s = stagesOf(e);
-  if (s[0]!.state !== "done") return "script";
-  if (s[1]!.state !== "done") return "scenes";
-  if (s[2]!.state === "todo" || s[2]!.state === "warn") return "voice";
-  if (s[3]!.state !== "done") return "video";
-  return "ready";
-};
-const tabFor = (st: Stage): "script" | "episode" | "publish" => (st === "script" ? "script" : st === "scenes" || st === "voice" ? "episode" : "publish");
+/** المرحلة الحقيقية (D267): من الخادم، وإلا تُحسب من الحقائق نفسها */
+const stageOf = (e: Overview): LineStage => e.stage ?? lineStage({ id: e.id, published: Boolean(e.status.published?.date), scenes: e.scenes, voice: e.voice, production: e.production, script: e.script });
+const tabFor = (st: LineStage): "script" | "episode" | "publish" => (st === "voice" || st === "scenes" ? "episode" : st === "final" || st === "publish" || st === "published" ? "publish" : "script");
 
-/** تنبيه التنوّع: الحلقة بأسلوب الحلقة التي قبلها نفسه في القناة. */
-const varietyWarnings = (eps: Overview[]) => {
+/**
+ * تنبيه التنوّع (D267، قرار المالك ٣٠ نوفمبر): المبدأ بين السلاسل لا داخل السلسلة الواحدة («البدايات» أسلوب واحد).
+ * يُنبَّه وحده إن جاءت حلقة من سلسلة أخرى بأسلوب الحلقة التي قبلها في القناة.
+ */
+export const varietyWarnings = (eps: Pick<Overview, "id" | "style" | "series">[]) => {
   const out = new Map<string, string>();
-  const sorted = [...eps].sort((a, b) => a.id.localeCompare(b.id));
+  const sorted = [...eps].filter((e) => e.style).sort((a, b) => a.id.localeCompare(b.id));
   for (let i = 1; i < sorted.length; i++) {
     const a = sorted[i - 1]!, b = sorted[i]!;
-    if (a.style && b.style && styleKey(a.style) === styleKey(b.style)) out.set(b.id, `نفس أسلوب الحلقة ${arDigits(a.id)} (${styleNameAr(b.style)}). غيّر الأسلوب الأساسي لتبقى القناة متنوعة.`);
+    if ((a.series || "general") === (b.series || "general")) continue;
+    if (styleKey(a.style) === styleKey(b.style)) out.set(b.id, `نفس أسلوب الحلقة ${arDigits(a.id)} من سلسلة أخرى (${styleNameAr(b.style)}). التنوّع بين السلاسل: غيّر أسلوب إحداهما.`);
   }
   return out;
 };
@@ -94,13 +82,22 @@ export const OpsRoom: React.FC<{
   if (!data) return <div className="render-box"><span className="help">جارٍ تجهيز غرفة العمليات…</span></div>;
 
   const color = (id: string) => COLORS[data.findIndex((d) => d.channel.id === id) % COLORS.length]!;
-  const all = data.flatMap((d) => d.episodes.map((e) => ({ ch: d.channel, e, stage: stageOf(e) })));
+  const all = data.flatMap((d) => d.episodes.filter((e) => !e.trial).map((e) => ({ ch: d.channel, e, stage: stageOf(e) })));
   const warnings = new Map(data.flatMap((d) => [...varietyWarnings(d.episodes)].map(([id, w]) => [`${d.channel.id}/${id}`, w] as const)));
 
-  const longThisWeek = data.filter((d) => d.channel.schedule && week.some((day) => day.getDay() === d.channel.schedule!.longDay && d.episodes.some((e) => e.status.scheduled === iso(day) || e.status.published?.date === iso(day)))).length;
-  const scheduledCount = data.filter((d) => d.channel.schedule).length;
-  const readyCount = all.filter((x) => x.stage === "ready").length;
+  // D267: خطة الأيام من الحقائق (الجاهز وحده، والمواسم، والشورتس المقطوعة)
+  const calChannels: CalChannel[] = data.map((d) => ({
+    id: d.channel.id, longDays: channelLongDays(d.channel.schedule), shortsPerDay: d.channel.schedule?.shortsPerDay ?? 2, calendar: d.calendar,
+    // D265: حلقة التجارب (999) خارج الجدول
+    episodes: d.episodes.filter((e) => !e.trial).map((e) => ({ id: e.id, title: e.title, ready: e.ready ?? readyToPublish(e.production), stage: stageOf(e),
+      ...(e.status.published?.date ? { published: e.status.published.date } : {}), ...(e.status.scheduled ? { scheduled: e.status.scheduled } : {}),
+      ...(e.season ? { season: e.season } : {}), shorts: e.package.available ?? [] })),
+  }));
+  const plan = planCalendar({ channels: calChannels, from: iso(week[0]!), to: iso(week[6]!), today: todayIso });
+  const monthUsed = monthLongCount(calChannels, todayIso.slice(0, 7));
+  const readyCount = all.filter((x) => (x.e.ready ?? readyToPublish(x.e.production)) && x.stage !== "published").length;
   const ideasCount = data.reduce((n, d) => n + d.ideas.length, 0);
+  const shortsReady = data.reduce((n, d) => n + d.episodes.reduce((k, e) => k + (e.package.available?.length ?? 0), 0), 0);
 
   const setScheduled = async (ch: string, e: Overview, date: string | undefined) => {
     const status = { ...(await api.statusFor(ch, e.id)) };
@@ -120,11 +117,12 @@ export const OpsRoom: React.FC<{
       <div className="home-head">
         <div>
           <h1>غرفة العمليات</h1>
-          <p className="help">القنوات كلها في مكان واحد: الجدول، التقدم الفني وبنك الأفكار. اكتمال الفحوص لا يعني اعتماد النسخة النهائية.</p>
+          <p className="help">القنوات كلها في مكان واحد: الجدول، وخط الإنتاج بمرحلته الحقيقية، وبنك الأفكار. الخطة: {arDigits(String(LONG_PER_MONTH))} حلقة طويلة في الشهر للقنوات معًا، وشورتان يوميًا لكل قناة؛ ولا يُقترح للنشر إلا ما اعتمدتَ نسخته النهائية وأعطيت إذن نشره.</p>
         </div>
         <div className="kpis">
-          <div><b>{num(longThisWeek)} من {num(scheduledCount)}</b><span>حلقات الأسبوع</span></div>
-          <div><b>{num(readyCount)}</b><span>فحوص فنية مكتملة</span></div>
+          <div><b>{num(monthUsed)} من {num(LONG_PER_MONTH)}</b><span>حلقات هذا الشهر</span></div>
+          <div><b>{num(readyCount)}</b><span>جاهزة للنشر</span></div>
+          <div><b>{num(shortsReady)}</b><span>شورت مقطوع لم يُنشر</span></div>
           <div><b>{num(all.length)}</b><span>{all.length === 2 ? "حلقتان" : all.length >= 3 && all.length <= 10 ? "حلقات" : "حلقة"} في الإنتاج</span></div>
           <div><b>{num(ideasCount)}</b><span>فكرة في البنك</span></div>
         </div>
@@ -152,62 +150,67 @@ export const OpsRoom: React.FC<{
           ))}
           {data.map((d) => {
             const sch = d.channel.schedule;
-            const used = new Set<string>();
-            // ترتيب الحلقات المرشحة للأيام القادمة: غير المنشورة وغير المجدولة، الأقدم أولًا (000 تجريبية لا تُقترح)
-            const queue = d.episodes.filter((e) => e.id !== "000" && !e.trial && !e.status.published && !e.status.scheduled).sort((a, b) => a.id.localeCompare(b.id));
+            const days = channelLongDays(sch);
+            const title = (id: string) => { const e = d.episodes.find((x) => x.id === id); return `${arDigits(id)} — ${(e && (episodeTitle(e.title) || e.dir)) || ""}`; };
             return (
               <React.Fragment key={d.channel.id}>
-                <button className="ops-ch" style={{ borderInlineStartColor: color(d.channel.id) }} onClick={() => setEditCh(d.channel.id)} title="تعديل يوم الحلقة والساعة">
+                <button className="ops-ch" style={{ borderInlineStartColor: color(d.channel.id) }} onClick={() => setEditCh(d.channel.id)} title="تعديل أيام الحلقات والساعة">
                   <b>{d.channel.name}</b>
-                  <span className="help">{sch ? `حلقة ${everyWeekday(DAYS[sch.longDay]!)}${sch.time ? ` — ${arDigits(sch.time)}` : ""}` : "بلا جدول"} ✎</span>
+                  <span className="help">{days.length ? `حلقة ${days.map((x) => everyWeekday(DAYS[x]!)).join(" و")}${sch?.time ? ` — ${arDigits(sch.time)}` : ""}` : "بلا جدول"} ✎</span>
                 </button>
                 {week.map((day, i) => {
                   const date = iso(day);
                   const cal = d.calendar?.[date];
+                  const cell = plan[d.channel.id]?.[date];
                   const open = () => setEditDay({ ch: d.channel.id, date });
-                  const fixed = d.episodes.find((e) => e.status.scheduled === date || e.status.published?.date === date);
-                  const isLong = sch && day.getDay() === sch.longDay;
-                  const shorts = shortsFor(d, date);
-                  const shortsLine = shorts.length ? shorts.map((x) => `شورت ${x.n} من ${x.ep}`).join("، ") : "";
-                  if (cal?.off) {
+                  const shortsLine = cell?.shorts.length ? cell.shorts.map((x) => `شورت ${arDigits(String(x.n))} من ${arDigits(x.ep)}`).join("، ") : "";
+                  if (!cell || cell.off) {
                     return (
                       <button key={i} className="ops-cell off" onClick={open}>
                         <b>بلا نشر</b>
-                        {cal.note ? <small>{cal.note}</small> : null}
+                        {cal?.note ? <small>{cal.note}</small> : null}
                       </button>
                     );
                   }
-                  if (fixed) {
-                    used.add(fixed.id);
+                  const long = cell.long;
+                  const fixed = long && long.kind !== "suggested" ? d.episodes.find((e) => e.id === long.ep) : undefined;
+                  const shortsSmall = shortsLine ? <small>+ {shortsLine}</small> : null;
+                  if (fixed && long) {
                     const st = stageOf(fixed);
+                    const ready = fixed.ready ?? readyToPublish(fixed.production);
                     return (
-                      <div key={i} role="button" tabIndex={0} onClick={open} className={`ops-cell long ${st === "published" ? "done" : stagesOf(fixed)[3]!.state !== "done" ? "risk" : "ok"}`} style={{ borderColor: color(d.channel.id) }}>
-                        <button className="linkish" onClick={(e) => { e.stopPropagation(); onOpen(d.channel.id, fixed.id, tabFor(st)); }}>🎬 {arDigits(fixed.id)} — {episodeTitle(fixed.title) || fixed.dir}</button>
-                        <small>{st === "published" ? "منشورة" : stagesOf(fixed)[3]!.state === "done" ? "الفيديو جاهز" : "الفيديو لم يكتمل بعد!"}</small>
-                        {shortsLine ? <small>+ {shortsLine}</small> : null}
+                      <div key={i} role="button" tabIndex={0} onClick={open} className={`ops-cell long ${st === "published" ? "done" : ready ? "ok" : "risk"}`} style={{ borderColor: color(d.channel.id) }}>
+                        <button className="linkish" onClick={(e) => { e.stopPropagation(); onOpen(d.channel.id, fixed.id, tabFor(st)); }}>🎬 {title(fixed.id)}</button>
+                        <small>{long.kind === "season" ? `${long.seasonName ?? "موسم"} — ` : ""}{st === "published" ? "منشورة" : ready ? "جاهزة للنشر" : `ليست جاهزة بعد (${stageLabel(st)})`}</small>
+                        {shortsSmall}
                         {cal?.note ? <small className="ops-note">{cal.note}</small> : null}
                       </div>
                     );
                   }
-                  if (isLong && date >= todayIso) {
-                    const next = queue.find((e) => !used.has(e.id));
-                    if (next) used.add(next.id);
-                    return next ? (
+                  if (long?.kind === "suggested") {
+                    const next = d.episodes.find((e) => e.id === long.ep)!;
+                    return (
                       <div key={i} role="button" tabIndex={0} onClick={open} className="ops-cell long suggest" style={{ borderColor: color(d.channel.id) }}>
-                        <span>مقترح: {arDigits(next.id)} — {episodeTitle(next.title) || next.dir}</span>
+                        <span>مقترح (جاهزة): {title(next.id)}</span>
                         <button className="btn small primary" onClick={(e) => { e.stopPropagation(); setScheduled(d.channel.id, next, date); }}>ثبّتها لهذا اليوم</button>
+                        {shortsSmall}
                       </div>
-                    ) : (
+                    );
+                  }
+                  if (cell.gap) {
+                    const gap = cell.gap;
+                    return (
                       <button key={i} className="ops-cell long empty" onClick={open}>
-                        <b>فاضي</b>
-                        <small>محتاج حلقة لـ{d.channel.name}</small>
+                        <b>{gap.reason === "month-full" ? "اكتملت سعة الشهر" : "لا حلقة جاهزة"}</b>
+                        <small>{gap.reason === "month-full" ? `${arDigits(String(LONG_PER_MONTH))} حلقة للقنوات معًا هذا الشهر` : gap.nearest ? `الأقرب: ${title(gap.nearest.ep)} (${stageLabel(gap.nearest.stage)})` : `محتاج حلقة لـ${d.channel.name}`}</small>
+                        {shortsSmall}
                       </button>
                     );
                   }
                   return (
                     <button key={i} className={`ops-cell short ${cal?.shorts ? "set" : ""}`} onClick={open}>
-                      <span>{shorts.length ? (shorts.length > 1 ? `${shorts.length} شورتس` : "شورت") : "شورت"}</span>
-                      <small>{shortsLine || "لا شورت متاح"}</small>
+                      <span>{cell.shorts.length > 1 ? `${arDigits(String(cell.shorts.length))} شورتس` : "شورت"}</span>
+                      <small>{shortsLine || "لا شورت مقطوع متاح"}</small>
                       {cal?.note ? <small className="ops-note">{cal.note}</small> : null}
                     </button>
                   );
@@ -221,7 +224,7 @@ export const OpsRoom: React.FC<{
         <DayEditor
           ops={data.find((d) => d.channel.id === editDay.ch)!}
           date={editDay.date}
-          auto={shortsFor({ ...data.find((d) => d.channel.id === editDay.ch)!, calendar: {} }, editDay.date)}
+          auto={planCalendar({ channels: calChannels.map((c) => ({ ...c, calendar: {} })), from: editDay.date, to: editDay.date, today: todayIso })[editDay.ch]?.[editDay.date]?.shorts ?? []}
           onClose={() => setEditDay(null)}
           onSaved={() => {
             setEditDay(null);
@@ -235,7 +238,7 @@ export const OpsRoom: React.FC<{
       <section id="ops-pipeline" className="ops-sec" hidden={section !== "pipeline"}>
         <h2>خط الإنتاج</h2>
         <div className="ops-board">
-          {STAGES.map((st) => {
+          {LINE_STAGES.map((st) => {
             const items = all.filter((x) => x.stage === st.key);
             return (
               <div key={st.key} className="ops-col">
@@ -250,7 +253,9 @@ export const OpsRoom: React.FC<{
                         {e.style ? <span className="chip">{styleNameAr(e.style)}</span> : null}
                         {e.status.scheduled ? <span className="help">{e.status.scheduled}</span> : null}
                       </span>
-                      {w ? <span className="ops-warn" title={w}>⚠ أسلوب مكرر</span> : null}
+                      {e.season ? <span className="chip">{e.season.name}: {arDigits(e.season.date)}</span> : null}
+                      {e.rejected ? <span className="ops-warn" title="مقاطعها القديمة مؤرشفة ولا يُرندر بها جديد (D267)">⚠ أسلوب مرفوض: {e.rejected.styles.join("، ")}</span> : null}
+                      {w ? <span className="ops-warn" title={w}>⚠ أسلوب مكرر بين سلسلتين</span> : null}
                     </button>
                   );
                 })}
@@ -295,27 +300,6 @@ export const OpsRoom: React.FC<{
  */
 export const episodeShortsCount = (e: Pick<Overview, "package">): number => Math.max(e.package.planned ?? 0, e.package.shorts);
 
-/** شورتس يوم: ما حُدد في التقويم، وإلا التلقائي (اليوم n بعد آخر حلقة طويلة = الشورت n منها، حتى آخر شورت فيها). */
-const shortsFor = (d: OpsChannel, date: string): { ep: string; n: number }[] => {
-  const cal = d.calendar?.[date];
-  if (cal?.shorts) return cal.shorts;
-  if (cal?.off) return [];
-  const per = d.channel.schedule?.shortsPerDay ?? 1;
-  if (!per) return [];
-  const dated = d.episodes
-    .map((e) => ({ e, at: e.status.published?.date ?? e.status.scheduled }))
-    .filter((x): x is { e: Overview; at: string } => Boolean(x.at) && x.at! < date)
-    .sort((a, b) => b.at.localeCompare(a.at))[0];
-  if (!dated) return [];
-  const days = Math.round((Date.parse(date) - Date.parse(dated.at)) / 86400000);
-  const out: { ep: string; n: number }[] = [];
-  for (let k = 0; k < per; k++) {
-    const n = (days - 1) * per + k + 1;
-    if (n >= 1 && n <= episodeShortsCount(dated.e)) out.push({ ep: dated.e.id, n });
-  }
-  return out;
-};
-
 const fmtDay = (date: string) => {
   const d = new Date(`${date}T00:00:00`);
   return `${DAYS[d.getDay()]} ${arDigits(`${d.getDate()}/${d.getMonth() + 1}`)}`;
@@ -339,7 +323,8 @@ const DayEditor: React.FC<{ ops: OpsChannel; date: string; auto: { ep: string; n
   const [note, setNote] = useState(cal.note ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const longOptions = ops.episodes.filter((e) => !e.trial && !e.status.published && (!e.status.scheduled || e.status.scheduled === date));
+  // D267: لا يُختار للنشر إلا الجاهز (Master معتمد وإذن النشر)، أو ما هو مجدول هنا أصلًا
+  const longOptions = ops.episodes.filter((e) => !e.trial && !e.status.published && (e.status.scheduled === date || (!e.status.scheduled && (e.ready ?? readyToPublish(e.production)))));
   const eps = [...ops.episodes].sort((a, b) => a.id.localeCompare(b.id));
 
   const save = async () => {
@@ -386,7 +371,7 @@ const DayEditor: React.FC<{ ops: OpsChannel; date: string; auto: { ep: string; n
                   <option value="">بدون حلقة طويلة</option>
                   {longOptions.map((e) => <option key={e.id} value={e.id}>{arDigits(e.id)} — {episodeTitle(e.title) || e.dir}</option>)}
                 </select>
-                <span className="help">تقدر تنزّل حلقة طويلة في أي يوم، مش بس يوم القناة. اختيار حلقة مجدولة في يوم تاني بينقلها لهنا.</span>
+                <span className="help">تقدر تنزّل حلقة طويلة في أي يوم، مش بس أيام القناة. القائمة فيها الجاهز للنشر بس (النسخة النهائية معتمدة وإذن النشر)؛ واختيار حلقة مجدولة في يوم تاني بينقلها لهنا.</span>
               </label>
 
               <div className="field">
@@ -433,8 +418,14 @@ const ChannelScheduleEditor: React.FC<{ channel: string; name: string; onClose: 
   useEffect(() => {
     api.channelFor(channel).then(setC).catch((e) => setErr((e as Error).message));
   }, [channel]);
-  const sch = c?.schedule ?? { longDay: 6, time: "19:00", shortsPerDay: 1 };
+  const sch: { longDay: number; longDays?: number[]; time?: string; shortsPerDay?: number } = c?.schedule ?? { longDay: 6, time: "19:00", shortsPerDay: 2 };
   const set = (patch: Partial<typeof sch>) => c && setC({ ...c, schedule: { ...sch, ...patch } });
+  const longDays = channelLongDays(sch);
+  // D267: عدة أيام في الأسبوع؛ longDay يبقى أولها للتوافق
+  const toggleDay = (i: number) => {
+    const next = longDays.includes(i) ? longDays.filter((x) => x !== i) : [...longDays, i].sort();
+    if (next.length) set({ longDays: next, longDay: next[0]! });
+  };
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" style={{ width: 460 }}>
@@ -442,14 +433,15 @@ const ChannelScheduleEditor: React.FC<{ channel: string; name: string; onClose: 
         <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {!c ? <span className="help">{err || "جارٍ التحميل…"}</span> : (
             <>
-              <label className="field">
-                <span>يوم الحلقة الطويلة</span>
-                <select value={sch.longDay} onChange={(e) => set({ longDay: Number(e.target.value) })}>
-                  {DAYS.map((d, i) => <option key={i} value={i}>{d}</option>)}
-                </select>
-              </label>
+              <div className="field">
+                <span>أيام الحلقة الطويلة</span>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {DAYS.map((d, i) => <label key={i} className="check"><input type="checkbox" checked={longDays.includes(i)} onChange={() => toggleDay(i)} /><span>{d}</span></label>)}
+                </div>
+                <span className="help">السعة {arDigits(String(LONG_PER_MONTH))} حلقة في الشهر للقنوات الثلاث معًا؛ يوم القناة يُقترح له الجاهز وحده.</span>
+              </div>
               <label className="field"><span>ساعة النشر</span><input type="text" dir="ltr" value={sch.time ?? ""} onChange={(e) => set({ time: e.target.value })} placeholder="19:00" /></label>
-              <label className="field"><span>شورتس في اليوم (تلقائيًا من آخر حلقة)</span><input type="number" min={0} max={3} value={sch.shortsPerDay ?? 1} onChange={(e) => set({ shortsPerDay: Number(e.target.value) })} /></label>
+              <label className="field"><span>شورتس في اليوم (من المقطوع فعلًا وغير المنشور)</span><input type="number" min={0} max={3} value={sch.shortsPerDay ?? 2} onChange={(e) => set({ shortsPerDay: Number(e.target.value) })} /></label>
               {err ? <span className="help" style={{ color: "var(--err)" }}><OwnerText text={err} /></span> : null}
               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                 <button className="btn" onClick={onClose}>إلغاء</button>

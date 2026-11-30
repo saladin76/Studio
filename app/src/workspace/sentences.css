@@ -301,3 +301,11 @@
 .sv-tonebar .sv-sel span:not(.ms-vh) { margin-inline-end: 6px; }
 .sv-tone-impact { flex-basis: 100%; margin: 2px 0; font-size: 0.92em; line-height: 1.8; }
 .sv-tone-impact .btn { margin-inline-start: 6px; }
+
+/* D267: النبرة والسرعة والوقفة تحت «متقدم» مطويًا لكل جملة */
+.sv-adv { position: relative; display: inline-flex; }
+.sv-adv > summary { list-style: none; cursor: pointer; height: 30px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 9px; color: var(--mute); font-size: var(--t-14); }
+.sv-adv > summary::-webkit-details-marker { display: none; }
+.sv-adv > summary:hover { background: var(--quiet); color: var(--ink-2); }
+.sv-adv[open] > summary { background: var(--quiet); color: var(--ink-2); }
+.sv-adv-body { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }

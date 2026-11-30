@@ -29,7 +29,8 @@ export type ChannelConfig = {
   logo?: LogoSpec;
   domains: Record<string, ChannelDomain>;
   /** جدول النشر: يوم الحلقة الطويلة (0 الأحد … 6 السبت) وعدد الشورتس اليومية */
-  schedule?: { longDay: number; time?: string; shortsPerDay?: number };
+  /** D267: longDays أيام الحلقات الطويلة في الأسبوع (٠ الأحد … ٦ السبت)، وlongDay أولها للتوافق */
+  schedule?: { longDay: number; longDays?: number[]; time?: string; shortsPerDay?: number };
   /** الأساليب البصرية التي تتناوب عليها حلقات القناة (للتنوّع) */
   styles?: string[];
   /**

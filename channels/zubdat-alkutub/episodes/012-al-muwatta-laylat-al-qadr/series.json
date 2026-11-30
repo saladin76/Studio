@@ -1,0 +1,45 @@
+{
+  "series": "muwatta",
+  "stamp": {
+    "id": "muwatta",
+    "name": "الموطأ",
+    "kind": "series",
+    "number": 7,
+    "identity": {
+      "channel": "zubdat-alkutub",
+      "accent": "#111111",
+      "accentBase": "#111111",
+      "onAccent": "#FFFFFF",
+      "paper": "#FFFFFF",
+      "ink": "#111111",
+      "card": {
+        "bg": "#FFFFFF",
+        "ink": "#111111"
+      },
+      "motif": "ruled",
+      "fonts": {
+        "heading": "Lalezar",
+        "body": "Tajawal",
+        "wordmark": "Lalezar"
+      },
+      "title": {
+        "weight": "bold",
+        "size": "m",
+        "ornament": "rule"
+      },
+      "intro": "sting",
+      "thumbnail": {
+        "badge": "band"
+      },
+      "emblem": {
+        "base": "highlighter-z",
+        "parts": [
+          "card"
+        ]
+      },
+      "clamped": []
+    },
+    "template": {},
+    "stampedAt": "2026-11-30T17:14:10.443Z"
+  }
+}

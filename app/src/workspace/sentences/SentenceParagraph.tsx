@@ -94,33 +94,39 @@ export const SentenceParagraph: React.FC<SentencesPart & { s: SentenceScene }> =
       <div className="sv-tools" role="group" aria-label={`أدوات الجملة ${ar(i + 1)}`}>
         <span className="sv-lb">الجملة {ar(i + 1)}{r.audio?.origin === "scene" ? <small className="sv-origin">من صوت المشهد</small> : null}{r.audio ? <small><Num>{`${(Math.round(r.audio.duration * 10) / 10).toLocaleString("ar-EG")} ث`}</Num></small> : null}</span>
         <PlayControl m={m} s={s} r={r} n={i + 1} cls="sv-rb" icons />
-        <label className="sv-sel"><Icon name="tone" /><span className="ms-vh">نبرة الجملة</span>
-          <select className="sv-tone" value={r.tone} disabled={anyBusy || r.kind !== "narration"}
-            title={r.toneSource === "map" ? `اختيار نبرة هنا يكتب إصدارًا جديدًا من خريطة النبرة (${read!.toneMap?.version ?? ""}) لهذه الجملة وحدها` : "نبرة الجملة"}
-            onChange={(e) => void run(`tone:${r.id}`, { ...ref(r), action: "tone", tone: e.target.value || null })}>
-            <option value="">{inheritLabel(r)}</option>
-            {toneIds.map((t) => <option key={t} value={t}>{tones[t].nameAr}</option>)}
-          </select>
-        </label>
-        {r.kind === "narration" ? (
-          <label className="sv-sel is-speed"><span className="ms-vh">سرعة الجملة</span>
-            <SentenceSpeed episodeId={m.episodeId} channelId={m.channelId} sceneId={r.sceneId} text={r.text} speed={r.speed}
-              inherited={r.inheritedSpeed} exempt={r.paceExempt} disabled={anyBusy} onSaved={() => void m.load()} />
-          </label>
-        ) : null}
-        {!r.last ? (
-          <label className="sv-sel is-pause"><span className="ms-vh">الوقفة بعد الجملة</span>
-            <select className="sv-pause" value={r.pauseAfterMs} disabled={anyBusy}
-              onChange={(e) => void run(`pause:${r.id}`, { ...ref(r), action: "pause", ms: Number(e.target.value) })}>
-              {[...new Set([...PAUSES, r.pauseAfterMs])].sort((a, z) => a - z).map((ms) => <option key={ms} value={ms}>وقفة {secAr(ms)}</option>)}
-            </select>
-          </label>
-        ) : <span className="sv-end">نهاية المشهد</span>}
         {r.kind === "narration" ? (
           <button type="button" className="sv-t" disabled={!canGen} title={noKey ? "يتطلب مفتاح الصوت من «الاتصالات والمفاتيح»" : why ?? ""}
             onClick={() => void run(`gen:${r.id}`, { ...ref(r), action: "generate" })}><Icon name="regen" />{b("gen") ? "جارٍ التوليد…" : "ولّد الجملة"}</button>
         ) : null}
         <button type="button" className="sv-t" aria-pressed={editing === r.id} disabled={anyBusy} onClick={() => { setFixing(null); setEditing(editing === r.id ? null : r.id); }}><Icon name="doc" />عدّل النص</button>
+        {/* D267: النبرة والسرعة والوقفة تحت «متقدم» مطويًا؛ الظاهر: تشغيل، وتوليد، وتعديل */}
+        <details className="sv-adv">
+          <summary aria-label={`خيارات متقدمة للجملة ${ar(i + 1)}: النبرة والسرعة والوقفة`}>متقدم{r.tone || r.speed ? " •" : ""}</summary>
+          <div className="sv-adv-body">
+            <label className="sv-sel"><Icon name="tone" /><span className="ms-vh">نبرة الجملة</span>
+              <select className="sv-tone" value={r.tone} disabled={anyBusy || r.kind !== "narration"}
+                title={r.toneSource === "map" ? `اختيار نبرة هنا يكتب إصدارًا جديدًا من خريطة النبرة (${read!.toneMap?.version ?? ""}) لهذه الجملة وحدها` : "نبرة الجملة"}
+                onChange={(e) => void run(`tone:${r.id}`, { ...ref(r), action: "tone", tone: e.target.value || null })}>
+                <option value="">{inheritLabel(r)}</option>
+                {toneIds.map((t) => <option key={t} value={t}>{tones[t].nameAr}</option>)}
+              </select>
+            </label>
+            {r.kind === "narration" ? (
+              <label className="sv-sel is-speed"><span className="ms-vh">سرعة الجملة</span>
+                <SentenceSpeed episodeId={m.episodeId} channelId={m.channelId} sceneId={r.sceneId} text={r.text} speed={r.speed}
+                  inherited={r.inheritedSpeed} exempt={r.paceExempt} disabled={anyBusy} onSaved={() => void m.load()} />
+              </label>
+            ) : null}
+            {!r.last ? (
+              <label className="sv-sel is-pause"><span className="ms-vh">الوقفة بعد الجملة</span>
+                <select className="sv-pause" value={r.pauseAfterMs} disabled={anyBusy}
+                  onChange={(e) => void run(`pause:${r.id}`, { ...ref(r), action: "pause", ms: Number(e.target.value) })}>
+                  {[...new Set([...PAUSES, r.pauseAfterMs])].sort((a, z) => a - z).map((ms) => <option key={ms} value={ms}>وقفة {secAr(ms)}</option>)}
+                </select>
+              </label>
+            ) : <span className="sv-end">نهاية المشهد</span>}
+          </div>
+        </details>
         <details className="sv-menu">
           <summary aria-label="المزيد"><Icon name="more" /></summary>
           <div className="sv-menu-pop is-up" role="menu">
