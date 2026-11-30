@@ -1,0 +1,1010 @@
+{
+  "version": 1,
+  "episode": "100",
+  "title": "بغداد المدوّرة: كيف خطّط المنصور عاصمته؟",
+  "domain": "islamic",
+  "themeId": "warm",
+  "channel": "dafatir-alzaman",
+  "lang": "ar",
+  "updatedAt": "2026-11-30T08:23:11.618Z",
+  "chapters": [
+    {
+      "number": 1,
+      "title": "",
+      "scenes": [
+        {
+          "template": "doc-plate",
+          "narration": "لو كنت تختار مكانًا لعاصمة دولة واسعة، فما الذي تبحث عنه في ضفة النهر؟",
+          "line": 16,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s1",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "اختار أبو جعفر المنصور، ثاني خلفاء الدولة العباسية، موضع عاصمته عند دجلة.",
+          "line": 18,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s2",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وفي سنة مئة وخمس وأربعين للهجرة بدأ بناء بغداد المدوّرة.",
+          "line": 20,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s3",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "قامت الدولة العباسية قبل ذلك بثلاث عشرة سنة، ولم تكن لها عاصمة تستقر فيها.",
+          "line": 24,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s4",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "فقد تنقّل الخليفة الأول بين الكوفة والأنبار، ثم نزل المنصور الهاشمية قرب الكوفة.",
+          "line": 26,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s5",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ويذكر الطبري خبرًا يربط بين اضطرابات شهدها المنصور في الهاشمية ورغبته في الانتقال منها.",
+          "line": 28,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s6",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "فخرج بنفسه يبحث عن موضع جديد، يسير على شاطئ دجلة ويسأل أهل القرى عن حال المكان في الصيف والشتاء.",
+          "line": 30,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s7",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وكانت دراسة موقع بغداد تعني النظر في طرق الماء وما يصل عبرها من تجارة ومؤن.",
+          "line": 32,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s8",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وسمّاها المنصور مدينة السلام.",
+          "line": 34,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s9",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وفي خبرٍ أورده الطبري، أراد المنصور أن يرى مخطّط المدينة قبل البناء. فخُطّ على الأرض بالرماد، وتذكر الرواية أنه عاين الرسم مضاءً قبل حفر الأساسات.",
+          "line": 36,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s10",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ونبدأ من شكل المدينة.",
+          "line": 38,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s11",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "فالمدينة دائرة كاملة، لا مربعًا ولا مستطيلًا كما اعتاد الناس في مدنهم.",
+          "line": 40,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s12",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وحكى الخطيب البغدادي قولًا في تفرّد بغداد باستدارتها. ومن أمثلة التحصين الأقدم مدينة الحضر في شمال العراق، التي يقترب مسار سورها من الشكل الدائري.",
+          "line": 42,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s13",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وجُعل قصر الخليفة في وسط المدينة. وتذكر بعض المصادر تعليلًا هندسيًا لهذا التخطيط، يتعلق بتوسّط موضعه داخل الدائرة.",
+          "line": 44,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s14",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وفي محيط الدائرة أربعة أبواب، كل باب يتجه نحو إقليم من أقاليم الدولة.",
+          "line": 46,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s15",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "باب الكوفة، وباب البصرة، وباب خراسان، وباب الشام.",
+          "line": 48,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s16",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ومن كل باب طريق مستقيم يمضي إلى قلب المدينة، فتلتقي الطرق الأربعة في الوسط.",
+          "line": 50,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s17",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وتصف المصادر كل باب بأنه بابان، باب في السور الخارجي وآخر في السور الأعظم، بينهما ممر، وفوق الباب الداخلي قبة عالية.",
+          "line": 52,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s18",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وكم كان اتساع هذه الدائرة؟ تذكر المصادر القديمة مقاييس بالأذرع. ومنها حاول الباحثون إعادة رسم حجم المدينة، فاختلفت تقديراتهم.",
+          "line": 54,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s19",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وكان حول المدينة كلها خندقٌ يُملأ بالماء.",
+          "line": 56,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s20",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ثم سوران لا سور واحد: سورٌ خارجي، وبعده فسحة خالية، ثم السور الأعظم وهو أعلى وأعرض.",
+          "line": 58,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s21",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وبُني السور من اللَّبِن، وهو الطوب المجفف بالشمس، وتصف المصادر لبناته بأنها كبيرة على غير المعتاد.",
+          "line": 60,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s22",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وبين السور الأعظم والساحة الوسطى حلقةٌ من البيوت والطرق، يسكنها أهل الخليفة وقادته ورجال دولته.",
+          "line": 62,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s23",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ويذكر اليعقوبي أن هذه الطرق الصغيرة سُمّيت بأسماء من سكنها من القادة والموالي، فكان اسم الطريق يدل على أهله.",
+          "line": 64,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s24",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ولم يُترك الماء للصدفة، فقد جُرّت إلى المدينة قنوات من الأنهار القريبة، تجري في طرقها وأرباضها.",
+          "line": 66,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s25",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وفي قلب الدائرة ساحة واسعة، لا يُبنى فيها إلا قصر الخليفة والمسجد الجامع.",
+          "line": 68,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s26",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "عُرف القصر بقصر باب الذهب، وكانت تعلوه قبة خضراء تُرى من أطراف المدينة.",
+          "line": 70,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s27",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وإلى جوار القصر قام المسجد الجامع، فكان الحكم والصلاة في مركز واحد، والناس من حولهما في حلقات.",
+          "line": 72,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s28",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ومن خطّط المدينة إلى من بناها.",
+          "line": 74,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s29",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "واجتمع لبناء المدينة مهندسون وبنّاؤون ونجّارون وحدّادون وحفّارون، كما يذكر اليعقوبي في خبر بنائها.",
+          "line": 76,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s30",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ويروي الطبري أن الإمام أبا حنيفة كان ممن تولّوا الإشراف على ضرب اللبن وعدّه.",
+          "line": 78,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s31",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وتذكر المصادر أرقامًا مختلفة لكلفة بناء مدينة السلام ومرافقها.",
+          "line": 80,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s32",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "والأرقام القديمة يصعب التحقق منها، لكنها تتفق على أمر واحد: أن المشروع كان من أضخم ما شهده عصره.",
+          "line": 82,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s33",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وفي سنة مئة وست وأربعين للهجرة انتقل المنصور إلى مدينته، واستمر العمل في أسوارها وخندقها بعد ذلك سنوات.",
+          "line": 84,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s34",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "لكن الدائرة لم تتسع لكل الناس.",
+          "line": 86,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s35",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "فالأسواق كانت أول الأمر في الطرق المسقوفة الممتدة من الأبواب إلى الوسط.",
+          "line": 88,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s36",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ثم أمر المنصور سنة مئة وسبع وخمسين بنقلها إلى الكرخ خارج الأسوار، وتذكر الروايات أنه خشي من كثرة الغرباء قرب قلب الدولة.",
+          "line": 90,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s37",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ثم بُني على الضفة الشرقية لدجلة حيّ الرصافة لولي العهد المهدي وجنده، ووصلت بين الضفتين جسور من السفن.",
+          "line": 92,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s38",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ونمت حول الدائرة أحياء وأسواق وقنوات، حتى صارت المدينة المدوّرة قلبًا صغيرًا في مدينة كبيرة.",
+          "line": 94,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s39",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ومع النمو جاء ما هو أبقى من الأسوار.",
+          "line": 96,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s40",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ومن تاريخ بغداد أيضًا تاريخُ الكتاب، وفيه دخل الورق في نسخ الكتب.",
+          "line": 98,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s41",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وظهر فيها سوق الورّاقين، يُنسخ فيه الكتاب ويباع.",
+          "line": 100,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s42",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "واجتمع فيها العلماء والمترجمون، حتى صارت في عهد الرشيد والمأمون من أكبر مراكز العلم في العالم.",
+          "line": 102,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s43",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "أما المدينة المدوّرة نفسها فتغيرت مع الزمن، ويذكر الخطيب البغدادي أن القبة الخضراء سقطت في ليلة مطر ورعد سنة ثلاثمئة وتسع وعشرين.",
+          "line": 104,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s44",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ومن الأوصاف التاريخية حاول الباحثون إعادة رسم مخطّط بغداد المدوّرة.",
+          "line": 106,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s45",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "ويروي الطبري أن المنصور أراد أن يرى رسم مدينته على الأرض قبل بنائها.",
+          "line": 108,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s46",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "في الحلقة الأولى من «دفاتر الزمن» بدأنا من آدم عليه السلام، أبي البشر، ثم وعدنا بالحديث عن نشأة المدن.",
+          "line": 111,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s47",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "وهذه أول مدينة نفتح لها صفحة في دفاترنا.",
+          "line": 113,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s48",
+          "sfx": []
+        },
+        {
+          "template": "doc-plate",
+          "narration": "فلو كنت مكان المنصور، ماذا كنت ستضع في قلب مدينتك؟ اكتب جوابك في التعليقات.",
+          "line": 115,
+          "props": {
+            "image": "",
+            "prompt": "",
+            "look": "scene",
+            "camera": "push",
+            "focus": "center",
+            "grade": "warm",
+            "atmos": "dust",
+            "title": "",
+            "date": "",
+            "credit": "",
+            "letterbox": "on"
+          },
+          "id": "c1-s49",
+          "sfx": []
+        },
+        {
+          "id": "c1-end",
+          "template": "end-screen",
+          "narration": "",
+          "line": 131,
+          "props": {
+            "step": "والحلقة القادمة في السلسلة نفسها: مدينة أخرى ونشأتها.",
+            "prompt": "اكتب في التعليقات: سؤال التعليقات: لو كنت مكان المنصور، ماذا كنت ستضع في قلب مدينتك؟"
+          },
+          "captions": false,
+          "sfx": []
+        }
+      ]
+    }
+  ]
+}
