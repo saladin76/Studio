@@ -4,5 +4,8 @@
   "episode": {
     "speed": "fast",
     "pause": "shortest"
+  },
+  "scenes": {
+    "c1-s1": "medium"
   }
 }
