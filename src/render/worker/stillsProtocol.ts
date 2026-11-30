@@ -20,6 +20,7 @@ import { INK_MODERN_BOARDS, inkBoardFileName, inkBoardVariantName } from "../../
 
 import { CHAR_BOARDS, CHAR_EPISODE, CHAR_FOLDER, charFileName, charVariantName } from "../../remotion/balislam/characters/boards";
 import { FL_BOARDS, FL_EPISODE, FL_FOLDER, flFileName, flVariantName } from "../../remotion/dafatir/characters/boards";
+import { HC_BOARDS, HC_EPISODE, HC_FOLDER, hcFileName, hcVariantName } from "../../remotion/dafatir/historyChars/boards";
 import { git, headCommit } from "./git";
 import { ensureQueue, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
 
@@ -104,6 +105,19 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: FL_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: flFileName(b),
       scene: b.scene, variant: flVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // D256 (D228): «التاريخ بالشخصيات» لحلقات التاريخ العام — الأرض الحقيقية والضوء والعمق والشخصيات بلا ملامح بأسلوب «أ»،
+  // ٣ نماذج إخراج × ٦ مشاهد من 024 بنصها حرفًا
+  "dafatir-history-characters": {
+    channel: "dafatir-alzaman",
+    episode: HC_EPISODE,
+    folder: HC_FOLDER,
+    width: 1920,
+    height: 1080,
+    boards: HC_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: hcFileName(b),
+      scene: b.scene, variant: hcVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
 };
