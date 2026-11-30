@@ -22,6 +22,7 @@ import { CHAR_BOARDS, CHAR_EPISODE, CHAR_FOLDER, charFileName, charVariantName }
 import { FL_BOARDS, FL_EPISODE, FL_FOLDER, flFileName, flVariantName } from "../../remotion/dafatir/characters/boards";
 import { HC_BOARDS, HC_EPISODE, HC_FOLDER, hcFileName, hcVariantName } from "../../remotion/dafatir/historyChars/boards";
 import { FP_BOARDS, FP_EPISODE, FP_FOLDER, fpFileName, fpVariantName } from "../../remotion/dafatir/figureSheet/boards";
+import { END_BOARDS, END_CHANNELS, END_CHANNEL_IDS, endElementSize, endFileName, endSetId, endVariantName, type EndElement } from "../../remotion/endings/boards";
 import { git, headCommit } from "./git";
 import { ensureQueue, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
 
@@ -32,6 +33,11 @@ export type StoryboardSet = {
   folder: string;
   width: number;
   height: number;
+  /**
+   * D276: مجلد «عناصر» تشترك فيه عدة مجموعات بأبعاد مختلفة (الشورت والإطار الأفقي والعلامة المائية): الاستلام يدمج
+   * storyboard.json بنماذج المجموعات الأخرى للمجلد نفسه بدل أن يمحوها، و«بانتظارك» لا يطلب فيه ستة مشاهد.
+   */
+  elements?: true;
   boards: { composition: string; file: string; arabicFile: string; scene: number; variant: string; title: string; motion: string; why: string }[];
 };
 
@@ -134,7 +140,25 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
       scene: b.scene, variant: fpVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
+  // D276 (مقترح): «نهايات القنوات» — ثلاث مجموعات لكل قناة بأبعاد عناصرها (الشورت 1080×1920، والإطار 1920×1080،
+  // والعلامة المائية 150×150) في مجلد واحد للقناة
+  ...endingSets(),
 };
+
+function endingSets(): Record<string, StoryboardSet> {
+  const out: Record<string, StoryboardSet> = {};
+  for (const ch of END_CHANNEL_IDS) for (const elements of [[1], [2, 3], [4]] as EndElement[][]) {
+    const { width, height } = endElementSize(elements[0]!);
+    out[endSetId(ch, elements[0]!)] = {
+      channel: ch, episode: END_CHANNELS[ch].episode, folder: END_CHANNELS[ch].folder, width, height, elements: true,
+      boards: END_BOARDS.filter((b) => b.channel === ch && elements.includes(b.element)).map((b) => ({
+        composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: endFileName(b),
+        scene: b.element, variant: endVariantName(b), title: b.title, motion: b.motion, why: b.why,
+      })),
+    };
+  }
+  return out;
+}
 
 export type StillsJob = {
   version: 3;
@@ -328,7 +352,20 @@ export const collectStills = async (share: string, id: string, outDir: string, o
   }
   const manifest = set.boards.filter((b) => job.stills.some((s) => s.composition === b.composition))
     .map((b) => ({ scene: b.scene, variant: b.variant, file: b.arabicFile, title: b.title, motion: b.motion, why: b.why }));
-  await writeFile(path.join(outDir, "storyboard.json"), JSON.stringify(manifest, null, 1) + "\n");
+  if (set.elements) {
+    // D276: نماذج المجموعات الأخرى للمجلد نفسه تبقى (ملفاتها من تلك المجموعات وحدها، والقديم غير المسجَّل يسقط)
+    const siblings = new Set(Object.values(STORYBOARD_SETS).filter((x) => x !== set && x.folder === set.folder).flatMap((x) => x.boards.map((b) => b.arabicFile)));
+    let previous: typeof manifest = [];
+    try {
+      const raw = JSON.parse(await readFile(path.join(outDir, "storyboard.json"), "utf8"));
+      previous = (Array.isArray(raw) ? raw : raw.variants ?? []) as typeof manifest;
+    } catch { /* لا بيان سابق */ }
+    const kept = previous.filter((v) => siblings.has(v.file) && !manifest.some((m) => m.file === v.file) && existsSync(path.join(outDir, v.file)));
+    const variants = [...kept, ...manifest].sort((a, b) => a.scene - b.scene || a.variant.localeCompare(b.variant, "ar"));
+    await writeFile(path.join(outDir, "storyboard.json"), JSON.stringify({ elements: true, variants }, null, 1) + "\n");
+  } else {
+    await writeFile(path.join(outDir, "storyboard.json"), JSON.stringify(manifest, null, 1) + "\n");
+  }
   log(`استُلمت ${ready.length} صورة من ${result.worker} (@ ${job.commit.slice(0, 8)}) إلى ${outDir}`);
   return { written: ready.length, outDir, commit: job.commit };
 };
