@@ -1,4 +1,9 @@
 {
   "version": 1,
-  "voices": []
+  "voices": [
+    { "key": "رجل كبير", "role": "older-man", "libraryVoiceId": "LvGZo8HAarKT1pAjwlhx", "approvedBy": "المالك", "approvedAt": "2026-11-30T05:33:57Z" },
+    { "key": "شاب", "role": "young-man", "libraryVoiceId": "vszNunPGBVqJg1Qd4H7Z", "approvedBy": "المالك", "approvedAt": "2026-11-30T05:33:57Z" },
+    { "key": "امرأة", "role": "woman", "libraryVoiceId": "R5kMoWNNTn84ezIJA53m", "delivery": "normal", "approvedBy": "المالك", "approvedAt": "2026-11-30T05:33:57Z" },
+    { "key": "طفل", "role": "child", "libraryVoiceId": "0pDT8WvJXiBq0hxYB2Cp", "approvedBy": "المالك", "approvedAt": "2026-11-30T05:33:57Z" }
+  ]
 }
