@@ -503,10 +503,19 @@ const Gloss: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
 /**
  * lib-compare: طرف أول على اليمين (يُقرأ أولًا) وثانٍ على اليسار، لكل منهما إطار يُرسم لحظة ذكره ونصه كلمة كلمة.
  * الحكم (verdict): a أو b ختم على الراجح ويخفت الآخر · both قوس ذهبي يجمعهما · open علامة سؤال بين الصفحتين (مسألة مفتوحة).
- * سطور التمهيد `lead`/`leadWord` (اختيارية، دفاتر الزمن 006 c1-s28 وc2-s33): سطر أو سطران بكلمات الجملة نفسها يُكتبان بالحبر الخفيف
- * أعلى الصفحة اليمنى لحظة نطق مرساهما، فلا تبقى جملة التمهيد قبل الطرفين على صفحة واقفة. و`joinWord` (اختياري) يرسم القوس الجامع
+ * سطور التمهيد `lead`/`leadWord` (اختيارية، دفاتر الزمن 006 c1-s28 وc2-s33): سطر إلى ثلاثة بكلمات الجملة نفسها يُكتبان بالحبر الخفيف
+ * لحظة نطق مرساهما، فلا تبقى جملة التمهيد قبل الطرفين على صفحة واقفة. و`joinWord` (اختياري) يرسم القوس الجامع
  * لحكم both عند كلمته قبل قصاصة الحكم. بلاها لا يتغير المشهد.
+ * D273: السطور في وسط الصفحة اليمنى (مكان إطار الطرف الأول، COMPARE_LEAD_Y) وتخفت حين يُرسم إطاره؛ كانت أعلى الصفحة (y ١٤٨–٢١٠)
+ * فتقع بكادر المكتبة المقرَّب عند حافة الإطار العليا مقصوصة، وفي الشريط الذي لا يقيسه مقياس الحركة (أعلى ١٢٪)، فبقيت حركة
+ * 006 c1-s28 وc2-s33 كما كانت قبل D261 (٧٣٪ و٩٢٪) وأول ثوانيهما ساكنة.
  */
+/** مركز سطور التمهيد الرأسي (عالم الدفتر): وسط إطار الطرف الأول [٣٠٠، ٥٨٠]، داخل الكادر المقرَّب والمساحة المقيسة */
+export const COMPARE_LEAD_Y = 440;
+/** المسافة بين سطرين */
+export const COMPARE_LEAD_GAP = 66;
+/** خط أساس سطر التمهيد i من n */
+export const compareLeadY = (i: number, n: number) => COMPARE_LEAD_Y + 16 + (i - (n - 1) / 2) * COMPARE_LEAD_GAP;
 const COMPARE_BOX = { R: { x: 1040, cx: 1365 }, L: { x: 230, cx: 555 } };
 const Compare: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const q = cues(tl, { keepTop: Boolean(p.head) });
@@ -520,6 +529,8 @@ const Compare: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const a = prog(t, aA, aA + 0.7);
   const b = prog(t, bA, bA + 0.7);
   const v = prog(t, vA, vA + 0.5, easeOut);
+  // D273: سطور التمهيد في مكان إطار الطرف الأول، فتخفت معه حين يبدأ رسمه
+  const leadsOut = prog(t, aA - 0.15, aA + 0.35);
   const verdict = p.verdict ?? "";
   // القوس الجامع (both) عند كلمته joinWord إن وُجدت (قبل قصاصة الحكم)، وإلا مع الحكم كما كان
   const jA = verdict === "both" && p.joinWord ? q.safe(q.at(p.joinWord, vA) - 0.05, 0.9) : vA;
@@ -548,7 +559,7 @@ const Compare: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const R = (
     <g>
       <Head p={p} />
-      {leads.map((l, i) => <WriteIn key={i} id={`lcl${i}`} x={1365} y={(p.head ? 250 : 210) - (leads.length - 1 - i) * 62} size={46} p={l.p} label={l.text} color={C.inkSoft} />)}
+      {leads.length && leadsOut < 1 ? <g opacity={1 - leadsOut}>{leads.map((l, i) => <WriteIn key={i} id={`lcl${i}`} x={1365} y={compareLeadY(i, leads.length)} size={48} p={l.p} label={l.text} color={C.inkSoft} />)}</g> : null}
       {box("R", a, dimA)}
       {verdict === "a" ? <Stamp x={stampX} y={690} q={v} label={p.verdictText ?? "الراجح"} color={C.ribbon} /> : null}
       {verdict === "both" ? <Ink d="M1365 590 C1300 720 620 720 555 590" w={5} p={join} c={C.gold} /> : null}

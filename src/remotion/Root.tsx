@@ -44,6 +44,7 @@ import { END_STILLS, EndingsBoard } from "./endings/EndingsBoard";
 import { VB_STILLS, VerticalNotebookBoard } from "./dafatir/vertical/VerticalNotebookBoard";
 
 import { INK_MODERN_STILLS, InkModernBoard } from "./zubdat/inkModern/InkModernBoard";
+import { REAL_STILLS, RealScenesBoard } from "./zubdat/realScenes/RealScenesBoard";
 
 /** نماذج أساليب بديلة (أساس اقتراحات الستوري بورد قبل اعتماد أسلوب الحلقة). */
 const styleDemos = { silhouette: SilhouetteDemo, "flat-modern": FlatModernDemo, "paper-cut": PaperCutDemo, isometric: IsometricDemo } as const;
@@ -170,6 +171,7 @@ export const RemotionRoot: React.FC = () => (
     {VB_STILLS.map((s) => <Still key={s.id} id={s.id} component={VerticalNotebookBoard} {...sizes.portrait} defaultProps={s.props} />)}
 
     {INK_MODERN_STILLS.map((s) => <Still key={s.id} id={s.id} component={InkModernBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {REAL_STILLS.map((s) => <Still key={s.id} id={s.id} component={RealScenesBoard} {...sizes.landscape} defaultProps={s.props} />)}
 
     {/* ستوري بورد شخصيات «بالإسلام» (D248/D250، D228) — صور للمراجعة وحدها على جهاز الرندر (مهمة stills)، لا قالب إنتاج */}
     {CHAR_STILLS.map((s) => <Still key={s.id} id={s.id} component={CharacterBoard} {...sizes.landscape} defaultProps={s.props} />)}

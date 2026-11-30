@@ -174,22 +174,39 @@ const Tell = reverent((q) => {
 /** الحجران والقربانان (مشترك بين المشاهد): الأيمن قُبل، والأيسر لم يُقبل */
 const STONE_R = 1350;
 const STONE_L = 570;
-const Offerings: React.FC<{ stones: number; cloths: number; windL?: number; t: number; shadeR?: number; dim?: number }> = ({ stones, cloths, windL = 0, t, shadeR = 0.25, dim = 1 }) => (
+const Offerings: React.FC<{ stones: number; stonesL?: number; cloths: number; windL?: number; t: number; shadeR?: number; dim?: number }> = ({ stones, stonesL = stones, cloths, windL = 0, t, shadeR = 0.25, dim = 1 }) => (
   <g opacity={dim}>
     <Stone x={STONE_R} y={740} w={230} h={64} q={stones} shade={shadeR} />
-    <Stone x={STONE_L} y={740} w={230} h={64} q={stones} />
+    <Stone x={STONE_L} y={740} w={230} h={64} q={stonesL} />
     <Cloth x={STONE_R} y={706} q={cloths} />
     <Cloth x={STONE_L} y={706} q={cloths} wind={windL} t={t} />
   </g>
 );
 
 // ─── c1-s10..s12: الحجران والقربانان ───
+/**
+ * D273 (رندر الويندوز بعد D270، ٣٠ نوفمبر: c1-s10 وc1-s11 ٤٠٪ تحت حد القناة ٩٥٪): بطاقة «المائدة ٢٧» المستمرة تثبّت الكاميرا على
+ * الدفتر كله طوال المشهدين (D217)، فلا يبقى من الحركة إلا عناصر الخطة؛ والحبر الرفيع (علامة ✓ والدائرة الفارغة والنقطتان)
+ * أصغر من أن يُرى بهذا الكادر (والمقياس لا يلتقطه)، فسكنت ثوانٍ كاملة والراوي يتكلم. الآن على الصفحة اليمنى (البطاقة على اليسرى)
+ * كلمات الجملة نفسها تُكتب بالحبر وقت نطقها، والحجران كلٌّ على كلمته:
+ * - c1-s10: «ابنان» ← تُكتب «ابنان» (والنقطتان تبتعدان كما كانتا)؛ «من أبناء آدم» ← «من أبناء آدم عليه السلام» تحتها كلمةً كلمة؛
+ *   «قرّب» ← الحجر الأيمن، «واحد» (كل واحد منهما) ← الحجر الأيسر؛ «قربانًا» ← القماش على الحجرين؛ سكون عند «الله».
+ * - c1-s11: «قربان أحدهما» ← يُكتب السطر الأول مع نطقه (بعد سكون «الله»)، والعلامة ✓ تحت الحجر الأيمن كما كانت؛
+ *   «ولم يتقبّل قربان الآخر» ← السطر الثاني بالحبر الخفيف مع نطقه، والدائرة الفارغة تحت الأيسر كما كانت.
+ * لا هيئة للأخوين غير النقطتين (D253)، ولا نار ولا ضوء: كيفية القبول غير مذكورة.
+ */
+export const OFFERINGS_TEXT = { x: 1365, s10: [380, 470], s11: [400, 490] } as const;
 const OfferingsShot = reverent((q) => {
   const k = cueKit(q, ["ابنان", "فتقبل", "كيف"]);
   const { t, S } = k;
   const apart = k.on(0, "ابنان", 0.9);
   const stones = k.on(0, "قرب", 0.6);
+  const stonesL = k.on(0, "واحد", 0.6);
   const cloths = k.on(0, "قربانا", 0.6);
+  const twoW = S === 0 ? k.draw(0, "ابنان", 0.9) : 0;
+  const ofAdam = S === 0 ? k.span(0, "من", "آدم", 1.0) : 0;
+  const oneW = S === 1 ? k.span(1, "قربان", "أحدهما", 1.0) : 0;
+  const otherW = S === 1 ? k.span(1, "ولم", "الآخر", 1.0) : 0;
   const yes = k.draw(1, "فتقبل", 0.6);
   const no = k.draw(1, "يتقبل", 0.7);
   const qm = k.on(2, "كيف");
@@ -205,7 +222,7 @@ const OfferingsShot = reverent((q) => {
   const both = (
     <g>
       <Horizon y={600} p={1} sky="plain" />
-      <Offerings stones={stones} cloths={cloths} t={t} />
+      <Offerings stones={stones} stonesL={stonesL} cloths={cloths} t={t} />
       <Dot x={mix(1060, 1180, apart)} y={700} q={1} r={11} />
       <Dot x={mix(860, 740, apart)} y={700} q={1} r={11} />
       <g transform={`translate(${STONE_R} 812) scale(${1 + 0.25 * flashY})`}>
@@ -216,7 +233,16 @@ const OfferingsShot = reverent((q) => {
       <Seal x={1160} y={330} q={seal} kind="لا نعلم" s={0.6} />
     </g>
   );
-  return <Leaf q={q} id="b2o" cam={cam} L={both} R={both} />;
+  const T = OFFERINGS_TEXT;
+  const words = (
+    <g>
+      <Write id="b2o-two" x={T.x} y={T.s10[0]} size={80} p={twoW} label="ابنان" />
+      <Write id="b2o-adam" x={T.x} y={T.s10[1]} size={46} p={ofAdam} label="من أبناء آدم عليه السلام" font="tajawal" color={C.inkSoft} />
+      <Write id="b2o-one" x={T.x} y={T.s11[0]} size={64} p={oneW} label="قربان أحدهما" />
+      <Write id="b2o-oth" x={T.x} y={T.s11[1]} size={54} p={otherW} label="ولم يتقبّل قربان الآخر" color={C.inkSoft} />
+    </g>
+  );
+  return <Leaf q={q} id="b2o" cam={cam} L={both} R={<g>{both}{words}</g>} />;
 });
 
 const GoldSealSmall: React.FC<{ x: number; y: number; q: number; label?: string }> = ({ x, y, q, label }) =>

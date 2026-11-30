@@ -17,6 +17,7 @@ import { DESK_BOARDS, boardFileName, boardVariantName } from "../../remotion/zub
 import { PM_BOARDS, PM_FOLDER, pmFileName, pmVariantName } from "../../remotion/dafatir/prophets/boards";
 import { VB_BOARDS, VB_EPISODE, VB_FOLDER, vbFileName, vbVariantName } from "../../remotion/dafatir/vertical/boards";
 import { INK_MODERN_BOARDS, inkBoardFileName, inkBoardVariantName } from "../../remotion/zubdat/inkModern/boards";
+import { REAL_BOARDS, REAL_EPISODE, REAL_FOLDER, realFileName, realVariantName } from "../../remotion/zubdat/realScenes/boards";
 
 import { CHAR_BOARDS, CHAR_EPISODE, CHAR_FOLDER, charFileName, charVariantName } from "../../remotion/balislam/characters/boards";
 import { FL_BOARDS, FL_EPISODE, FL_FOLDER, flFileName, flVariantName } from "../../remotion/dafatir/characters/boards";
@@ -88,6 +89,18 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: INK_MODERN_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: inkBoardFileName(b),
       scene: b.scene, variant: inkBoardVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // D277 (D228): «مشاهد حقيقية وحركة» لزبدة الكتب — ٣ مناهج (المكان والضوء، إنفوجرافيك حي، مكتب القارئ بلا يد) × ٦ مشاهد من 002
+  "zubdat-real": {
+    channel: "zubdat-alkutub",
+    episode: REAL_EPISODE,
+    folder: REAL_FOLDER,
+    width: 1920,
+    height: 1080,
+    boards: REAL_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: realFileName(b),
+      scene: b.scene, variant: realVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
   // شخصيات «بالإسلام» (D248/D250، D228): ٣ أساليب × ٦ مشاهد من 007 بنصها وأقوالها حرفًا
