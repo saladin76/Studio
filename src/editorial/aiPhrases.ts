@@ -32,7 +32,8 @@ export type AiPhraseHit = {
   suggestion: string;
 };
 
-type Entry = { id: string; label: string; match: string[]; at: "any" | "sentence-start" | "episode-start"; suggest: string };
+/** voice: false ← الاقتراح وحده بلا سطر صوت القناة (سطر الصوت عن البدايات، فلا يناسب مثلًا طلب الاشتراك في الختام) */
+type Entry = { id: string; label: string; match: string[]; at: "any" | "sentence-start" | "episode-start"; suggest: string; voice?: boolean };
 type Data = {
   voices: Record<string, string>;
   phrases: Entry[];
@@ -101,7 +102,7 @@ const phraseHits = (sentences: Sentence[], where: string, o: { channel?: string;
     for (const { e, res } of COMPILED) {
       if (e.at === "episode-start" && i >= o.startCount) continue;
       if (res.some((re) => re.test(n)))
-        out.push({ level: "error", id: e.id, phrase: e.label, where, ...(s.line ? { line: s.line } : {}), sentence: shownOf(s), suggestion: suggestionFor(e.suggest, o.channel) });
+        out.push({ level: "error", id: e.id, phrase: e.label, where, ...(s.line ? { line: s.line } : {}), sentence: shownOf(s), suggestion: e.voice === false ? e.suggest : suggestionFor(e.suggest, o.channel) });
     }
   });
   return out;
