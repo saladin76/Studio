@@ -70,6 +70,15 @@
       "sentences": 57,
       "reviewed": 57,
       "note": "نسخة المحرر نفسها (دفاتر-الزمن-017.md) طُبّقت بأداة editor-apply"
+    },
+    {
+      "at": "2026-11-30T21:14:18.047Z",
+      "by": "محرر المحتوى",
+      "recordedBy": "المنسّق",
+      "scriptSha256": "b2f65a8e6eaef0162bef2b23d2c97c8aa772e91006c28f252b02444174ef2f3e",
+      "sentences": 57,
+      "reviewed": 0,
+      "note": "دفعة المحرر 09 (رد ٣٠ نوفمبر)"
     }
   ]
 }

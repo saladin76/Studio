@@ -20,7 +20,6 @@
     "404d94e8989653ad",
     "4305ff36de48019c",
     "451fb099b35a1e80",
-    "4615567ab6b12c5b",
     "4cb18e8dfa86efd3",
     "574fd332f2549656",
     "5d6191d323e77edc",
@@ -42,6 +41,7 @@
     "be31bdb6808c9c14",
     "bfaadf1838cf0dec",
     "bff0ff7adf417b78",
+    "c3b80fd3d564dae7",
     "c3efc903f9f0bc14",
     "c7b68709fb0b1114",
     "cf06657c456ddc30",
@@ -61,6 +61,15 @@
       "sentences": 49,
       "reviewed": 49,
       "note": "نسخة المحرر نفسها (بالإسلام-020.md) طُبّقت بأداة editor-apply"
+    },
+    {
+      "at": "2026-11-30T21:14:37.590Z",
+      "by": "محرر المحتوى",
+      "recordedBy": "المنسّق",
+      "scriptSha256": "40cfd6ea2b3ffdb32534f3a0da90acbd71f9e7ecd84cbf2bf4d2134d5aa72684",
+      "sentences": 49,
+      "reviewed": 1,
+      "note": "دفعة المحرر 09 (رد ٣٠ نوفمبر)"
     }
   ]
 }

@@ -6,9 +6,7 @@
     "0506d00c0bee28db",
     "077dc315016a6b81",
     "0c010a1535f92602",
-    "125228d507421ee4",
     "141b5bb51723a743",
-    "18481ef08232cdcf",
     "1863697bc63a89bd",
     "1ae43b0ccb57ec60",
     "1d4d7677501d3157",
@@ -50,11 +48,14 @@
     "b912bcdc424b64eb",
     "b928d3e2d06cc103",
     "bc3762b3c632811c",
+    "c539eec1ccd88dc4",
     "c62c2fc3aa6113e7",
     "ce6227c6ac9e0c58",
     "cf2e6a1f6c93fece",
+    "cfdd3f574d0f5fae",
     "d1c8866b82560e37",
     "d2331921792f2b16",
+    "d3a2b433bcd90fce",
     "d3a5de25f9dd8866",
     "d77b8738e8d0dd94",
     "dce942c8a824996c",
@@ -73,6 +74,15 @@
       "sentences": 60,
       "reviewed": 60,
       "note": "نسخة المحرر نفسها (دفاتر-الزمن-016.md) طُبّقت بأداة editor-apply"
+    },
+    {
+      "at": "2026-11-30T21:14:16.999Z",
+      "by": "محرر المحتوى",
+      "recordedBy": "المنسّق",
+      "scriptSha256": "a0c4562f202fc10c7f341ba0ebfd54d02f6a31c5f3aef444912ffd893fc06ad5",
+      "sentences": 61,
+      "reviewed": 3,
+      "note": "دفعة المحرر 09 (رد ٣٠ نوفمبر)"
     }
   ]
 }
