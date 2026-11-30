@@ -4,6 +4,7 @@ import { ID } from "./palette";
 import type { WordTiming } from "../scenes/timing";
 import { normalizeArabic } from "../../script/quranMeta";
 import { PORTRAIT_TEXT } from "../safeArea";
+import { weakLineEnd } from "../captionBreak";
 
 /**
  * كابشن «بالإسلام» العلوي: الجملة التي تُقال الآن في أعلى الشاشة (سطر واحد في الأفقي)،
@@ -20,9 +21,15 @@ export const captionLines = (timings: WordTiming[], max: number, strictMax = fal
     cur.push(w);
     const left = timings.length - i - 1;
     const stop = /[.؟?!؛:…]$/.test(w.word) || (/[،,]$/.test(w.word) && cur.length >= Math.ceil(max * 0.6));
-    if (stop || (cur.length >= max && (strictMax || left > 2))) {
+    if (stop) {
       out.push(cur);
       cur = [];
+    } else if (cur.length >= max && (strictMax || left > 2)) {
+      // ٣٠ نوفمبر: لا ينتهي السطر بحرف جر أو أداة (src/remotion/captionBreak.ts): تنتقل الكلمات الضعيفة في آخره إلى السطر التالي
+      let keep = cur.length;
+      while (keep > 1 && weakLineEnd(cur[keep - 1]!.word)) keep--;
+      out.push(cur.slice(0, keep));
+      cur = cur.slice(keep);
     }
   });
   if (cur.length) out.push(cur);
