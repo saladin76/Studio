@@ -39,6 +39,46 @@
           "2026-11-30T05:38:51.583Z server/route POST /api/episodes/002/scene-av-render ep 002 [e8933608917] D232: الماك لا يرندر. المهمة لجهاز الرندر (الويندوز)؛ والرندر على الماك للطوارئ وحدها وبإذن المالك الصريح في كل مرة (لا إذن الآن: رندر preview (قطعة مشهد))."
         ]
       }
+    },
+    {
+      "id": "nb6181ba237",
+      "channel": "dafatir-alzaman",
+      "episode": "002-ibna-adam",
+      "sceneId": "",
+      "kind": "error",
+      "note": "D232: الماك لا يرندر. المهمة لجهاز الرندر (الويندوز)؛ والرندر على الماك للطوارئ وحدها وبإذن المالك الصريح في كل مرة (لا إذن الآن: رندر preview (قطعة مشهد)).",
+      "raw": "[خطأ] D232: الماك لا يرندر. المهمة لجهاز الرندر (الويندوز)؛ والرندر على الماك للطوارئ وحدها وبإذن المالك الصريح في كل مرة (لا إذن الآن: رندر preview (قطعة مشهد)).",
+      "tone": null,
+      "timecode": null,
+      "createdAt": "2026-11-30T05:39:23.254Z",
+      "sceneInputSha256": "",
+      "previewSha256": "",
+      "ledgerSeq": 0,
+      "status": "open",
+      "fixedBy": null,
+      "answer": null,
+      "error": {
+        "id": "e59b97ec980",
+        "at": "2026-11-30T05:39:18.026Z",
+        "source": "server",
+        "kind": "route",
+        "route": "/api/episodes/002/scene-av-render",
+        "method": "POST",
+        "message": "D232: الماك لا يرندر. المهمة لجهاز الرندر (الويندوز)؛ والرندر على الماك للطوارئ وحدها وبإذن المالك الصريح في كل مرة (لا إذن الآن: رندر preview (قطعة مشهد)).",
+        "stack": "Error: D232: الماك لا يرندر. المهمة لجهاز الرندر (الويندوز)؛ والرندر على الماك للطوارئ وحدها وبإذن المالك الصريح في كل مرة (لا إذن الآن: رندر preview (قطعة مشهد)).\n    at consumeMacRenderPermit (./src/render/macRenderPermit.ts:92:9)\n    at async renderComposition (./src/render/episode.ts:258:2)\n    at async renderShotsPreview (./src/render/shotsPreview.ts:93:15)\n    at async file://./node_modules/.vite-temp/vite.config.ts.timestamp-1795996292684-517414997c3db.mjs:49107:23\n    at async file://./node_modules/.vite-temp/vite.config.ts.timestamp-1795996292684-517414997c3db.mjs:48768:12",
+        "label": null,
+        "episode": "002",
+        "commit": "5025ff76d2dc",
+        "log": [
+          "2026-11-15T16:10:43.447Z server/route POST /api/episodes/001/scene-av-render ep 001 [ecfa0590106] The scene is not current or its inputs changed.",
+          "2026-11-24T11:57:49.728Z server/route GET /api/episodes/002/tashkeel ep 002 [ee17998cff6] خطة الحلقة غير موجودة.",
+          "2026-11-26T13:10:28.928Z server/route GET /api/template-approvals/image [ef5983169f5] ملف الوسائط خارج نطاق Studio.",
+          "2026-11-26T13:10:41.987Z server/route GET /api/template-approvals/image [e05d0fcc09c] ملف الوسائط خارج نطاق Studio.",
+          "2026-11-26T15:08:19.580Z server/route GET /api/episodes/003/tashkeel ep 003 [ed035d8342a] خطة الحلقة غير موجودة.",
+          "2026-11-30T05:38:51.583Z server/route POST /api/episodes/002/scene-av-render ep 002 [e8933608917] D232: الماك لا يرندر. المهمة لجهاز الرندر (الويندوز)؛ والرندر على الماك للطوارئ وحدها وبإذن المالك الصريح في كل مرة (لا إذن الآن: رندر preview (قطعة مشهد)).",
+          "2026-11-30T05:39:18.026Z server/route POST /api/episodes/002/scene-av-render ep 002 [e59b97ec980] D232: الماك لا يرندر. المهمة لجهاز الرندر (الويندوز)؛ والرندر على الماك للطوارئ وحدها وبإذن المالك الصريح في كل مرة (لا إذن الآن: رندر preview (قطعة مشهد))."
+        ]
+      }
     }
   ]
 }
