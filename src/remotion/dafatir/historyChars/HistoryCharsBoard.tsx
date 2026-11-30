@@ -155,41 +155,20 @@ const NEAR_EAST_RIDGES: Ridge[] = [
   { pts: [[48.5, 37.6], [51, 36.2], [54, 36.7]], h: 60 }, // البرز
 ];
 
-type Peak = { depth: number; faces: { d: string; fill: string }[]; shadow: string };
-const buildPeaks = (ridges: Ridge[], merc: GeoProjection, p3: P3, scale: number, seed: number, inside: (x: number, y: number) => boolean): Peak[] => {
-  const r = rng(seed);
-  const out: Peak[] = [];
-  for (const ridge of ridges) {
-    const pts = ridge.pts.map((ll) => merc(ll) as Pt);
-    for (let i = 1; i < pts.length; i++) {
-      const [a, b] = [pts[i - 1]!, pts[i]!];
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const n = Math.max(1, Math.floor(len / Math.max(9, 15 * scale)));
-      const nx = -(b[1] - a[1]) / (len || 1), ny = (b[0] - a[0]) / (len || 1);
-      for (let k = 0; k < n; k++) {
-        const t = (k + r()) / n;
-        const off = (r() - 0.5) * 34 * scale;
-        const x = a[0] + (b[0] - a[0]) * t + nx * off, y = a[1] + (b[1] - a[1]) * t + ny * off;
-        if (!inside(x, y)) continue;
-        const h = ridge.h * scale * (0.3 + r() * 0.45);
-        const w = h * (1.9 + r() * 0.9);
-        const P = (px: number, py: number, pz = 0): Pt => { const q = p3(px, py, pz); return [q[0], q[1]]; };
-        const apex = P(x + (r() - 0.5) * w * 0.3, y + (r() - 0.5) * w * 0.2, h), Wb = P(x - w, y), Sb = P(x, y + w * 0.7), Eb = P(x + w, y), Nb = P(x, y - w * 0.7);
-        out.push({
-          depth: p3(x, y)[2],
-          shadow: poly([Nb, P(x + h * 1.7, y - h * 0.25), Sb, Eb]),
-          faces: [
-            { d: poly([Nb, Wb, apex]), fill: K.lit },
-            { d: poly([Eb, Nb, apex]), fill: K.shadeDeep },
-            { d: poly([Wb, Sb, apex]), fill: K.lit },
-            { d: poly([Sb, Eb, apex]), fill: K.shade },
-          ],
-        });
-      }
-    }
-  }
-  return out.sort((p, q) => q.depth - p.depth);
-};
+/**
+ * كتلة كل سلسلة بالضوء والظل (لا قمم مسننة): خط القمم مزاحًا نحو الضوء (يسار الشاشة، جهة الغروب) ونحو الظل، بعرض يتبع
+ * القرب، ثم تنعيم؛ كما أُصلحت تضاريس «الخريطة الحيّة» (D251).
+ */
+type Massif = { lit: string; shade: string; crest: string; w: number };
+const buildMassifs = (ridges: Ridge[], merc: GeoProjection, p3: P3, scale: number): Massif[] => ridges.flatMap((ridge) => {
+  const pts = ridge.pts.map((ll) => merc(ll) as Pt).filter((p) => p3(p[0], p[1])[2] > 120);
+  if (pts.length < 2) return [];
+  const off = (dx: number) => line(pts.map(([x, y]) => { const q = p3(x + dx, y); return [q[0], q[1]] as Pt; }));
+  const mid = pts[Math.floor(pts.length / 2)]!;
+  const k = 1 / p3(mid[0], mid[1])[2];
+  const w = ridge.h * scale * 2.2 * k * 1300;
+  return [{ lit: off(-ridge.h * scale * 0.6), shade: off(ridge.h * scale * 0.6), crest: off(0), w }];
+});
 
 type TerrainSpec = {
   center: LL; scale: number; cam: Cam;
@@ -218,8 +197,7 @@ const useTerrain = (spec: TerrainSpec, seed: number) => useMemo(() => {
     const bx0 = Math.max(x0, a[0]), by0 = Math.max(y0, a[1]), bx1 = Math.min(x1, b[0]), by1 = Math.min(y1, b[1]);
     if (bx1 > bx0 && by1 > by0) box = poly([P(bx0, by0), P(bx1, by0), P(bx1, by1), P(bx0, by1)]);
   }
-  const inside = (x: number, y: number) => x > x0 + 10 && x < x1 - 10 && y > y0 + 10 && y < y1 - 10;
-  const peaks = buildPeaks(spec.ridges, merc, p3, spec.reliefScale, seed, inside);
+  const massifs = buildMassifs(spec.ridges, merc, p3, spec.reliefScale);
   const rivers = spec.rivers ? RIVERS.map((rv) => path({ type: "LineString", coordinates: rv.points }) ?? "") : [];
   const t = (spec.cam.tilt * Math.PI) / 180;
   const horizon = spec.cam.y0 - spec.cam.f * Math.cos(t) / Math.sin(t);
@@ -229,7 +207,7 @@ const useTerrain = (spec: TerrainSpec, seed: number) => useMemo(() => {
     const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const m = merc([ll[0] + i! * dlon, ll[1] + j! * dlat]) as Pt; return P(m[0], m[1]); });
     return poly(c);
   };
-  return { land50: path(LAND50) ?? "", land10: spec.detail ? path(SARONIC) ?? "" : "", plane, box, peaks, rivers, horizon, at, quad };
+  return { land50: path(LAND50) ?? "", land10: spec.detail ? path(SARONIC) ?? "" : "", plane, box, massifs, rivers, horizon, at, quad };
 }, [spec, seed]);
 
 const TerrainLayer: React.FC<{ uid: string; spec: TerrainSpec; g: Terrain }> = ({ uid, spec, g }) => {
@@ -257,6 +235,7 @@ const TerrainLayer: React.FC<{ uid: string; spec: TerrainSpec; g: Terrain }> = (
           <stop offset="1" stopColor={C.night} stopOpacity="0.34" />
         </linearGradient>
         <clipPath id={`${uid}-tplane`}><path d={g.plane} /></clipPath>
+        <filter id={`${uid}-massif`} x="-0.3" y="-0.3" width="1.6" height="1.6"><feGaussianBlur stdDeviation="10" /></filter>
         {g.box ? <mask id={`${uid}-tout`}><rect width={W} height={H} fill="#fff" /><path d={g.box} fill="#000" /></mask> : null}
       </defs>
       <rect width={W} height={H} fill={`url(#${uid}-tsky)`} />
@@ -265,9 +244,13 @@ const TerrainLayer: React.FC<{ uid: string; spec: TerrainSpec; g: Terrain }> = (
         <path d={g.plane} fill={`url(#${uid}-tsea)`} />
         <path d={g.land50} fill={landTone} stroke={C.ink} strokeWidth={2} strokeLinejoin="round" mask={g.box ? `url(#${uid}-tout)` : undefined} />
         {g.land10 ? <path d={g.land10} fill={landTone} stroke={C.ink} strokeWidth={2.4} strokeLinejoin="round" /> : null}
-        {g.rivers.map((d, i) => <path key={i} d={d} stroke={K.river} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.85} />)}
-        {g.peaks.map((p, i) => <path key={`s${i}`} d={p.shadow} fill={K.shadeDeep} opacity={0.14} />)}
-        {g.peaks.map((p, i) => <g key={i}>{p.faces.map((f, k) => <path key={k} d={f.d} fill={f.fill} opacity={0.9} />)}</g>)}
+        {/* الأنهار خطوط رفيعة باهتة (لا تُقرأ طريقًا) */}
+        {g.rivers.map((d, i) => <path key={i} d={d} stroke={K.river} strokeWidth={1.6} fill="none" strokeLinecap="round" opacity={0.45} />)}
+        <g filter={`url(#${uid}-massif)`}>
+          {g.massifs.map((m, i) => <path key={`ms${i}`} d={m.shade} stroke={K.shadeDeep} strokeWidth={m.w} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.34} />)}
+          {g.massifs.map((m, i) => <path key={`ml${i}`} d={m.lit} stroke={K.lit} strokeWidth={m.w * 0.8} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.6} />)}
+          {g.massifs.map((m, i) => <path key={`mc${i}`} d={m.crest} stroke={K.shade} strokeWidth={Math.max(2, m.w * 0.12)} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.35} />)}
+        </g>
       </g>
       <rect x={0} y={hz} width={W} height={320} fill={`url(#${uid}-thaze)`} />
       <rect width={W} height={H} fill={`url(#${uid}-tside)`} />
@@ -302,15 +285,18 @@ const PlaceName: React.FC<{ uid: string; x: number; y: number; text: string; siz
 
 // ───────────────────────── الأشياء ─────────────────────────
 /** سفينة حربية بمجاديف (بلا شراع: الأشرعة تُترك على البر قبل القتال)، المقدّمة إلى +x */
-const Galley: React.FC<{ x: number; y: number; k: number; tilt?: number; flip?: boolean; tone?: string; oarsUp?: boolean }> = ({ x, y, k, tilt = 0, flip, tone = K.hull, oarsUp }) => (
+/**
+ * سفينة حربية: البدن هو الغالب (عميق بمقدّمة الكبش ومؤخّرة مقوّسة)، وفتحات المجاديف نقاط على جانبه بلا مجاديف ممدودة
+ * (فلا تُقرأ حشرة)، وبلا شراع (الأشرعة تُترك على البر قبل القتال). المقدّمة إلى +x.
+ */
+const Galley: React.FC<{ x: number; y: number; k: number; tilt?: number; flip?: boolean; tone?: string; oarsUp?: boolean }> = ({ x, y, k, tilt = 0, flip, tone = K.hull }) => (
   <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${flip ? -k : k} ${k})`}>
-    <ellipse cx={0} cy={10} rx={130} ry={9} fill="#000" opacity={0.18} />
-    {/* مجاديف قليلة قصيرة (سبعة ظاهرة) لتُقرأ سفينةً لا حشرة */}
-    {Array.from({ length: 7 }, (_, i) => { const ox = -66 + i * 22; return <path key={i} d={oarsUp ? `M${ox} -6 L${ox - 6} -20` : `M${ox} -2 L${ox - 7} 15`} stroke={mixHex(tone, "#000000", 0.25)} strokeWidth={3.4} strokeLinecap="round" />; })}
-    <path d="M-112 -10 C-120 -24 -122 -44 -106 -58 L-100 -54 C-110 -42 -106 -26 -96 -18 L96 -18 L112 -14 L134 -3 L112 1 L96 6 L-90 6 C-100 4 -108 0 -112 -10 Z" fill={tone} stroke={C.ink} strokeWidth={2.4} strokeLinejoin="round" />
-    <path d="M-96 -11 H98" stroke={C.gold} strokeWidth={2.2} opacity={0.75} />
-    <path d="M-96 -2 H96" stroke={mixHex(tone, "#000000", 0.3)} strokeWidth={1.6} />
-    <path d="M-60 -18 V-30 H60 V-18" fill="none" stroke={mixHex(tone, "#000000", 0.2)} strokeWidth={2} />
+    <ellipse cx={0} cy={14} rx={138} ry={10} fill="#000" opacity={0.2} />
+    <path d="M-112 -14 C-124 -32 -122 -54 -104 -68 L-97 -62 C-108 -48 -106 -32 -93 -24 L94 -24 L114 -18 L140 -4 L114 2 L96 13 L-90 13 C-103 11 -110 2 -112 -14 Z" fill={tone} stroke={C.ink} strokeWidth={2.6} strokeLinejoin="round" />
+    <path d="M-94 -16 H104" stroke={C.gold} strokeWidth={3} opacity={0.8} />
+    {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={-78 + i * 17} cy={-4} r={2.6} fill={mixHex(tone, "#000000", 0.45)} />)}
+    <path d="M-96 6 H94" stroke={mixHex(tone, "#000000", 0.3)} strokeWidth={1.8} />
+    <path d="M-120 14 q 14 -5 28 0 t 28 0 M100 14 q 14 -5 28 0" stroke="#F7E6C8" strokeWidth={2} fill="none" opacity={0.45} />
   </g>
 );
 const Ripples: React.FC<{ x0: number; x1: number; y0: number; rows: number; gap: number; seed: number; c: string; o?: number }> = ({ x0, x1, y0, rows, gap, seed, c, o = 0.5 }) => {
@@ -614,9 +600,8 @@ const T2: TerrainSpec = {
   center: [23.5, 37.8], scale: 220000, cam: { tilt: 72, dist: 1400, f: 1500, x0: 960, y0: 700 }, ext: [-9000, -14000, 9000, 1300],
   ridges: GREEK_RIDGES, reliefScale: 1, detail: true, light: "dusk",
 };
-const EqualFrames: React.FC<{ y: number; x1: number; x2: number; k?: number }> = ({ y, x1, x2, k = 1 }) => (
-  <g><PaperCard x={x1} y={y} w={240} h={110} text="أثينا" k={k} /><PaperCard x={x2} y={y} w={240} h={110} text="إيجينا" k={k} /></g>
-);
+/** ورقة «إيجينا» وحدها (الراوي لا يذكر أثينا في هذا المشهد) */
+const AeginaFrame: React.FC<{ y: number; x: number; k?: number }> = ({ y, x, k = 1 }) => <PaperCard x={x} y={y} w={240} h={110} text="إيجينا" k={k} />;
 const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
   const g = useTerrain(T2, 202);
   if (v === "a") {
@@ -633,7 +618,7 @@ const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
         <PlaceLabel uid={uid} x={1110} y={880} text="إيجينا" size={58} />
         <Desk x={hh[0] - 20} top={hh[1] + 12} ground={930} w={150} />
         {[woman, elder, hist].map((u, i) => <Actor key={i} uid={uid} u={u} fid={`f${i}`} shadow={1} />)}
-        <EqualFrames y={130} x1={1380} x2={540} />
+        <AeginaFrame y={130} x={540} />
       </g>
     );
   }
@@ -655,7 +640,7 @@ const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
         <Desk x={hh[0] - 20} top={hh[1] + 13} ground={900} w={160} />
         {[elder, woman, hist].map((u, i) => <Actor key={i} uid={uid} u={u} fid={`f${i}`} shadow={u.x < 980 ? -1 : 1} />)}
         <Dust seed={24} n={50} y0={600} y1={900} c={C.ember} />
-        <EqualFrames y={130} x1={1380} x2={900} k={0.85} />
+        <AeginaFrame y={130} x={900} k={0.85} />
         <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
       </g>
     );
@@ -672,7 +657,7 @@ const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
       <Actor uid={uid} u={elder} fid="f0" focus="soft" shadow={0} />
       <Actor uid={uid} u={woman} fid="f1" focus="soft" shadow={0} />
       <Actor uid={uid} u={hist} fid="f2" shadow={0} />
-      <EqualFrames y={110} x1={1180} x2={820} k={0.85} />
+      <AeginaFrame y={110} x={1000} k={0.85} />
       <MapLens uid={uid} cx={250} cy={290} r={150} {...SARONIC_LENS} detail pins={["aegina"]} />
       <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
     </g>

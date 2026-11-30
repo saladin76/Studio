@@ -38,6 +38,7 @@ import { PM_STILLS, PlaceMapBoard } from "./dafatir/prophets/PlaceMapBoard";
 import { CHAR_STILLS, CharacterBoard } from "./balislam/characters/CharacterBoard";
 import { FL_STILLS, FeaturelessBoard } from "./dafatir/characters/FeaturelessBoard";
 import { HC_STILLS, HistoryCharsBoard } from "./dafatir/historyChars/HistoryCharsBoard";
+import { FP_STILLS, FigureSheetBoard } from "./dafatir/figureSheet/FigureSheetBoard";
 
 import { VB_STILLS, VerticalNotebookBoard } from "./dafatir/vertical/VerticalNotebookBoard";
 
@@ -175,6 +176,8 @@ export const RemotionRoot: React.FC = () => (
     {FL_STILLS.map((s) => <Still key={s.id} id={s.id} component={FeaturelessBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* D256: «التاريخ بالشخصيات» (دفاتر الزمن، حلقات التاريخ العام) — صور للمراجعة وحدها على جهاز الرندر (مهمة stills)، لا قالب إنتاج */}
     {HC_STILLS.map((s) => <Still key={s.id} id={s.id} component={HistoryCharsBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {/* لوحة النِّسَب والأزياء لشخصيات «دفاتر الزمن» (قرار المالك ٣٠ نوفمبر، D228) — صور للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
+    {FP_STILLS.map((s) => <Still key={s.id} id={s.id} component={FigureSheetBoard} {...sizes.landscape} defaultProps={s.props} />)}
     <Still id="thumbnail" component={Thumbnail} width={1280} height={720} defaultProps={{ themeId: "paper" as const, title: "لماذا نؤجّل ما نعرف أنه مهم؟", highlight: "نعرف أنه مهم", element: "hourglass-patience" }} />
     {/* نسخة المراجعة البصرية (الأمر 014): بملء الإطار، بلا صوت، ولا تُنشر */}
     <Composition id="review-014-landscape" component={ReviewReel014} durationInFrames={review014Frames()} fps={config.video.fps} {...sizes.landscape} defaultProps={{ orientation: "landscape" as const }} />
