@@ -7,6 +7,7 @@ import { busy, busyRefusal, longJobs, recoverStudioQueue, renderJobs, startRende
 import { ownerRefusal } from "./routeContext.ts";
 import { handleStudioRoutes } from "./routes/index.ts";
 import { contentSyncEnabled, createContentSync, setSharedContentSync } from "./contentSync.ts";
+import { createSceneWorkerLoop } from "./sceneWorkerLoop.ts";
 import { restoreUntrackedPreviews } from "./untrackedPreviews.ts";
 import { HttpError, safeName, assertSafeMediaFile, isMissingFileError, redactPaths } from "./util.ts";
 import { MAX_BODY_BYTES, readBody } from "./body.ts";
@@ -176,11 +177,58 @@ export const balApi = (): Plugin => ({
     void startNightlyScheduler(root, load).catch((e) => console.error("[studio] nightly scheduler:", (e as Error).message));
     // «كل الأماكن نسخة واحدة» (D101): حفظ محتوى المالك في main واستقبال التحديثات آليًا، على جهاز المالك وحده
     const contentSync = createContentSync(root, {
-      canRestart: () => busy.size === 0 && ![...renderJobs.values(), ...longJobs.values()].some((j) => j.status === "running"),
+      canRestart: () => busy.size === 0 && !sceneWorker.busy() && ![...renderJobs.values(), ...longJobs.values()].some((j) => j.status === "running"),
       onRestart: () => process.exit(75),
     });
     setSharedContentSync(contentSync);
     contentSync.start();
+    // D262: «أنتج هذا المشهد» على جهاز الرندر لا يمر بلا أثر. النية التي تنتظر حفظ التعديلات في main تُرسل وحدها بعده
+    // (بفحص D213/المحرر هنا وكل بوابات submitStudioScenes)، وقطعة المشهد التي انتهت على الويندوز تُستلم بـ importStudioJobs
+    // (المشاهد وحدها، بكل فحوصه) فتصل مسودة للمراجعة. لا رندر على الماك (D232). المؤقت هنا خارج أي طلب.
+    const SCENE_INTENT_RETRY_MS = 15_000;
+    const SCENE_IMPORT_RETRY_MS = 60_000;
+    const sceneIntentTried = new Map<string, number>();
+    const sceneImportFailed = new Map<string, number>();
+    const sceneWorkerImporting = new Set<string>();
+    const sceneWorker = createSceneWorkerLoop(async (ch, ep) => {
+      const channelMod = await load("/src/channel/index.ts");
+      return channelMod.runWithChannel(ch, async () => {
+        const key = `${ch}/${ep}`;
+        const progress = await load("/src/studio/sceneWorkerProgress.ts");
+        const toWorker = await load("/src/studio/sceneToWorker.ts");
+        const { resolveScriptPath } = await load("/src/script/episodes.ts");
+        const scriptPath: string = await resolveScriptPath(ep);
+        const share: string = toWorker.studioSharePath();
+        const waitingIntents = async () =>
+          Object.values(await progress.readProduceIntents(scriptPath) as Record<string, { failed?: unknown }>).some((x) => !x.failed);
+        // not while content files still wait to be saved, or the sync is saving, or its save failed (not on main yet)
+        if (await waitingIntents() && !contentSync.state.pending.length && !["saving", "pending"].includes(contentSync.state.state) && Date.now() - (sceneIntentTried.get(key) ?? 0) >= SCENE_INTENT_RETRY_MS) {
+          sceneIntentTried.set(key, Date.now());
+          await progress.retryProduceIntents(ep, scriptPath, {
+            send: toWorker.sendSceneToWorker,
+            precheck: async () => {
+              const { productionBlockFor } = await load("/src/studio/stockStore.ts");
+              const blocked = await productionBlockFor(ch, scriptPath);
+              if (blocked) throw new Error(blocked);
+            },
+          });
+        }
+        const st = await progress.sceneWorkerStatus(scriptPath, { share });
+        if (st.needsImport && Date.now() - (sceneImportFailed.get(key) ?? 0) >= SCENE_IMPORT_RETRY_MS) {
+          sceneWorkerImporting.add(key);
+          try {
+            const { importStudioJobs } = await load("/src/render/worker/studioJobs.ts");
+            await importStudioJobs(ep, share, { kinds: ["scene"], log: (m: string) => console.log(`[studio] ${key}: ${m}`) });
+            sceneImportFailed.delete(key);
+          } catch (error) {
+            sceneImportFailed.set(key, Date.now());
+            console.warn(`[studio] ${key}: scene import: ${(error as Error).message}`);
+          } finally { sceneWorkerImporting.delete(key); }
+        }
+        return st.inFlight || st.needsImport || await waitingIntents();
+      });
+    });
+    sceneWorker.start();
     server.middlewares.use(async (req, res, next) => {
       // Anti-framing on API responses too (H1); the HTML/assets get it from studioSecurityHeaders().
       applyStudioSecurityHeaders(res);
@@ -461,6 +509,19 @@ export const balApi = (): Plugin => ({
             } catch (error) { return refuse(error); }
           }
 
+          // D262: the live state of every scene sent to the render worker (waiting to save → queue → N% → import → ready /
+          // failed), read from the queue itself; the page polls it only while something is on its way. Reads only.
+          if (parts[2] === "scene-worker" && parts.length === 3) {
+            if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+            const progress = await load("/src/studio/sceneWorkerProgress.ts");
+            const toWorker = await load("/src/studio/sceneToWorker.ts");
+            const st = await progress.sceneWorkerStatus(scriptPath, {
+              share: toWorker.studioSharePath(), sync: contentSync.state, importing: sceneWorkerImporting.has(`${ch}/${ep}`),
+            });
+            if (st.inFlight || st.needsImport) sceneWorker.watch(ch, ep);
+            return send(res, 200, st);
+          }
+
           if (parts[2] === "scene-av-render" && parts.length === 3) {
             if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
             const body = await readBody(req);
@@ -473,11 +534,20 @@ export const balApi = (): Plugin => ({
             // D257 (D232): on the Mac the button sends this one scene to the Windows render queue, exactly as
             // `bal worker-submit-scenes <ep> --scenes <id> --share …` (same gates: D234 editor, the ledger's render
             // permission, D228 templates in the job, the pushed commit). Nothing renders here; a refusal (share not
-            // mounted, unsaved files, a gate) answers 409 with its Arabic reason. Import stays `worker-import`.
+            // mounted, a gate) answers 409 with its Arabic reason. D262: the finished cut is imported by the scene worker loop
+            // (importStudioJobs, scenes only) as `worker-import` does.
             const toWorker = await load("/src/studio/sceneToWorker.ts");
             if (await toWorker.sceneRenderTarget() === "worker") {
-              try { return send(res, 200, await toWorker.sendSceneToWorker(ep, sceneId)); }
-              catch (error) { return refuse(error); }
+              // D262: edits not yet saved to main are not a refusal: the intent is kept and the scene goes by itself
+              // once the content sync pushed (the answer says so at once); any other refusal stays a 409 with its reason.
+              const progress = await load("/src/studio/sceneWorkerProgress.ts");
+              try {
+                const r = await progress.produceSceneNowOrWhenSaved(ep, scriptPath, sceneId, {
+                  send: toWorker.sendSceneToWorker, sync: () => contentSync.state,
+                });
+                sceneWorker.watch(ch, ep);
+                return send(res, 200, r);
+              } catch (error) { return refuse(error); }
             }
             // KI-066: «أنتج هذا المشهد» renders the scene's sound; a sentence take outside it is composed in first, or the
             // owner is told why it cannot be yet (never the old sound again without a word). No voice request here.

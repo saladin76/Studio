@@ -17,13 +17,14 @@ import { dockVoiceAbsent } from "../../../../src/studio/channelParity";
 import { ar, noop, problemNote } from "./notes";
 import { sceneStepView, type StepPart } from "./sceneStepView";
 import { SCENE_STATE_LABEL } from "./sceneStates";
+import { SceneWorkerLine, WORKER_STAGE_LABEL, workerBadge } from "./WorkerLine";
 import {
   SceneAllDone, SceneCriteriaNote, SceneFixList, SceneHeader, SceneIssuesButton, SceneMedia, SceneMore, SceneSentences, SceneSide,
 } from "./SceneStepParts";
 
 /** The whole episode as a filmstrip above the dock: widths by duration, chapters, states, verses hatched */
 export const SceneReel: React.FC<StepPart> = ({ m, p, v }) => {
-  const { data, order, reelOpen, setReelOpen, stripRef, planScenes, openScene } = m;
+  const { data, order, reelOpen, setReelOpen, stripRef, planScenes, openScene, workerOf } = m;
   const { plan, thumb } = p;
   const { shownId, shownIdx, approvedCount, statusOf, secs } = v;
   return (
@@ -46,15 +47,19 @@ export const SceneReel: React.FC<StepPart> = ({ m, p, v }) => {
             const srv = data?.scenes.find((x) => x.id === id);
             const verse = planScenes.find((x) => x.scene.id === id)?.scene.template === "verse-card";
             const ready = Boolean(srv && (srv.approved || srv.status === "in_review" || srv.draft === "ready"));
+            // D262: a scene on its way to/from the render worker says where it is on its own dot
+            const w = workerOf(id);
+            const badge = workerBadge(w);
             // D145: every scene opens from here and shows its own state; none «waits for its turn».
             return (
               <li key={id} style={{ flex: secs(id) }}>
                 <button type="button" className={`s3-dot is-${st}${st === "approved" || st === "conditional" ? " is-done" : ""}${ready ? " is-ready" : ""}${verse ? " is-verse" : ""}${id === shownId ? " is-shown" : ""}`} data-now={id === shownId ? "" : undefined}
                   data-state={st}
                   aria-current={id === shownId ? "true" : undefined} onClick={() => openScene(id)}
-                  title={`${sceneName(order, id)} — ${SCENE_STATE_LABEL[st]}`}>
+                  title={`${sceneName(order, id)} — ${SCENE_STATE_LABEL[st]}${badge ? ` — ${WORKER_STAGE_LABEL[w!.stage]}` : ""}`}>
                   {thumb && !verse && Math.abs(i - shownIdx) <= 8 ? thumb(id) : !verse ? <span className="s3-dot-ph" aria-hidden="true" /> : null}
                   <span className="s3-dot-n">{verse ? "آية" : ar(i + 1)}</span>
+                  {badge ? <span className={`s3-dot-w is-${w!.stage}`}>{badge}</span> : null}
                 </button>
               </li>
             );
@@ -180,8 +185,9 @@ export const SceneStep: React.FC<{ m: SceneProductionModel; p: SceneProductionPr
         <SceneHeader {...part} />
 
         {m.error ? <p className="scene-first-error" role="alert"><OwnerText text={m.error} /></p> : null}
-        {/* D257: the scene was sent to the render worker (Windows); nothing renders on the Mac */}
-        {m.renderMsg && !m.error ? <p className="sp-hint s3-sent-worker" role="status"><OwnerText text={m.renderMsg} /></p> : null}
+        {/* D257/D262: where «أنتج هذا المشهد» is (live from the render worker); nothing renders on the Mac */}
+        {m.workerOf(shownId) ? <SceneWorkerLine w={m.workerOf(shownId)!} />
+          : m.renderMsg && !m.error ? <p className="sp-hint s3-sent-worker" role="status"><OwnerText text={m.renderMsg} /></p> : null}
 
         {p.view === "fix" ? <SceneFixList {...part} /> : (
         <>

@@ -242,3 +242,17 @@
    voice slot, in the dock's quiet ink: never an empty slot, never a disabled button. */
 .shell-v3 .s3-actbar .s3-absent { color: var(--dock-mute); font-size: var(--t-13, 13px); line-height: 1.35; padding: 4px 10px; max-width: 26ch; text-align: center; }
 @media (max-width: 720px) { .shell-v3 .s3-actbar .s3-absent { flex: 1 1 100%; max-width: none; order: 9; padding: 2px 6px; } }
+
+/* D262: where «أنتج هذا المشهد» is — live from the render worker (waiting to save → queue → N% → import → ready / failed) */
+.shell-v3 .s3-worker { margin: 0; padding: 10px 14px; border-radius: var(--r); background: var(--sf); border: 1px solid var(--line); display: grid; gap: 8px; }
+.shell-v3 .s3-worker.is-failed { border-color: var(--err); }
+.shell-v3 .s3-worker.is-ready { border-color: var(--ok); }
+.shell-v3 .s3-worker-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--t-12); color: var(--mute); }
+.shell-v3 .s3-worker-steps li.is-done { color: var(--ok); }
+.shell-v3 .s3-worker-steps li.is-now { color: var(--ink); font-weight: 700; }
+.shell-v3 .s3-worker-bar { height: 6px; border-radius: 999px; background: var(--quiet); overflow: hidden; }
+.shell-v3 .s3-worker-bar span { display: block; height: 100%; background: var(--acc); transition: width .6s ease; }
+.shell-v3 .s3-worker-msg { margin: 0; font-size: var(--t-14); line-height: 1.8; color: var(--ink); }
+.shell-v3 .s3-dot-w { position: absolute; top: 2px; inset-inline-start: 3px; font-size: var(--t-12); line-height: 1.4; padding: 0 4px; border-radius: 4px; z-index: 1; background: var(--acc); color: var(--acc-ink); white-space: nowrap; }
+.shell-v3 .s3-dot-w.is-failed { background: var(--err); color: var(--paper); }
+@container (max-width: 40px) { .shell-v3 .s3-dot-w { display: none; } }
