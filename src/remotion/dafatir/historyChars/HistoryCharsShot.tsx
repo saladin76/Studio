@@ -16,7 +16,7 @@ import type { SceneBase } from "../../scenes/types";
 import { SceneShell } from "../../scenes/SceneShell";
 import { C } from "../horizon/kit";
 import { HistoryCharsBody } from "./HistoryCharsBoard";
-import { HcAnimContext, progressAt } from "./anim";
+import { HcAnimContext, linearAt, progressAt } from "./anim";
 import { HC_SHOTS, hcShot } from "./shots";
 
 export type HistoryCharsShotProps = SceneBase & { shot?: string };
@@ -43,7 +43,7 @@ export const HistoryCharsShot: React.FC<HistoryCharsShotProps> = (props) => {
   const te = effectiveTime(t, still);
   const starts = React.useMemo(() => hcCueStarts(shot.cues, words, still), [shot, words, still]);
   // عنصر لم تُوجد كلمته لا يظهر (الفراغ أفضل من عنصر خاطئ)
-  const anim = React.useMemo(() => ({ live: true, t: te, cue: (k: string) => (k in starts ? progressAt(te, starts[k]!) : 1) }), [te, starts]);
+  const anim = React.useMemo(() => ({ live: true, t: te, cue: (k: string, d?: number) => (k in starts ? (d ? linearAt(te, starts[k]!, d) : progressAt(te, starts[k]!)) : 1) }), [te, starts]);
   // الكاميرا: اقتراب بطيء مستمر (٦٪ على المشهد) مع انزياح خفيف، ولا تتقدم في السكون
   const endE = Math.max(1, effectiveTime(dur, still));
   const k = te / endE;

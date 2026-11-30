@@ -89,8 +89,11 @@ describe("الدقيقة التجريبية بصوت الراوي (D271)", () =>
       expect(c.text).toBe(s.narration.trim());
       expect(c.words.length).toBe(s.narration.trim().split(/\s+/).length);
       for (let i = 1; i < c.words.length; i++) expect(c.words[i]!.start).toBeGreaterThanOrEqual(c.words[i - 1]!.start);
-      expect(c.words[0]!.start).toBeGreaterThan(0.2);
+      expect(c.words[0]!.start).toBeGreaterThan(0);
       expect(s.durationSec!).toBeGreaterThanOrEqual(c.duration);
+      // D274: الصمت بين مشهدين ~٠٫٥ ث: رأس + ذيل قصيران، ومدة المشهد بلا تقريب زائد
+      expect(c.duration - Math.max(...c.words.map((w) => w.end))).toBeLessThanOrEqual(V.MINUTE_TAIL + 0.2);
+      expect(s.durationSec! - c.duration).toBeLessThan(0.011);
       expect(path.dirname(c.source)).toBe(V.minuteVoiceDir(out));
     }
   }, 120_000);

@@ -27,6 +27,8 @@ export const ERA_POSES = {
   point: { near: [100, -6], far: [-6, 8], legs: "step", head: 2 },
   write: { near: [52, 58], far: [36, 70], legs: "sit", head: 16 },
   withhold: { near: [52, 58], far: [-148, 40], legs: "sit", head: 12 },
+  /** D274: كف مفتوحة مرفوعة بذراع منحنية لينة (العضد إلى الخلف وأعلى، والمرفق منثنٍ ~٤٨° والساعد إلى أعلى) */
+  offer: { near: [52, 58], far: [-122, -48], legs: "sit", head: 12 },
   command: { near: [88, 0], far: [-12, 74], legs: "step", head: 4 },
   pour: { near: [64, 44], far: [50, 50], legs: "step", head: 12 },
   receive: { near: [44, 28], far: [-6, 10], legs: "step", head: 6 },

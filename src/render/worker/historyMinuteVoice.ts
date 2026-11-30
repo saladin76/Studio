@@ -25,8 +25,10 @@ import { alignmentToWords, wordsForCaptions, type TimedWord } from "../../voice/
 import { estimateWords } from "../../voice/generate";
 
 export const MINUTE_VOICE_TONE: Tone = "documentary";
-/** صمت بين جملتين في المشهد، ورأس قبل أول كلمة، وذيل بعد آخرها (ثوانٍ) */
-export const MINUTE_GAP = 0.35, MINUTE_LEAD = 0.3, MINUTE_TAIL = 0.6;
+/** صمت بين جملتين في المشهد، ورأس قبل أول كلمة، وذيل بعد آخرها (ثوانٍ).
+ *  D274: الصمت بين مشهدين كان ~١٫٢٥ ث (ذيل ٠٫٦ + رأس ٠٫٣ + تقريب ٠٫٠٥ + خفوت آخر الكلمة)؛ صار ~٠٫٥ ث (HC_SCENE_GAP):
+ *  رأس ٠٫١ وذيل ٠٫٢ وبلا تقريب للأعلى، والباقي خفوت الكلمة نفسها. */
+export const MINUTE_GAP = 0.35, MINUTE_LEAD = 0.1, MINUTE_TAIL = 0.2;
 export const MINUTE_VOICE_SOURCE = "history-minute-trial";
 
 export type MinuteSentence = { key: string; sceneId: string; index: number; text: string };
@@ -165,7 +167,7 @@ export const composeMinuteVoice = async (plan: Plan, outDir: string): Promise<{ 
     const file = `minute-${s.id}-${hash}.wav`;
     await writeFile(path.join(dir, file), wav);
     clips[s.id] = { file, hash, text: s.narration.trim(), duration: total, words, source: path.join(dir, file) };
-    scenes.push({ ...s, durationSec: Math.round((total + 0.05) * 100) / 100 });
+    scenes.push({ ...s, durationSec: Math.ceil(total * 100) / 100 });
   }
   return { plan: { ...plan, title: `${plan.title} — بصوت الراوي`, chapters: [{ ...plan.chapters[0]!, scenes }] }, clips };
 };

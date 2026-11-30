@@ -451,7 +451,8 @@ const Village5: React.FC<{ row: number; ring: number; lit?: (i: number) => numbe
 
 // ─── c2-s19: ليلًا ونهارًا، علنًا وسرًّا (الدفعة ٦ البند ١٢٧: لا «باب بعد باب») ───
 const DayNight = reverent((q) => {
-  const k = cueKit(q, ["واصل"]);
+  // رد المحرر ٣٠ نوفمبر (تمديد c2-s19): «يصف نوح عليه السلام لربّه كيف مضت دعوته. كان يدعو في الليل وفي النهار…»
+  const k = cueKit(q, ["يدعو"]);
   const { t } = k;
   const row = prog(t, 0.05, 0.8);
   const moon = prog(t, k.at("الليل", 1.4) - 0.05, k.at("الليل", 1.4) + 1.4);
@@ -481,17 +482,18 @@ const DayNight = reverent((q) => {
 
 // ─── c2-s20: أبواب تُغلق ───
 const ClosedDoors = reverent((q) => {
-  const k = cueKit(q, ["سمعوه"]);
+  // رد المحرر ٣٠ نوفمبر (تمديد c2-s20): «وكلما دعاهم سدّوا آذانهم، واستتروا بثيابهم، وأصرّوا على الإعراض.»
+  const k = cueKit(q, ["سدوا"]);
   const { t } = k;
-  const s0 = k.at("سمعوه", 0.3);
+  const s0 = k.at("دعاهم", 0.3);
   const c0 = k.at("سدوا", 0.3);
   const shutAll = (i: number) => prog(t, c0 + i * 0.12, c0 + i * 0.12 + 0.3);
   const broken = prog(t, c0, c0 + 1.2);
-  const curtain = k.on(0, "وغطوا", 0.8);
+  const curtain = k.on(0, "واستتروا", 0.8);
   const wall = k.draw(0, "وأصروا", 1.0);
   const cam = k.cam(NEUTRAL, [
-    [0, "سمعوه", { cx: 640, cy: 640, s: 1.15 }, 1.0],
-    [0, "وغطوا", { cx: 1380, cy: 600, s: 1.2 }, 1.0],
+    [0, "دعاهم", { cx: 640, cy: 640, s: 1.15 }, 1.0],
+    [0, "واستتروا", { cx: 1380, cy: 600, s: 1.2 }, 1.0],
     [0, "وأصروا", NEUTRAL, 1.0],
   ]);
   const waves = (

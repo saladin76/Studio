@@ -23,8 +23,9 @@ import type { Plan } from "../src/plan/types";
 const DIR = "channels/dafatir-alzaman/episodes";
 const EPS = ["002", "004", "006", "008"];
 /** لقطات بانتظار التصميم («بالكلمات وحدها» حتى تُصمَّم؛ لا تدخل نسخة نهائية). D261: فقرتا محرر 006 (الدفعة ٢١) صارتا مرحلتين من
- * `bd06-dusur` و`bd06-no-sketch`، فلا شيء بانتظار التصميم الآن */
-const PENDING: Record<string, string[]> = {};
+ * `bd06-dusur` و`bd06-no-sketch`. وتمديد المحرر (رده ٣٠ نوفمبر) في 004 و008: صفوف جديدة «بالكلمات وحدها» حتى تُصمَّم
+ * لقطاتها ويعتمدها المالك (D228) */
+const PENDING: Record<string, string[]> = { "004": ["c1-s16a", "c2-s20a"], "008": ["c1-s22a", "c2-s14a"] };
 const dirOf = (e: string) => path.join(DIR, readdirSync(DIR).find((d) => d.startsWith(`${e}-`))!);
 const channel = loadChannel("dafatir-alzaman");
 const build = (e: string) => {
