@@ -45,6 +45,15 @@ const dark = (h: string, t = 0.18) => mixHex(h, "#2B1E14", t);
 type Pt = [number, number];
 const P = (...p: Pt[]) => p.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(3)} ${q[1].toFixed(3)}`).join(" ");
 const f = (n: number) => n.toFixed(3);
+/** منحنى ناعم يمر بالنقاط (كاتمل-روم إلى بيزييه مكعب)؛ cont: يكمل المسار بلا M */
+const smooth = (p: Pt[], cont = false) => {
+  let d = `${cont ? "L" : "M"}${f(p[0]![0])} ${f(p[0]![1])}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i - 1] ?? p[i]!, b = p[i]!, c2 = p[i + 1]!, e = p[i + 2] ?? c2;
+    d += ` C${f(b[0] + (c2[0] - a[0]) / 6)} ${f(b[1] + (c2[1] - a[1]) / 6)} ${f(c2[0] - (e[0] - b[0]) / 6)} ${f(c2[1] - (e[1] - b[1]) / 6)} ${f(c2[0])} ${f(c2[1])}`;
+  }
+  return d;
+};
 
 const SHY = -5.72, WY = -4.25, L1 = 1.35, L2 = 1.2, SIT_DROP = 1.4, HIP_SIT = -2.15;
 
@@ -138,31 +147,68 @@ export const EraFigure: React.FC<{ id: CostumeId; turn?: number; pose?: EraPose;
     );
   })();
 
-  // ── الذراعان (العضد والساعد منفصلان، لتغطي لفّة المرأة العضد ويخرج الساعد أمامها) ──
+  // ── الذراعان: طرف واحد منحنٍ لين يضيق من الكتف إلى الرسغ (قرار المالك ٣٠ نوفمبر: لا مفاصل مستديرة ظاهرة ولا قطع
+  // خشبية) — منحنى بيزييه واحد من الكتف إلى الرسغ يمر قرب المرفق، بحافتين ناعمتين وخط حبر على الجانبين وحدهما، ويد لينة
+  // ممدودة في اتجاه الساعد. موضع اليد كما هو (eraHand) فلا تتحرك الأوراق والأدوات عن الأيدي.
   // في الثلاثة أرباع: الذراع البعيدة المتدلية تنزوي خلف الجذع (لا تتدلى خارجه كأن الجسد أمامي)
   const farA: readonly [number, number] = t > 0 && Math.abs(pose.far[0]) < 20 ? [pose.far[0] + 16 * t, pose.far[1]] : pose.far;
   const arms = { near: armPts(shoulderOf(g, up, "near"), pose.near), far: armPts(shoulderOf(g, up, "far"), farA) };
   const long = c.tunic.sleeves === "long";
   const armColor = (far: boolean) => (far ? dark(tunic, 0.12) : tunic);
-  const upperArm = (which: "near" | "far") => {
-    const a = arms[which], far = which === "far";
+  const skinOf = (far: boolean) => (far ? dark(skin, 0.1) : skin);
+  /** الطرف بين t0 وt1 على منحنى الذراع: مسار الملء، وخطا الحافتين (وقوس الكتف إن بدأ منه) */
+  const limb = (which: "near" | "far", t0: number, t1: number, grow = 0) => {
+    const [sh, e, w] = arms[which];
+    const m: Pt = [(sh[0] + w[0]) / 2, (sh[1] + w[1]) / 2];
+    const k = 0.72; // 1 = يمر بالمرفق تمامًا؛ أقل = انحناء ألين
+    const cp: Pt = [e[0] + (e[0] - m[0]) * k, e[1] + (e[1] - m[1]) * k];
+    const at = (u: number): Pt => [(1 - u) ** 2 * sh[0] + 2 * (1 - u) * u * cp[0] + u * u * w[0], (1 - u) ** 2 * sh[1] + 2 * (1 - u) * u * cp[1] + u * u * w[1]];
+    const tan = (u: number): Pt => { const d: Pt = [2 * (1 - u) * (cp[0] - sh[0]) + 2 * u * (w[0] - cp[0]), 2 * (1 - u) * (cp[1] - sh[1]) + 2 * u * (w[1] - cp[1])]; const l = Math.hypot(d[0], d[1]) || 1; return [d[0] / l, d[1] / l]; };
+    const half = (u: number) => (long ? 0.165 - 0.05 * u : 0.15 - 0.045 * u) + grow;
+    const n = 14;
+    const L: Pt[] = [], R: Pt[] = [];
+    for (let i = 0; i <= n; i++) {
+      const u = t0 + ((t1 - t0) * i) / n, p0 = at(u), d = tan(u), hw = half(u);
+      L.push([p0[0] - d[1] * hw, p0[1] + d[0] * hw]); R.push([p0[0] + d[1] * hw, p0[1] - d[0] * hw]);
+    }
+    // الكتف مستدير (منحنى خلف أول النقاط)، وطرف القطعة الداخلي مفتوح بلا خط (يلتقي بما تحته بلا أثر)
+    const s0 = at(t0), d0 = tan(t0), hw0 = half(t0);
+    const cap = t0 === 0 ? `Q${f(s0[0] - d0[0] * hw0 * 1.5)} ${f(s0[1] - d0[1] * hw0 * 1.5)} ${f(L[0]![0])} ${f(L[0]![1])}` : `L${f(L[0]![0])} ${f(L[0]![1])}`;
+    const fill = `${smooth(L)} L${f(R[n]![0])} ${f(R[n]![1])} ${smooth([...R].reverse(), true)} ${cap} Z`;
+    const edges = `${smooth(L)} ${smooth(R)}${t0 === 0 ? ` M${f(R[0]![0])} ${f(R[0]![1])} ${cap}` : ""}`;
+    return { fill, edges, endLine: `M${f(L[n]![0])} ${f(L[n]![1])} L${f(R[n]![0])} ${f(R[n]![1])}`, dir: tan(t1) };
+  };
+  const Limb = ({ which, t0, t1, color, grow, hemLine }: { which: "near" | "far"; t0: number; t1: number; color: string; grow?: number; hemLine?: boolean }) => {
+    const l = limb(which, t0, t1, grow);
+    return <g><path d={l.fill} fill={color} /><path d={hemLine ? `${l.edges} ${l.endLine}` : l.edges} fill="none" {...ink} /></g>;
+  };
+  const hand = (which: "near" | "far") => {
+    const far = which === "far", h = arms[which][3], d = limb(which, 0, 1).dir;
+    return <ellipse cx={h[0]} cy={h[1]} rx={0.155} ry={0.118} transform={`rotate(${f((Math.atan2(d[1], d[0]) * 180) / Math.PI)} ${f(h[0])} ${f(h[1])})`} fill={skinOf(far)} {...ink} />;
+  };
+  /** الذراع كلها قطعة واحدة (العضد بلون الكم القصير فوقها، أو الكم الطويل كله بحافة عند الرسغ) */
+  const wholeArm = (which: "near" | "far") => {
+    const far = which === "far";
     return (
-      <g key={`u${which}`}>
-        <path d={P(a[0], a[1])} stroke={C.ink} strokeWidth={0.36} strokeLinecap="round" />
-        <path d={P(a[0], a[1])} stroke={long ? armColor(far) : far ? dark(skin, 0.1) : skin} strokeWidth={0.29} strokeLinecap="round" />
-        {!long ? <path d={P(a[0], [a[0][0] + (a[1][0] - a[0][0]) * 0.5, a[0][1] + (a[1][1] - a[0][1]) * 0.5])} stroke={armColor(far)} strokeWidth={0.33} strokeLinecap="round" /> : null}
+      <g key={`a${which}`}>
+        {Limb({ which, t0: 0, t1: 1, color: long ? armColor(far) : skinOf(far) })}
+        {!long ? Limb({ which, t0: 0, t1: 0.4, color: armColor(far), grow: 0.02, hemLine: true }) : Limb({ which, t0: 0.9, t1: 1, color: trim, grow: 0.01 })}
+        {hand(which)}
       </g>
     );
   };
+  // للمرأة: الذراع كاملة تحت اللفّة، ثم الساعد وحده فوقها (القطعة نفسها على المنحنى نفسه، فلا خط عند الالتقاء)
+  const upperArm = (which: "near" | "far") => {
+    const far = which === "far";
+    return <g key={`u${which}`}>{Limb({ which, t0: 0, t1: 1, color: long ? armColor(far) : skinOf(far) })}</g>;
+  };
   const foreArm = (which: "near" | "far") => {
-    const a = arms[which], far = which === "far";
-    const sc = long ? armColor(far) : far ? dark(skin, 0.1) : skin;
+    const far = which === "far";
     return (
       <g key={`f${which}`}>
-        <path d={P(a[1], a[2])} stroke={C.ink} strokeWidth={0.33} strokeLinecap="round" />
-        <path d={P(a[1], a[2])} stroke={sc} strokeWidth={0.26} strokeLinecap="round" />
-        {long ? <circle cx={a[2][0]} cy={a[2][1]} r={0.15} fill={trim} /> : null}
-        <circle cx={a[3][0]} cy={a[3][1]} r={0.13} fill={far ? dark(skin, 0.1) : skin} {...ink} />
+        {Limb({ which, t0: 0.5, t1: 1, color: long ? armColor(far) : skinOf(far) })}
+        {long ? Limb({ which, t0: 0.9, t1: 1, color: trim, grow: 0.01 }) : null}
+        {hand(which)}
       </g>
     );
   };
@@ -419,7 +465,7 @@ export const EraFigure: React.FC<{ id: CostumeId; turn?: number; pose?: EraPose;
       {womanBack}
       {kandys}
       {stool}
-      {!farInFront && t > 0 ? <>{upperArm("far")}{foreArm("far")}</> : null}
+      {!farInFront && t > 0 ? wholeArm("far") : null}
       {legs}
       {sit ? <path d={lap} fill={tunic} {...ink} /> : null}
       {sit ? upperG(<path d={upperTorso} fill={tunic} {...ink} />) : <path d={tunicPath} fill={tunic} {...ink} />}
@@ -444,9 +490,8 @@ export const EraFigure: React.FC<{ id: CostumeId; turn?: number; pose?: EraPose;
       ) : (
         <>
           {himation}
-          {farInFront || t === 0 ? <>{upperArm("far")}{foreArm("far")}</> : null}
-          {upperArm("near")}
-          {foreArm("near")}
+          {farInFront || t === 0 ? wholeArm("far") : null}
+          {wholeArm("near")}
           {headTilt(head)}
         </>
       )}
