@@ -745,7 +745,7 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
     const hz = 470;
     // قبل «اضطراب» الصفوف مستقيمة تقريبًا، وبعدها تميل السفن وتتلخبط في أماكنها (لا مسار ولا سهم)
     const chaos = 0.12 + 0.88 * anim.cue("disorder");
-    const cmd: Use = { id: "greek-commander", pose: PO.command, x: 300, ground: 880, s: 4.2, facing: 1 };
+    const cmd: Use = { id: "persian-commander", pose: PO.command, x: 300, ground: 880, s: 4.2, facing: 1 };
     const rows = [
       { y: 540, k: 0.45, n: 9 }, { y: 600, k: 0.62, n: 7 }, { y: 680, k: 0.85, n: 5 },
     ];
@@ -769,7 +769,7 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
       </g>
     );
   }
-  const cmd: Use = { id: "greek-commander", pose: PO.command, x: 620, ground: 1260, s: 8.6, facing: 1 };
+  const cmd: Use = { id: "persian-commander", pose: PO.command, x: 620, ground: 1260, s: 8.6, facing: 1 };
   return (
     <g>
       <g filter={`url(#${uid}-dof2)`}>
@@ -787,7 +787,7 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
 const Scene3a: React.FC<{ uid: string }> = ({ uid }) => {
   const g = useTerrain(T3, 303);
   const R = rng(304);
-  const cmd: Use = { id: "greek-commander", pose: PO.command, x: 330, ground: 930, s: 4.2, facing: 1 };
+  const cmd: Use = { id: "persian-commander", pose: PO.command, x: 330, ground: 930, s: 4.2, facing: 1 };
   const ships = shipsInStrait(305).map((ll) => ({ q: g.at(ll), t: (R() - 0.5) * 40, f: R() > 0.5 })).sort((a, b) => a.q[1] - b.q[1]);
   const sal = g.at([23.53, 37.945]);
   return (
