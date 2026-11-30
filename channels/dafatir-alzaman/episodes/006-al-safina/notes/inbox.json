@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "notes": [
+    {
+      "id": "nc21034c22e",
+      "channel": "dafatir-alzaman",
+      "episode": "006-al-safina",
+      "sceneId": "c1-s24",
+      "kind": "motion",
+      "note": "الصفحة فارغة",
+      "raw": "[الحركة @0:08] الصفحة فارغة",
+      "tone": null,
+      "timecode": "0:08",
+      "createdAt": "2026-11-30T15:44:13.210Z",
+      "sceneInputSha256": "5582a1f10c1bb8aaed665735a49d8751eac326fa5b86b57bf0332c15b7f767ab",
+      "previewSha256": "f487d01f933632f32d4f8c79278f5c4637154d7337cb7e26e958e4ce85ab3c63",
+      "ledgerSeq": 40,
+      "status": "open",
+      "fixedBy": null,
+      "answer": null
+    }
+  ]
+}
