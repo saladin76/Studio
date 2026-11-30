@@ -7,6 +7,7 @@ import { HZ_META, hasHzQuote, hzEstimateSeconds, hzSentences, quoteHoldsScene, v
 import { timelineFromWords } from "../remotion/dafatir/horizon/timeline";
 import { SILENCE_POLICY } from "../remotion/dafatir/audio/silence";
 import type { VoiceClip } from "../voice/generate";
+import { HC_SCENE_TAIL, HC_TEMPLATE } from "../remotion/dafatir/historyChars/shots";
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
@@ -27,6 +28,12 @@ const horizonTail = (scene: PlanScene, timing: NonNullable<VoiceClip["timing"]>,
 const horizonTimedSeconds = (scene: PlanScene, timing: NonNullable<VoiceClip["timing"]>, duration: number) =>
   timing.seconds - (timing.tail - horizonTail(scene, timing, duration));
 
+/** آخر كلام في صوت المشهد: توقيت التركيب إن وُجد، ثم آخر كلمة، وإلا الملف بلا ذيل القص (sentenceStitch TAIL_PAD) */
+const hcSpeechEnd = (v: VoiceClip) => {
+  if (v.timing?.speechEnd) return Math.min(v.duration, v.timing.speechEnd);
+  if (v.words?.length) return Math.min(v.duration, Math.max(...v.words.map((w) => w.end)));
+  return Math.max(0, v.duration - 0.25);
+};
 /** أقصر مدة مقبولة لمشهد مهما قصر صوته. */
 const MIN_SECONDS = 2.5;
 
@@ -99,6 +106,8 @@ export const sceneSeconds = (scene: PlanScene, media?: Pick<EpisodeMedia, "voice
     return Math.max(MIN_SECONDS, hzEstimateSeconds(scene.narration, shot, props));
   }
   const min = Math.max(templateById(scene.template)?.minSeconds ?? MIN_SECONDS, textSeconds(scene));
+  // D274 «التاريخ بالشخصيات»: آخر كلام + ذيل قصير (الصمت بين مشهدين ~٠٫٥ ث)، لا مدة الملف بذيله + tailSeconds
+  if (voiced && scene.template === HC_TEMPLATE) return Math.max(min, Math.round((hcSpeechEnd(voiced) + HC_SCENE_TAIL) * 1000) / 1000);
   // «الفاصل بين الجمل» المطبَّق يقصّر ذيل المشهد أيضًا (src/voice/pace.ts sceneTailFor)؛ بلا تطبيق كما كان
   if (voiced) return Math.max(min, voiced.duration + (voiced.paced?.tailSeconds ?? config.voice.tailSeconds));
   const n = words(scene.narration);

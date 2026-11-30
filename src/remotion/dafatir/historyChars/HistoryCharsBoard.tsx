@@ -26,7 +26,7 @@ import { rivers as RIVERS } from "../../../geo/places";
 import { C, Caption, Tag, rng } from "../horizon/kit";
 import { DAFATIR_GLOBE } from "../geo/look";
 import { ERA_POSES, EraFigure, eraHand, type EraPose, type EraProp } from "../characters/EraFigure";
-import { Reveal, useHcAnim } from "./anim";
+import { GESTURE_SEC, Reveal, smoother, useHcAnim } from "./anim";
 import type { CostumeId } from "../characters/costumes";
 import { HC_BOARDS, HC_PLACES, HC_STYLE_NAME, HC_VARIANT_AR, hcScene, royalRoadDrawing, type HcPlace, type HcVariant } from "./boards";
 
@@ -313,14 +313,25 @@ const PlaceName: React.FC<{ uid: string; x: number; y: number; text: string; siz
  * سفينة حربية: البدن هو الغالب (عميق بمقدّمة الكبش ومؤخّرة مقوّسة)، وفتحات المجاديف نقاط على جانبه بلا مجاديف ممدودة
  * (فلا تُقرأ حشرة)، وبلا شراع (الأشرعة تُترك على البر قبل القتال). المقدّمة إلى +x.
  */
-const Galley: React.FC<{ x: number; y: number; k: number; tilt?: number; flip?: boolean; tone?: string; oarsUp?: boolean }> = ({ x, y, k, tilt = 0, flip, tone = K.hull }) => {
+/**
+ * oars (في الحركة وحدها، فلا تتغير صور الستوري بورد): مجاديف الجانب القريب تجدّف في الماء بإيقاع واحد؛ ومع clash (٠…١،
+ * الاضطراب) يختل إيقاعها ويتسع ضربها فتتصادم المجاديف المتجاورة — والسفينة طافية كما هي.
+ */
+const Galley: React.FC<{ x: number; y: number; k: number; tilt?: number; flip?: boolean; tone?: string; oarsUp?: boolean; oars?: boolean; clash?: number; ph?: number }> = ({ x, y, k, tilt = 0, flip, tone = K.hull, oars, clash = 0, ph = 0 }) => {
   const a = useHcAnim();
+  const oarLines = a.live && oars ? Array.from({ length: 9 }, (_, i) => {
+    const px = -70 + i * 17;
+    const q = a.t * 2.6 + ph + clash * Math.sin(i * 2.7 + ph) * 2.4;
+    const sweep = Math.sin(q) * (12 + 14 * clash), lift = Math.max(0, Math.cos(q)) * 6;
+    return `M${px} 0 L${(px + sweep).toFixed(1)} ${(34 - lift).toFixed(1)}`;
+  }).join(" ") : "";
   // تتأرجح السفينة على الموج (في الحركة وحدها)
   const bob = a.live ? Math.sin(a.t * 1.7 + x * 0.013) * 2.6 * Math.max(0.4, k) : 0;
   const rock = a.live ? Math.sin(a.t * 1.3 + x * 0.021) * 1.8 : 0;
   return (
   <g transform={`translate(${x} ${y + bob}) rotate(${tilt + rock}) scale(${flip ? -k : k} ${k})`}>
     <ellipse cx={0} cy={14} rx={138} ry={10} fill="#000" opacity={0.2} />
+    {oarLines ? <path d={oarLines} stroke={C.ink} strokeWidth={2.4} strokeLinecap="round" opacity={0.85} /> : null}
     <path d="M-112 -14 C-124 -32 -122 -54 -104 -68 L-97 -62 C-108 -48 -106 -32 -93 -24 L94 -24 L114 -18 L140 -4 L114 2 L96 13 L-90 13 C-103 11 -110 2 -112 -14 Z" fill={tone} stroke={C.ink} strokeWidth={2.6} strokeLinejoin="round" />
     <path d="M-94 -16 H104" stroke={C.gold} strokeWidth={3} opacity={0.8} />
     {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={-78 + i * 17} cy={-4} r={2.6} fill={mixHex(tone, "#000000", 0.45)} />)}
@@ -445,8 +456,11 @@ const liveUse = (u0: Use, a: ReturnType<typeof useHcAnim>): Use => {
   if (!a.live) return u0;
   const target = u0.pose;
   const rest: EraPose = u0.rest ?? { ...target, near: [8, 6], far: [-6, 6], head: 0 };
-  const g = u0.gest ? smoothStep(a.cue(u0.gest)) : 1;
-  const mix = (r: readonly [number, number], q: readonly [number, number]): [number, number] => [lerp(r[0], q[0], g), lerp(r[1], q[1], g)];
+  // D274: الإيماءة لينة — العضد يقود والساعد يتبعه متأخرًا قليلًا (لا تتحرك الذراع قطعة واحدة كالعصا)، في ~١ ث
+  // بمنحنى بلا قفزة أول الحركة ولا توقف حاد آخرها
+  const raw = u0.gest ? a.cue(u0.gest, GESTURE_SEC) : 1;
+  const g = smoother(raw), gFore = smoother(Math.max(0, Math.min(1, raw * 1.18 - 0.18)));
+  const mix = (r: readonly [number, number], q: readonly [number, number]): [number, number] => [lerp(r[0], q[0], g), lerp(r[1], q[1], gFore)];
   const ph = u0.x * 0.013;
   let near = mix(rest.near, target.near), far = mix(rest.far, target.far);
   const head = lerp(rest.head ?? 0, target.head ?? 0, g);
@@ -802,35 +816,51 @@ const shipsInStrait = (seed: number): LL[] => {
   }
   return out;
 };
+/** نصف طول بدن السفينة (Galley) بمقياس ١ */
+export const GALLEY_HALF = 136;
+export type StraitRow = { y: number; k: number; n: number };
+export type StraitShip = { j: number; i: number; x: number; y: number; k: number; tilt: number; yaw: number; flip: boolean; clash: number; ph: number; half: number };
 /**
- * سفن المضيق (٣ب): قبل «اضطراب» صفوف شبه منتظمة تتأرجح على الموج؛ ومعه فوضى حقيقية (طلب المالك ٣٠ نوفمبر): كل سفينة
- * تميل بزاوية مختلفة، وبعضها يستدير حول نفسه (يضيق بدنها ثم ينقلب اتجاهها)، وتتزاحم نحو وسط الماء الضيق فتتراكب، وتتأرجح
- * أشد — بلا سهم ولا مسار. ترتيب الرسم بالعمق في كل إطار (الأقرب فوق).
+ * سفن المضيق (٣ب) — D274 (ملاحظة المالك على الدقيقة المصوَّتة: كانت تتكوّم كومة كأنها خشب غارق): قبل «اضطراب» صفوف
+ * شبه منتظمة تتأرجح على الموج؛ ومعه سفن **طافية منفصلة** تميل وتستدير وتتزاحم وتتأرجح، ومجاديفها تتخبط — لا كومة أبدًا:
+ * - كل سفينة في حارتها من صفها: يتقارب الصف نحو وسط المضيق ويتقارب الصفان، لكن الانجراف محدود بالفراغ بين البدنين، فلا
+ *   يتراكب بدنان في صف (الاختبار يقيسه في كل إطار).
+ * - الميل والتأرجح محدودان (≤ ٢٠°)، فتبقى السفينة على الماء لا مقلوبة.
+ * - الاستدارة تغيّر اتجاه البدن إلى قطري (يقصر حتى ٠٫٦٢ من طوله) ولا ينقلب ولا يصير خطًا رفيعًا كاللوح.
+ * بلا سهم ولا مسار. ترتيب الرسم بالعمق (الأقرب فوق).
  */
-const StraitShips: React.FC<{ rows: { y: number; k: number; n: number }[]; chaos: number }> = ({ rows, chaos }) => {
-  const a = useHcAnim();
+export const straitLayout = (rows: StraitRow[], chaos: number, t: number): StraitShip[] => {
   const R = rng(303);
-  const ships = rows.flatMap((row, j) => Array.from({ length: row.n }, (_, i) => {
-    const x0 = 620 + (i + 0.3 + R() * 0.4) * (1300 / row.n), y0 = row.y + (R() - 0.5) * 10;
-    const tiltT = (R() - 0.5) * 64, flip = R() > 0.5, turns = R() < 0.45, turnBy = 0.6 + R() * 0.9, ph = R() * 6.28, crowd = 0.35 + R() * 0.35;
-    return { j, i, x0, y0, k0: row.k, tiltT, flip, turns, turnBy, ph, crowd };
-  }));
-  const t = a.live ? a.t : 0;
   const c = Math.max(0, Math.min(1, (chaos - 0.12) / 0.88));
-  const placed = ships.map((sh) => {
-    // التزاحم نحو وسط المضيق الضيق، وانجراف يتسع مع الاضطراب
-    const cx = 1220, cy = 620;
-    const x = sh.x0 + (cx - sh.x0) * sh.crowd * c + Math.sin(t * 0.9 + sh.ph) * (6 + 34 * c);
-    const y = sh.y0 + (cy - sh.y0) * sh.crowd * 0.6 * c + Math.sin(t * 1.3 + sh.ph * 1.7) * (3 + 16 * c);
-    const k = sh.k0 * (1 + (y - sh.y0) / 420);
-    const tilt = sh.tiltT * c + Math.sin(t * 2.1 + sh.ph) * (2 + 9 * c);
-    // الاستدارة: البدن يضيق (cos) ثم ينقلب اتجاهه، بإيقاع خاص بكل سفينة
-    const yaw = sh.turns ? Math.cos(c * Math.PI * sh.turnBy + (c > 0 ? Math.sin(t * 0.7 + sh.ph) * 0.5 * c : 0)) : 1;
-    return { ...sh, x, y, k, tilt, yaw };
+  const CX = 1240, CY = 606, X0 = 640, SPAN = 1240;
+  return rows.flatMap((row, j) => {
+    const step0 = SPAN / row.n, step = step0 * (1 - 0.1 * c);
+    const half = GALLEY_HALF * row.k;
+    // الانجراف الأقصى: نصف الفراغ بين بدنين متجاورين بطولهما الكامل، بهامش
+    const room = Math.max(0, (step - 2 * half) / 2 - 4);
+    const yRow = row.y + (CY - row.y) * 0.25 * c;
+    return Array.from({ length: row.n }, (_, i) => {
+      const home = X0 + (i + 0.5) * step0;
+      const lean = (R() - 0.5) * 2, flip = R() > 0.5, turns = R() < 0.5, ph = R() * 6.28, dy = (R() - 0.5) * 8, clash = 0.5 + R() * 0.5;
+      const xc = CX + (home - CX) * (1 - 0.1 * c);
+      const drift = (Math.sin(t * 0.9 + ph) * 0.65 + Math.sin(t * 1.7 + ph * 2.3) * 0.35) * Math.min(room, 6 + 40 * c);
+      const x = xc + drift;
+      const y = yRow + dy + Math.sin(t * 1.3 + ph * 1.7) * (2 + 6 * c);
+      const tilt = lean * 8 * c + Math.sin(t * 2.1 + ph) * (2 + 7 * c);
+      // الاستدارة: البدن يتجه قطريًا ويعود ببطء، بلا انقلاب
+      const yaw = turns ? 1 - 0.38 * c * (0.5 + 0.5 * Math.sin(t * 0.8 + ph)) : 1;
+      return { j, i, x, y, k: row.k, tilt, yaw, flip, clash: clash * c, ph, half };
+    });
   }).sort((p, q) => p.y - q.y);
+};
+/** D274: سفن أقل في كل صف بفراغ بين البدنين يتسع لتأرجحها، فلا تتراكب حين تضطرب (الأفق ٤٧٠) */
+export const STRAIT_ROWS: StraitRow[] = [{ y: 540, k: 0.45, n: 7 }, { y: 600, k: 0.62, n: 5 }, { y: 680, k: 0.85, n: 4 }];
+const StraitShips: React.FC<{ rows: StraitRow[]; chaos: number }> = ({ rows, chaos }) => {
+  const a = useHcAnim();
+  const placed = straitLayout(rows, chaos, a.live ? a.t : 0);
   return <g>{placed.map((p) => (
-    <g key={`${p.j}-${p.i}`} transform={`translate(${p.x.toFixed(1)} 0) scale(${(Math.sign(p.yaw) || 1) * Math.max(0.18, Math.abs(p.yaw))} 1) translate(${(-p.x).toFixed(1)} 0)`}>
-      <Galley x={p.x} y={p.y} k={p.k} tilt={p.tilt} flip={p.flip} />
+    <g key={`${p.j}-${p.i}`} transform={p.yaw < 1 ? `translate(${p.x.toFixed(1)} 0) scale(${p.yaw.toFixed(3)} 1) translate(${(-p.x).toFixed(1)} 0)` : undefined}>
+      <Galley x={p.x} y={p.y} k={p.k} tilt={p.tilt} flip={p.flip} oars clash={p.clash} ph={p.ph} />
     </g>
   ))}</g>;
 };
@@ -841,12 +871,11 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
   if (v === "b") {
     const hz = 470;
     // قبل «اضطراب» الصفوف مستقيمة تقريبًا، وبعدها تميل السفن وتتلخبط في أماكنها (لا مسار ولا سهم)
-    const chaos = 0.12 + 0.88 * anim.cue("disorder");
+    // D274: الاضطراب يتصاعد في ~١٫٦ ث (لا قفزة)، والصور الثابتة كما هي (cue = 1)
+    const chaos = 0.12 + 0.88 * smoother(anim.cue("disorder", 1.6));
     // حاضر من أول إطار؛ يمد ذراعه نحو السفن عند «اضطراب»
     const cmd: Use = { id: "persian-commander", pose: PO.command, rest: { ...PO.command, near: [34, 26] }, gest: "disorder", x: 300, ground: 880, s: 4.2, facing: 1 };
-    const rows = [
-      { y: 540, k: 0.45, n: 9 }, { y: 600, k: 0.62, n: 7 }, { y: 680, k: 0.85, n: 5 },
-    ];
+    const rows = STRAIT_ROWS;
     return (
       <g>
         <Landscape uid={uid} light="dusk" hz={hz} seed={31} ground={false} />
@@ -950,7 +979,8 @@ const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
     );
   }
   // حاضر من أول إطار يكتب بيديه، وعند «تصديقه» ترتفع يده الأخرى كفًّا مفتوحًا (يمسك التصديق)
-  const hist: Use = { id: "greek-historian", pose: PO.withhold, rest: PO.write, gest: "belief", writes: "writing", x: 640, ground: 1230, s: 8.6, facing: 1 };
+  // D274: الكف ترتفع بذراع منحنية لينة (المرفق منثنٍ والساعد إلى أعلى)، لا ذراع ممدودة كالعصا
+  const hist: Use = { id: "greek-historian", pose: PO.offer, rest: PO.write, gest: "belief", writes: "writing", x: 640, ground: 1230, s: 8.6, facing: 1 };
   const hh = handOf(hist);
   return (
     <g>
