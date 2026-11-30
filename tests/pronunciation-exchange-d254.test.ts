@@ -62,3 +62,21 @@ describe("D254 القاموس الثابت في الحفظ الآلي", () => {
     expect(isOwnerContentPath("pronunciation/other.md")).toBe(false);
   });
 });
+
+describe("D258: تعليمات المدقق الخارجي بالتشكيل الانتقائي", () => {
+  it("لا تشكيل كامل، والصعب وحده، والكتابة الصوتية في القاموس الثابت، ولا نسبة", async () => {
+    const { REPLY_INSTRUCTIONS } = await import("../src/voice/pronunciationExchange");
+    expect(REPLY_INSTRUCTIONS).toMatch(/لا تشكّل الجملة كلها/);
+    expect(REPLY_INSTRUCTIONS).toMatch(/المبني للمجهول/);
+    expect(REPLY_INSTRUCTIONS).toMatch(/الشدة التي تغيّر المعنى/);
+    expect(REPLY_INSTRUCTIONS).toMatch(/الأعلام والأماكن/);
+    expect(REPLY_INSTRUCTIONS).toMatch(/أكثر من نطق/);
+    expect(REPLY_INSTRUCTIONS).toMatch(/كتابة صوتية/);
+    expect(REPLY_INSTRUCTIONS).toMatch(/إضافات القاموس/);
+    expect(REPLY_INSTRUCTIONS).not.toMatch(/٩٨|98/);
+    // the example rows are selective, not fully voweled
+    const ex = REPLY_INSTRUCTIONS.split("\n").filter((l) => /^`c1-s3\.\d/.test(l)).map((l) => l.split("|")[2]!);
+    expect(ex.length).toBe(2);
+    for (const v of ex) expect(v).toMatch(/(^|\s)[ء-ي]+(\s|\.|`|$)/); // at least one bare word
+  });
+});

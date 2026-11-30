@@ -12,12 +12,12 @@ import { voiceIdFor } from "./elevenlabs";
 import { speechContextFor, voiceDirFor } from "./generate";
 import { effectiveLegacyTone, isTone, layersOf, legacyTunes, TONE_PRESET_VERSION, voiceSettingsFor, type Tone, type VoiceLayers } from "./tones";
 import { normWord, stripTashkeel, vowelize } from "./tashkeel";
-import { tashkeelReport } from "./tashkeelReport";
+import { bareWords, MUST_WHY_AR, mustBareList, tashkeelReport } from "./tashkeelReport";
 import { applyDictionary } from "./words";
 import { hasBasmala } from "./basmala";
 import { applyLexicon, loadLexicon, type LexiconEntry } from "./lexicon";
 import { loadSays, ownerForSay, sayFor, type SentenceSay } from "./sentencePronunciation";
-import { contextFingerprint, emptyDoc, reconcileScene, sentenceFingerprint, sentencesFor, normText, words, recordedOnOtherText, type Sentence, type SentenceCorrection, type SentencesDoc } from "./sentences";
+import { contextFingerprint, emptyDoc, reconcileScene, sentenceFingerprint, sentencesFor, normText, words, recordedOnOtherText, type Sentence, type SentenceCorrection, type SentencesDoc, ownerCorrectedWords } from "./sentences";
 
 /**
  * «الجمل» (D50): ملفاتها على القرص، وسياق الصوت (النبرة والإعدادات والنطق والبصمة، وما يُرسل وجارتاه)، وما يُحسب
@@ -295,18 +295,27 @@ export const neighbours = (flat: Flat[], id: string) => {
   return { previousText: prev?.s.text, nextText: next?.s.text };
 };
 
-/** التشكيل ≥ ٩٨٪ بعد التصحيحات: الكلمة المصحَّحة تُعدّ بنطقها المكتوب، وكلمات القاموس مغطاة (نطقها فُحص عند حفظه) */
+/**
+ * بوابة التشكيل الانتقائي للجملة (D258): لا تُولَّد وفيها كلمة يجب تشكيلها بلا تشكيل — كلمة لها أكثر من نطق في
+ * tashkeel.md، أو كلمة في القاموس لم تُرسل بصيغته، أو كلمة صحّحها المالك (في أي جملة من الحلقة)، ونطق التصحيح نفسه
+ * مشكول. التغطية للعلم وحده. `missing`: الكلمات المانعة بسببها.
+ */
 export const coverageOf = (ctx: Ctx, id: string, text: string, corrections: SentenceCorrection[] = [], say?: string) => {
-  // D131: a written pronunciation is what is sent, so its own tashkeel is checked (no file, no dictionary)
+  const marked = ownerCorrectedWords(ctx.doc);
+  // D131: a written pronunciation is what is sent as written (no tashkeel.md fill, no lexicon); tashkeel.md tells
+  // which words have more than one reading, and a lexicon word is fine in its lexicon form
   if (say) {
-    const r = tashkeelReport([{ id, narration: say }], { plain: [], voweled: [] });
-    return { ok: r.ok, coverage: r.coverage, missing: r.gaps.flatMap((g) => g.words) };
+    const r = tashkeelReport([{ id, narration: say }], ctx.speech.tk, {}, { fill: false, lexicon: ctx.lexicon, marked });
+    return { ok: r.ok, coverage: r.coverage, missing: mustBareList(r) };
   }
   const ws = words(text);
-  const eff = ws.map((w, i) => corrections.find((c) => c.index === i && c.word === w)?.say ?? w).join(" ");
-  const dict = { entries: [...(ctx.speech.dict.entries ?? []), ...ctx.lexicon.map((e) => ({ text: e.word, say: e.say }))] };
-  const r = tashkeelReport([{ id, narration: eff }], ctx.speech.tk, dict);
-  return { ok: r.ok, coverage: r.coverage, missing: r.gaps.flatMap((g) => g.words) };
+  const used = corrections.filter((c) => ws[c.index] === c.word);
+  const eff = ws.map((w, i) => used.find((c) => c.index === i)?.say ?? w).join(" ");
+  const r = tashkeelReport([{ id, narration: eff }], ctx.speech.tk, ctx.speech.dict, { lexicon: ctx.lexicon, marked });
+  // the owner's correction is sent as written: it must carry its tashkeel (D258 c)
+  const owner = used.flatMap((c) => bareWords(c.say)).map((w) => `${w} (${MUST_WHY_AR.owner})`);
+  const missing = [...mustBareList(r), ...owner];
+  return { ok: r.ok && !owner.length, coverage: r.coverage, missing };
 };
 
 /** لماذا لا تصلح إعادة نطق كلمة في التسجيل الحالي (null: تصلح) */

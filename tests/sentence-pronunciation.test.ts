@@ -85,12 +85,23 @@ afterAll(() => {
 });
 
 describe("D131: فحص النطق المكتوب (دالة صافية)", () => {
-  it("حارس القرآن نفسه: ﴿ ﴾ والبسملة وخمس كلمات من آية الحلقة بلا أقواس تُرفض، والتشكيل ≥ ٩٨٪", async () => {
+  it("حارس القرآن نفسه: ﴿ ﴾ والبسملة وخمس كلمات من آية الحلقة بلا أقواس تُرفض، والتشكيل الانتقائي (D258)", async () => {
     const { checkSentenceSay } = await import("../src/voice/sentencePronunciation");
     expect(checkSentenceSay("﴿وَأَنْ لَيْسَ لِلْإِنْسَانِ﴾")).toMatch(/آية/);
     expect(checkSentenceSay(`كَتَبَ ${BASMALA}`)).toMatch(/البسملة/);
     expect(checkSentenceSay(VERSE, [VERSE])).toMatch(/آية/);
-    expect(checkSentenceSay("كتب الولد الدرس.")).toMatch(/التشكيل/);
+    // without tashkeel.md nothing tells which words have two readings: a written pronunciation must then be fully voweled
+    expect(checkSentenceSay("كتب الولد الدرس.")).toMatch(/التشكيل كاملًا/);
+    // D258 with the episode's tashkeel.md: bare words are fine; a word with two readings, a lexicon word or a word the
+    // owner corrected must carry tashkeel
+    const { buildTashkeelIndex } = await import("../src/voice/tashkeel");
+    const tk = buildTashkeelIndex("مَنْ كَتَبَ؟ مِنْ عِنْدِهِ كَتَبَ الوَلَدُ الدَّرْسَ.");
+    expect(checkSentenceSay("كتب الولد الدرس.", [VERSE], { tk })).toBeNull();
+    expect(checkSentenceSay("كتب من عنده.", [VERSE], { tk })).toMatch(/من \(لها أكثر من نطق\)/);
+    expect(checkSentenceSay("كتب مِن عنده.", [VERSE], { tk })).toBeNull();
+    expect(checkSentenceSay("كتب الولد قربانا.", [VERSE], { tk, lexicon: [{ word: "قربانا", say: "قُرْبَانًا" }] })).toMatch(/قربانا \(في القاموس\)/);
+    expect(checkSentenceSay("كتب الولد قُرْبَانًا.", [VERSE], { tk, lexicon: [{ word: "قربانا", say: "قُرْبَانًا" }] })).toBeNull();
+    expect(checkSentenceSay("كتب الولد الدرس.", [VERSE], { tk, marked: ["الدَّرْسَ"] })).toMatch(/الدرس \(صحّحها المالك\)/);
     expect(checkSentenceSay("كَتَبَ الوَلَدُ دَرْسَهُ.", [VERSE])).toBeNull();
   });
 });
@@ -173,13 +184,16 @@ for (const ch of CHANNELS) {
     it("الحراس: القرآن والبسملة وآية الحلقة والتشكيل ناقصًا تُرفض، وصف البسملة لا نطق له؛ ولا يُكتب شيء", async () => {
       process.env.BAL_CHANNEL = ch;
       freshEpisode(ch);
+      // D258: a word with two readings in the episode's tashkeel.md («مَنْ» / «مِنْ») must carry tashkeel in «النطق»
+      writeFileSync(path.join(epDir(ch), "tashkeel.md"), `${read(path.join(epDir(ch), "tashkeel.md"))}\nمَنْ كَتَبَ؟ مِنْ عِنْدِهِ.\n`);
       const sv = await import("../src/voice/sentenceVoice");
       const r0 = await sv.readSentences(EPISODE);
       const first = r0.scenes[0]!.rows[0]!;
       const bad = [
         ["﴿وَأَنْ لَيْسَ لِلْإِنْسَانِ﴾", /آية|القرآن/],
         [`${BASMALA} كَتَبَ`, /البسملة/],
-        ["كتب الولد الدرس.", /التشكيل/],
+        // D258: only a must-diacritize word left bare is refused (bare «كتب الولد» is fine)
+        ["كتب الولد من عنده.", /يجب تشكيلها.*من \(لها أكثر من نطق\)/],
         ["", /اكتب/],
       ] as const;
       for (const [p, re] of bad)

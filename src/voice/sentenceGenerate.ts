@@ -28,8 +28,9 @@ export const voiceGates = async (ctx: Ctx, episode: string, scene: PlanScene, li
   if (s.kind !== "narration") throw new Error("هذه الجملة نص قرآني؛ الصوت المستنسخ لا يتلو القرآن أبدًا. انقلها إلى مشهد آية وارفع تلاوتها.");
   const cov = coverageOf(ctx, s.id, s.text, corrections, sayOf(ctx, s));
   if (!cov.ok) {
-    if (!ctx.speech.tk && cov.coverage < 1) throw new Error("لا توجد نسخة مشكولة (tashkeel.md) لهذه الحلقة؛ أضفها أو اكتب التشكيل في نص الجملة قبل توليد صوتها.");
-    throw new Error(`تشكيل هذه الجملة ${Math.round(cov.coverage * 1000) / 10}% وأقل من الحد ٩٨٪؛ كلمات بلا تشكيل: ${cov.missing.slice(0, 8).join("، ")}. اكتب التشكيل في نص الجملة نفسها أو حدّث tashkeel.md، ثم ولّدها.`);
+    if (!cov.missing.length) throw new Error("لا توجد نسخة مشكولة (tashkeel.md) لهذه الحلقة؛ أضفها (منها تُعرف الكلمات التي لها أكثر من نطق) أو اكتب التشكيل في نص الجملة قبل توليد صوتها.");
+    // D258: selective tashkeel — only a word that must be diacritized and is bare blocks (coverage is information)
+    throw new Error(`في هذه الجملة كلمات يجب تشكيلها جاءت بلا تشكيل: ${cov.missing.slice(0, 8).join("، ")}. شكّلها في نص الجملة أو في tashkeel.md، أو اكتب نطقها في القاموس، ثم ولّدها. (تغطية التشكيل ${Math.round(cov.coverage * 1000) / 10}% للعلم؛ لا حد لها — D258.)`);
   }
   if (!opts.testOnlySkipApprovalGates) {
     // Ledger first (11 Nov): it records a board changed after «اعتمد التجهيز» and refuses a blocked scene.

@@ -70,8 +70,7 @@
     "recitationVolume": 1
   },
   "tashkeel": {
-    "required": true,
-    "minCoverage": 0.98
+    "required": true
   },
   "review": {
     "required": true

@@ -29,7 +29,7 @@ export const SentenceParagraph: React.FC<SentencesPart & { s: SentenceScene }> =
   const dirty = draft !== undefined && draft.trim() !== r.text;
   const canGen = r.kind === "narration" && !noKey && r.tashkeel.ok && !anyBusy;
   const why = r.kind === "verse" ? "نص قرآني: الصوت المستنسخ لا يتلوه."
-    : !r.tashkeel.ok ? `التشكيل ${ar(Math.round(r.tashkeel.coverage * 100))}٪ (الحد ٩٨٪): ${r.tashkeel.missing.slice(0, 5).join("، ")}`
+    : !r.tashkeel.ok ? (r.tashkeel.missing.length ? `كلمات يجب تشكيلها بلا تشكيل (D258): ${r.tashkeel.missing.slice(0, 5).join("، ")}` : "لا توجد نسخة مشكولة (tashkeel.md)؛ اكتب التشكيل في الجملة أو أضف النسخة")
     : null;
   const chips = chipsFor(r) && editing !== r.id;
   const scenePlaying = ps?.key === `scene:${s.id}`;

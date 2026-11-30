@@ -4,7 +4,7 @@
  * - `voice/sentences.json` بجوار index.json (محلي على جهاز المالك مثل الصوت نفسه): جمل كل مشهد بدأ المالك
  *   العمل عليه جملةً جملة، ونبرتها ووقفتها وتسجيلها. المشهد الذي لا جمل له يبقى على المسار القائم كما هو.
  * - التوليد لجملة واحدة فقط بعميل ElevenLabs القائم، مع نص الجارتين (previous_text / next_text) لاتصال الأداء.
- *   البوابات نفسها: كلمة المالك، التشكيل ≥ 98% للجملة، اعتماد الستوري بورد للمشهد، اعتماد السكريبت والستوري بورد
+ *   البوابات نفسها: كلمة المالك، التشكيل الانتقائي للجملة (D258: لا كلمة يجب تشكيلها بلا تشكيل)، اعتماد الستوري بورد للمشهد، اعتماد السكريبت والستوري بورد
  *   في السجل، النبرة، المفتاح، والصوت الاحترافي المدرَّب. الصوت المستنسخ لا يتلو القرآن أبدًا: صف الآية «ارفع التلاوة».
  * - صوت المشهد = تسجيلات جمله بوقفاتها في ملف WAV واحد بكلماته بزمن المشهد، في index.json نفسه الذي يقرؤه
  *   الرندر وسجل المشاهد، فلا يتغير شيء في الرندر. علوّ الجمل يُقارب وسيطها (±6 dB)، والقمة محمية.
@@ -33,7 +33,7 @@ import { isTone, tones, type Tone } from "./tones";
 import { normWord, stripTashkeel } from "./tashkeel";
 import { coreOf, NOOP_SAY, removeLexiconEntry, sayWarnings, setLexiconEntry } from "./lexicon";
 import { isNoopSay, type LexiconMatch } from "./pronunciationRules";
-import { addSentenceAfter, clampPause, contextFingerprint, deleteSentence, editSentenceText, heardKey, mergeWithNext, reconcileScene, sceneNarration, sentenceStatus, splitSentence, normText, splitBasmalaInList, words, recordedText, recordedOnOtherText } from "./sentences";
+import { addSentenceAfter, clampPause, contextFingerprint, deleteSentence, editSentenceText, heardKey, mergeWithNext, reconcileScene, sceneNarration, sentenceStatus, splitSentence, normText, splitBasmalaInList, words, recordedText, recordedOnOtherText, ownerCorrectedWords } from "./sentences";
 import { sentencesFileFor, sentencesDirFor, writeAtomic, saveDoc, basmalaScenes, loadToneMapLite, type Ctx, loadCtx, allScenes, isNarrated, sceneSentences, voiceOf, flatten, neighbours, sayOf, autoSendOf, sendOf, SAY_WORD_FIX, wouldRepeat, SAME_SEND } from "./sentenceContext";
 import { checkSentenceSay, writeSay } from "./sentencePronunciation";
 import { planVerseTexts } from "./quranGuard";
@@ -273,7 +273,7 @@ export const sentenceAction = async (episode: string, cmd: SentenceCommand, opts
         const auto = autoSendOf(ctx, s).text;
         const p = cmd.pronunciation === null ? null : normText(String(cmd.pronunciation));
         if (p !== null && p !== auto) {
-          const bad = checkSentenceSay(p, planVerseTexts(ctx.plan));
+          const bad = checkSentenceSay(p, planVerseTexts(ctx.plan), { tk: ctx.speech.tk, lexicon: ctx.lexicon, marked: ownerCorrectedWords(ctx.doc) });
           if (bad) throw new Error(bad);
         }
         const had = Boolean(sayOf(ctx, s));

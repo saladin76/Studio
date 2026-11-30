@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, rename, rm } from "node:fs/promises";
 import { channelPaths } from "../channel";
 import { readJson } from "../plan/io";
-import { tashkeelReport } from "./tashkeelReport";
+import { bareWords } from "./tashkeelReport";
 import { dropsShadda, isNoopSay, lexiconSay, type LexiconMatch } from "./pronunciationRules";
 
 /**
@@ -63,14 +63,14 @@ const writeAtomic = async (file: string, text: string) => {
 const saveLexicon = (doc: LexiconDoc, channel?: string) =>
   writeAtomic(lexiconFileFor(channel), JSON.stringify({ _note: doc._note ?? LEXICON_NOTE, entries: doc.entries }, null, 2) + "\n");
 
-/** النطق المكتوب: بلا ﴿ ﴾ وبلا رموز تحكم، وتشكيله ≥ الحد (كل كلمة عربية مشكولة) */
+/** النطق المكتوب لكلمة (قاموس أو تصحيح كلمة): بلا ﴿ ﴾ وبلا رموز تحكم، وكل كلمة عربية فيه مشكولة (D258: كلمة يجب تشكيلها) */
 export const checkSay = (say: string): string | null => {
   const s = say.trim().replace(/\s+/g, " ");
   if (!s) return "اكتب الكلمة كما يجب أن تُنطق.";
   if (s.length > 80) return "النطق المكتوب طويل؛ اكتب الكلمة وحدها (أو كلمتين).";
   if (QURAN_MARK.test(s) || /[\u0000-\u001f\[\]<>{}]/.test(s)) return "النطق المكتوب فيه رموز لا تُرسل إلى الصوت.";
-  const r = tashkeelReport([{ id: "say", narration: s }], { plain: [], voweled: [] });
-  if (!r.ok) return `اكتب التشكيل كاملًا للنطق (${r.gaps.flatMap((g) => g.words).join("، ")})؛ لا يُرسل للصوت ما سيخمّن نطقه.`;
+  const bare = bareWords(s);
+  if (bare.length) return `اكتب التشكيل للنطق (${bare.join("، ")})؛ كلمة القاموس أو التصحيح يجب تشكيلها، فلا يُرسل للصوت ما سيخمّن نطقه.`;
   return null;
 };
 export const checkWord = (word: string): string | null => {

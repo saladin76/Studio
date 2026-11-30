@@ -19,7 +19,7 @@ import { resolveScriptPath } from "../script/episodes";
 import { normalizeArabic } from "../script/quranMeta";
 import { buildTashkeelIndex } from "../voice/tashkeel";
 import { tashkeelFileFor } from "../voice/generate";
-import { tashkeelReport, type TashkeelReport } from "../voice/tashkeelReport";
+import { MUST_WHY_AR, tashkeelReport, type TashkeelReport } from "../voice/tashkeelReport";
 
 /**
  * استوديو «زبدة الكتب»: المعايير الدائمة والأدوات الإخراجية وفحوصها الآلية، لهذه القناة وحدها.
@@ -57,7 +57,7 @@ export const STANDARDS: Standard[] = [
   { id: "N2", area: 4, level: "tool", status: "option", source: "الأمر 016: أدوات اختيارية لا تُفرض، وأشكالها بانتظار الاعتماد البصري", title: "استعارات جاهزة", rule: "عدّاد الأفكار، من… إلى…، سلسلة السبب والنتيجة، مقياس المستوى، بطاقة الكتاب: تُختار عند مناسبتها للفكرة وتُخصَّص بالعبارات والتوقيت.", enforced: "src/remotion/zubdat/kitShots.tsx" },
   { id: "N3", area: 4, level: "episode", status: "option", source: "D03 وD04", title: "اللقطة المصمَّمة", rule: "حين لا تكفي الأدوات العامة يُصمَّم مشهد خاص بالجملة (مثل مشاهد الحلقة 001)، ويبقى ضمن حلقته ولا يُعمَّم إلا بقرار.", enforced: "shots.tsx وshots2.tsx (مشاهد 001)" },
   { id: "V1", area: 5, level: "standard", status: "binding", source: "ملحق الأمر 015 والأمر 016 (دليل الراوي)", title: "إيقاع طبيعي لا سرعة مفروضة", rule: "نطاق 110–140 كلمة في الدقيقة دليل لا قيد؛ الصورة تتبع الراوي (توقيت الكلمات من الصوت)، ولا تُضبط سرعته لتوافق رسمًا.", enforced: "التوقيت من محاذاة الصوت؛ دليل الراوي `zubdat guide` (مدى لا رقم)" },
-  { id: "V2", area: 5, level: "standard", status: "binding", source: "القاعدة الخامسة (CLAUDE.md)، وملحق الأمر 013", title: "النطق والوقفات", rule: "تشكيل 98% فأكثر قبل أي صوت، والكلمات ذات النطقين تُراجع في سياقها، والوقفات من علامات الترقيم والمعنى لا من عدّاد، والأسماء بحركة إعرابها في موضعها.", enforced: "مدقق التشكيل؛ `zubdat guide`" },
+  { id: "V2", area: 5, level: "standard", status: "binding", source: "القاعدة الخامسة (CLAUDE.md)، وملحق الأمر 013", title: "النطق والوقفات", rule: "التشكيل انتقائي (D258): الأساس بلا تشكيل كامل، وتُشكَّل الكلمات الصعبة وحدها (المبني للمجهول، والشدة المغيّرة للمعنى، والأعلام والأماكن، وذات النطقين في سياقها)، وما بقي يُخطئ نطقه كتابة صوتية في القاموس الثابت؛ ولا صوت وكلمة يجب تشكيلها بلا تشكيل، والوقفات من علامات الترقيم والمعنى لا من عدّاد، والأسماء بحركة إعرابها في موضعها.", enforced: "مدقق التشكيل؛ `zubdat guide`" },
   { id: "V3", area: 5, level: "standard", status: "binding", source: "ثوابت CLAUDE.md", title: "الأمانة الصوتية", rule: "الراوي لا يتلو القرآن (التلاوة مرخصة)، والأداء عند ذكر الله هادئ خاشع بلا مؤثر.", enforced: "قاعدة المشروع؛ `zubdat guide` يعلّم المواضع" },
   { id: "S1", area: 6, level: "standard", status: "binding", source: "الأمر 016 (فحوص التوقيت)", title: "كل رسم على كلمته", rule: "كل حدث مربوط بكلمة منطوقة (at/end)؛ كلمة لا توجد في الجملة تُسقط الحدث إلى نسبة تقديرية وهذا خطأ.", enforced: "`zubdat check` (توقيت مفقود = خطأ)" },
   { id: "S2", area: 6, level: "standard", status: "binding", source: "القاعدة الثالثة (CLAUDE.md). وتنبيه الطرف يُحسم على الصوت الفعلي", title: "سكون عند الذكر", rule: "لا يُكتب ولا يُظلَّل ولا يقع حدث في نافذة ذكر الله، والكاميرا ساكنة فيها.", enforced: "InkShot.tsx (سكون الكاميرا)؛ `zubdat check` (حدث في نافذة ذكر = خطأ)" },
@@ -185,7 +185,8 @@ export const narratorGuide = async (episode: string) => {
   const scenes = plan.chapters.flatMap((c) => c.scenes);
   const idx = existsSync(tashkeelFileFor(script)) ? buildTashkeelIndex(await readFile(tashkeelFileFor(script), "utf8")) : null;
   const dict = (await readJson<{ entries?: { text: string; say: string }[] }>(channelPaths().pronunciation)) ?? {};
-  const tk: TashkeelReport = tashkeelReport(scenes.filter((s) => s.narration.trim()), idx, dict);
+  const { mustOptionsFor } = await import("../voice/generate");
+  const tk: TashkeelReport = tashkeelReport(scenes.filter((s) => s.narration.trim()), idx, dict, await mustOptionsFor(script));
   const out: GuideScene[] = scenes.map((s) => {
     const words = s.narration.trim() ? s.narration.trim().split(/\s+/).length : 0;
     const marks: string[] = [];
@@ -193,8 +194,9 @@ export const narratorGuide = async (episode: string) => {
     if (SACRED_WORD.test(normalizeArabic(s.narration))) marks.push("ذكر الله: أداء هادئ خاشع، والصورة ساكنة");
     if (/«[^»]+»/.test(s.narration)) marks.push("اقتباس بين «»: يُميَّز بالنبرة لا بالتمثيل");
     if (/[؟?]/.test(s.narration)) marks.push("سؤال: نبرة استفهام حقيقية ثم وقفة");
-    const gap = tk.gaps.find((g) => g.sceneId === s.id);
-    if (gap) marks.push(`بلا تشكيل: ${gap.words.join("، ")}`);
+    // D258: التشكيل انتقائي؛ لا يُذكر إلا ما يجب تشكيله وجاء بلا تشكيل
+    const must = tk.mustBare.find((g) => g.sceneId === s.id);
+    if (must) marks.push(`يجب تشكيلها: ${must.words.map((w) => `${w.word} (${MUST_WHY_AR[w.why]})`).join("، ")}`);
     const amb = tk.ambiguous.filter((a) => a.scenes.includes(s.id));
     if (amb.length) marks.push(`لها أكثر من نطق: ${amb.map((a) => a.forms.join(" / ")).join("؛ ")}`);
     return { id: s.id, text: s.narration, words, range: [(words / 140) * 60, (words / 110) * 60], marks, verse: s.ayahKey };
@@ -233,7 +235,7 @@ export const writeGuideReport = async (episode: string, g: Awaited<ReturnType<ty
   const say = (t: string) => PAUSE.reduce((acc, [re, mark]) => acc.replace(re, (m) => `${m}${mark}`), esc(t));
   const rows = g.scenes.map((s) => `<article><b>${esc(s.id)}</b> <span class="muted">${s.words} كلمة · ${s.verse ? `بطاقة ${esc(s.verse)}` : `${s.range[0].toFixed(0)}–${s.range[1].toFixed(0)} ث بإيقاع طبيعي`}</span>${s.text ? `<div class="say">${say(s.text)}</div>` : ""}${s.marks.map((m) => `<div>• ${esc(m)}</div>`).join("")}</article>`).join("");
   const body = `<h1>دليل الراوي — الحلقة ${esc(episode)}</h1>
-<section><b>${total}</b> كلمة · المدى الطبيعي ${fmt(lo)}–${fmt(hi)} (110–140 كلمة/د دليل لا قيد) · تغطية التشكيل <span class="${g.tashkeel.ok ? "ok" : "err"}">${(g.tashkeel.coverage * 100).toFixed(1)}%</span> (الحد ${(g.tashkeel.min * 100).toFixed(0)}%)</section>
+<section><b>${total}</b> كلمة · المدى الطبيعي ${fmt(lo)}–${fmt(hi)} (110–140 كلمة/د دليل لا قيد) · التشكيل الانتقائي <span class="${g.tashkeel.ok ? "ok" : "err"}">${g.tashkeel.ok ? "كل ما يجب تشكيله مشكول" : `${g.tashkeel.mustBare.reduce((n, x) => n + x.words.length, 0)} كلمة يجب تشكيلها بلا تشكيل`}</span> (التغطية ${(g.tashkeel.coverage * 100).toFixed(1)}% للعلم، D258)</section>
 <section class="muted">العلامات: <i class=p1>·</i> وقفة قصيرة يقتضيها المعنى (فاصلة) · <i class=p2>‖</i> وقفة تامة (نهاية جملة) (وبعد علامة السؤال: نبرة استفهام ثم وقفة). هي اقتراح من الترقيم، والقرار للمعنى؛ لا وقفة مفروضة قبل كلمة لم يُطلب إبرازها، ولا إيقاع ثابت في الكلام كله. الصورة تتبع الراوي لا العكس.</section>
 ${rows}`;
   const file = path.join(await reviewsDir(episode), "narrator-guide.html");
