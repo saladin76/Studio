@@ -17,6 +17,8 @@ import { applyDictionary } from "./words";
 import { hasBasmala } from "./basmala";
 import { applyLexicon, loadLexicon, type LexiconEntry } from "./lexicon";
 import { loadSays, ownerForSay, sayFor, type SentenceSay } from "./sentencePronunciation";
+import { planVerseTexts } from "./quranGuard";
+import type { TashkeelIndex } from "./tashkeel";
 import { contextFingerprint, emptyDoc, reconcileScene, sentenceFingerprint, sentencesFor, normText, words, recordedOnOtherText, type Sentence, type SentenceCorrection, type SentencesDoc, ownerCorrectedWords } from "./sentences";
 
 /**
@@ -126,6 +128,22 @@ export const loadCtx = async (episode: string): Promise<Ctx> => {
     speech: await speechContextFor(scriptPath), voiceKey: `${voiceIdFor() ?? ""}|${model}`, model, profile, layers, channelTone,
     lexicon: (await loadLexicon()).entries, says: await loadSays(scriptPath),
   };
+};
+
+/**
+ * D258: what «النطق» (checkSentenceSay) is checked against — the episode's verse texts, its tashkeel.md index (which words
+ * have more than one reading; none without the file), the channel + fixed lexicon, and the words the owner corrected.
+ * One builder for the Studio («الجمل») and the content gate (scripts/contentGate.mts), so the gate is never stricter or looser.
+ */
+export type SayCheck = { verses: string[]; must: { tk: TashkeelIndex | null; lexicon: LexiconEntry[]; marked: string[] } };
+export const sayCheckOf = (ctx: { plan: Plan | null; speech: { tk: TashkeelIndex | null }; lexicon: LexiconEntry[]; doc: Pick<SentencesDoc, "scenes"> | null }): SayCheck => ({
+  verses: ctx.plan ? planVerseTexts(ctx.plan) : [],
+  must: { tk: ctx.speech.tk, lexicon: ctx.lexicon, marked: ownerCorrectedWords(ctx.doc) },
+});
+/** The same context loaded from disk (inside the episode's channel scope); sentencesFile: the Studio's voice/sentences.json when it lives elsewhere */
+export const loadSayCheck = async (scriptPath: string, opts: { sentencesFile?: string } = {}): Promise<SayCheck> => {
+  const doc = opts.sentencesFile ? await readJson<SentencesDoc>(opts.sentencesFile) : await loadSentencesDoc(scriptPath);
+  return sayCheckOf({ plan: await readPlanFile(scriptPath), speech: await speechContextFor(scriptPath), lexicon: (await loadLexicon()).entries, doc });
 };
 
 export const allScenes = (plan: Plan) => plan.chapters.flatMap((c) => c.scenes.map((scene) => ({ scene, chapter: c })));

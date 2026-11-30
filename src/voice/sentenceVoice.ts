@@ -33,10 +33,9 @@ import { isTone, tones, type Tone } from "./tones";
 import { normWord, stripTashkeel } from "./tashkeel";
 import { coreOf, NOOP_SAY, removeLexiconEntry, sayWarnings, setLexiconEntry } from "./lexicon";
 import { isNoopSay, type LexiconMatch } from "./pronunciationRules";
-import { addSentenceAfter, clampPause, contextFingerprint, deleteSentence, editSentenceText, heardKey, mergeWithNext, reconcileScene, sceneNarration, sentenceStatus, splitSentence, normText, splitBasmalaInList, words, recordedText, recordedOnOtherText, ownerCorrectedWords } from "./sentences";
-import { sentencesFileFor, sentencesDirFor, writeAtomic, saveDoc, basmalaScenes, loadToneMapLite, type Ctx, loadCtx, allScenes, isNarrated, sceneSentences, voiceOf, flatten, neighbours, sayOf, autoSendOf, sendOf, SAY_WORD_FIX, wouldRepeat, SAME_SEND } from "./sentenceContext";
+import { addSentenceAfter, clampPause, contextFingerprint, deleteSentence, editSentenceText, heardKey, mergeWithNext, reconcileScene, sceneNarration, sentenceStatus, splitSentence, normText, splitBasmalaInList, words, recordedText, recordedOnOtherText } from "./sentences";
+import { sentencesFileFor, sentencesDirFor, writeAtomic, saveDoc, basmalaScenes, loadToneMapLite, type Ctx, loadCtx, sayCheckOf, allScenes, isNarrated, sceneSentences, voiceOf, flatten, neighbours, sayOf, autoSendOf, sendOf, SAY_WORD_FIX, wouldRepeat, SAME_SEND } from "./sentenceContext";
 import { checkSentenceSay, writeSay } from "./sentencePronunciation";
-import { planVerseTexts } from "./quranGuard";
 import { type SentencesRead, readSentences } from "./sentenceRead";
 import { sliceByWords, recomposeBasmalaScenes, composeSentenceScene, initScene, adoptSceneAudio } from "./sentenceStitch";
 import { generateOne, correctionFor, withCorrection, type WordFixOutcome, fixWord } from "./sentenceGenerate";
@@ -273,7 +272,8 @@ export const sentenceAction = async (episode: string, cmd: SentenceCommand, opts
         const auto = autoSendOf(ctx, s).text;
         const p = cmd.pronunciation === null ? null : normText(String(cmd.pronunciation));
         if (p !== null && p !== auto) {
-          const bad = checkSentenceSay(p, planVerseTexts(ctx.plan), { tk: ctx.speech.tk, lexicon: ctx.lexicon, marked: ownerCorrectedWords(ctx.doc) });
+          const { verses, must } = sayCheckOf(ctx);
+          const bad = checkSentenceSay(p, verses, must);
           if (bad) throw new Error(bad);
         }
         const had = Boolean(sayOf(ctx, s));
