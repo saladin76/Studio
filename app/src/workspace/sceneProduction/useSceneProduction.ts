@@ -27,6 +27,8 @@ export const useSceneProduction = (props: SceneProductionProps) => {
   const [data, setData] = useState<SceneProductionRead | null>(initialRead ?? null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  // D257: «أُرسل المشهد إلى جهاز الرندر…» after the Mac sent a scene to the Windows queue (nothing renders on the Mac)
+  const [sentToWorker, setSentToWorker] = useState<{ id: string; text: string } | null>(null);
   const [noteDraft, setNote] = useState("");
   const note = noteDraft;
   const [reviewed, setReviewed] = useState(false);
@@ -103,6 +105,7 @@ export const useSceneProduction = (props: SceneProductionProps) => {
     setReviewed(false);
     setSeams({});
     setViewId(null);
+    setSentToWorker(null);
     void api.sceneProduction(episodeId, channelId).then(
       value => { if (alive) setData(value); },
       cause => { if (alive) setError((cause as Error).message); },
@@ -126,8 +129,10 @@ export const useSceneProduction = (props: SceneProductionProps) => {
   const renderCurrentScene = async (sceneId: string, sourceSha256: string) => {
     setPending(true);
     setError("");
+    setSentToWorker(null);
     try {
-      await api.renderSceneAv(episodeId, channelId, sceneId, sourceSha256);
+      const r = await api.renderSceneAv(episodeId, channelId, sceneId, sourceSha256);
+      if (r.queued) setSentToWorker({ id: sceneId, text: r.message });
       await refresh();
       onUpdated?.();
       setReviewed(false);
@@ -377,7 +382,7 @@ export const useSceneProduction = (props: SceneProductionProps) => {
     stripRef, videoRef, videoSeconds, setVideoSeconds, problem, setProblem, problemText, setProblemText, toneChoice, setToneChoice,
     confirming, setConfirming, sentNotes, voiceBusy, voiceMsg, advanced, shortsOpen, setShortsOpen, sentencesKey,
     allSentences, setAllSentences, prepJob, setPrepJob, moreRef, assemblyRef, voiceProgress, onVoiceProgress,
-    markSeam, refresh, renderCurrentScene, assembleScenes, humanReviewFocus, currentId, nextOpenId, scene, candidate, previewUrl, allApproved,
+    markSeam, refresh, renderCurrentScene, renderMsg: sentToWorker && sentToWorker.id === currentId ? sentToWorker.text : "", assembleScenes, humanReviewFocus, currentId, nextOpenId, scene, candidate, previewUrl, allApproved,
     act, draftReady, reviewCurrent, seamsAll, seamsDone, planScenes, issues, sceneMode, order, shownId,
     voiceOf, generateVoice, submitTone, keys, reelOpen, setReelOpen, headRef, reasonsHost, setReasonsHost, openScene, seamAt, setSeamAt,
   };

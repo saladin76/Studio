@@ -300,7 +300,9 @@ export const api = {
       }, channel),
   renderSceneAv: (episode: string, channel: string, sceneId: string,
     expectedSha256: string) =>
-    call<{ ok: true; version: number; preview: string }>(
+    // D257: on the Mac the scene is sent to the render worker (`queued`), never rendered here; elsewhere it renders.
+    call<{ ok: true; version: number; preview: string; queued?: undefined; message?: undefined }
+      | { ok: true; queued: true; sceneId: string; job: string; fresh: boolean; commit: string; message: string }>(
       `/api/episodes/${episode}/scene-av-render`, {
         method: "POST", json: { sceneId, expectedSha256 },
       }, channel),
