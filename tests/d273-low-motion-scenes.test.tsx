@@ -25,7 +25,7 @@ import { channelInfo } from "../src/channel/types";
 import { HorizonShot, type HorizonShotProps } from "../src/remotion/scenes/HorizonShot";
 import { COMPARE_LEAD_Y, compareLeadY, leadLines } from "../src/remotion/dafatir/lib/scenes";
 import { DUSUR_REF_S30 } from "../src/remotion/dafatir/bidayat/ep06";
-import { OFFERINGS_TEXT } from "../src/remotion/dafatir/bidayat/ep02";
+import { OFFERINGS_ONE_RING, OFFERINGS_TEXT } from "../src/remotion/dafatir/bidayat/ep02";
 import type { Plan } from "../src/plan/types";
 
 const FPS = 30;
@@ -174,5 +174,53 @@ describe("D273: 002 c1-s10/c1-s11 — كلمات الجملة على اليمن�
     expect(OFFERINGS_TEXT.s11.every((y) => y > 300 && y < 600)).toBe(true);
     inBand("002/c1-s11", 1.75, "b2o-one");
     inBand("002/c1-s11", 3.5, "b2o-oth");
+  });
+});
+
+describe("D279: 002 c1-s11 — دائرة «أحدهما» حول القربان المقبول تملأ الثانية ١ بعد سكون «الله»", () => {
+  const E = OFFERINGS_ONE_RING;
+  /** تقدّم رسم الدائرة (1 - strokeDashoffset) وشفافيتها، أو null إن لم تُرسم */
+  const ring = (html: string) => {
+    const i = html.indexOf(`d="M${E.x} ${E.y - E.ry} a${E.rx} ${E.ry} 0 1 1 -0.1 0"`);
+    if (i < 0) return null;
+    const tag = html.slice(html.lastIndexOf("<g", i), html.indexOf("/>", i));
+    const off = Number(/stroke-dashoffset="([\d.e-]+)"/.exec(tag)?.[1] ?? 1);
+    const op = Number(/<g opacity="([\d.e-]+)"/.exec(tag)?.[1] ?? 1);
+    return { p: 1 - off, o: op };
+  };
+
+  it("لا شيء قبل «الله» ولا داخل نافذته (٠٫٥٤–١٫٤٤)، ثم تُرسم على «قربان» داخل الثانية ١", () => {
+    for (const t of [0.2, 0.6, 1.0, 1.4]) expect(ring(at("002/c1-s11", t)), `@${t}`).toBeNull();
+    const a = ring(at("002/c1-s11", 1.6));
+    const b = ring(at("002/c1-s11", 1.9));
+    expect(a && b && b.p > a.p).toBe(true);
+    expect(b!.p).toBeGreaterThan(0.6); // أغلبها مرسوم قبل نهاية نافذة المقياس للثانية ١
+    expect(ring(at("002/c1-s11", 2.5))!.p).toBe(1);
+  });
+
+  it("«قربان» يُكتب على كلمته داخل الثانية ١، و«أحدهما» على كلمتها بعده", () => {
+    expect(writeClip(at("002/c1-s11", 1.4), "b2o-one")).toBeNull();
+    const full = writeClip(at("002/c1-s11", 3.5), "b2o-one")!.w;
+    const w19 = writeClip(at("002/c1-s11", 1.9), "b2o-one")!.w;
+    expect(w19 / full).toBeGreaterThan(0.35); // «قربان» كلها تقريبًا (كان نحو ١٠٪: نقطة القلم)
+    expect(w19 / full).toBeLessThan(0.5); // لا «أحدهما» قبل نطقها (١٫٩١)
+    expect(writeClip(at("002/c1-s11", 2.6), "b2o-one")!.w).toBeGreaterThan(w19);
+  });
+
+  it("تخفت على «ولم» (٣٫٠٧) فلا تمتد إلى القطع ولا إلى c1-s12", () => {
+    expect(ring(at("002/c1-s11", 2.9))!.o).toBe(1);
+    expect(ring(at("002/c1-s11", 3.6))).toBeNull();
+    expect(ring(at("002/c1-s11", 5.5))).toBeNull();
+  });
+
+  it("حول القربان الأيمن، بين النقطة والعلامة ✓، وكلها داخل مساحة المقياس على الشاشة", () => {
+    expect(E.x - E.rx).toBeGreaterThan(1180 + 11); // يمين النقطة بعد ابتعادها
+    expect(E.y + E.ry).toBeLessThan(812 - 20); // فوق العلامة ✓
+    expect(E.y - E.ry).toBeLessThan(706 - 88); // فوق رأس القماش
+    for (const t of [1.6, 1.9, 2.5]) {
+      const sy = screenY(at("002/c1-s11", t));
+      expect(sy(E.y - E.ry), `@${t}`).toBeGreaterThanOrEqual(BAND[0]);
+      expect(sy(E.y + E.ry), `@${t}`).toBeLessThanOrEqual(BAND[1]);
+    }
   });
 });

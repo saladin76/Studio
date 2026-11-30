@@ -27,10 +27,10 @@ import { findTraces } from "../../src/package/traces";
 import { isOwnerContentPath } from "../../scripts/contentPaths.mjs";
 import { pushContentOnce, pendingContent } from "../../app/server/contentSync";
 import { safeFastForward, readConflicts, resolveConflict } from "../../app/server/safeUpdate";
-import { CASES, selectedChannels, type ChannelCase } from "./channels";
+import { CASES, E2E_EPISODE, selectedChannels, type ChannelCase } from "./channels";
 import { ffmpeg, fixturesDir, generateVoiceConfirmed, git, probe, sha256File, startStudio, tree, waitFor, type Studio, passEditor } from "./harness";
 
-const EP = "001";
+const EP = E2E_EPISODE;
 const CROSS = { origin: "https://evil.example" };
 
 /** Every outgoing request of this process: the fake provider must make none, and nobody else either. */

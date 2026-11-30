@@ -15,10 +15,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { browserPlanRevision } from "../../src/plan/revision";
 import { createContentSync, pendingContent, pushContentOnce } from "../../app/server/contentSync";
 import { remoteChangeLine } from "../../app/src/workspace/sceneProduction/remoteChange";
-import { CASES, selectedChannels, type ChannelCase } from "./channels";
+import { CASES, E2E_EPISODE, selectedChannels, type ChannelCase } from "./channels";
 import { ffmpeg, fixturesDir, generateVoiceConfirmed, git, sha256File, startStudio, waitFor, type Studio, passEditor } from "./harness";
 
-const EP = "001";
+const EP = E2E_EPISODE;
 const realFetch = globalThis.fetch;
 beforeAll(() => {
   globalThis.fetch = (async (input: any, init?: any) => {
