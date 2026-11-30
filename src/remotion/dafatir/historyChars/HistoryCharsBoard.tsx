@@ -291,10 +291,11 @@ const PlaceLabel: React.FC<{ uid: string; x: number; y: number; text: string; si
 );
 
 /** الاسم مكتوبًا في المكان نفسه (على سفح أو صخر)، والضباب يمر أمام أسفله */
-const PlaceName: React.FC<{ uid: string; x: number; y: number; text: string; size: number; o?: number }> = ({ uid, x, y, text, size, o = 1 }) => (
+const PlaceName: React.FC<{ uid: string; x: number; y: number; text: string; size: number; o?: number; outline?: boolean }> = ({ uid, x, y, text, size, o = 1, outline }) => (
   <g opacity={o}>
     <text x={x} y={y} direction="rtl" textAnchor="middle" style={{ fontFamily: AMIRI, fontWeight: 700, fontSize: size, fill: C.gold }} opacity={0.5} filter={`url(#${uid}-bloom)`}>{text}</text>
-    <text x={x} y={y} direction="rtl" textAnchor="middle" style={{ fontFamily: AMIRI, fontWeight: 700, fontSize: size }} fill={`url(#${uid}-gold)`} stroke="#5E4535" strokeWidth={1.2} strokeOpacity={0.4}>{text}</text>
+    <text x={x} y={y} direction="rtl" textAnchor="middle" style={{ fontFamily: AMIRI, fontWeight: 700, fontSize: size }} fill={`url(#${uid}-gold)`}
+      {...(outline ? { stroke: "#2B1E14", strokeWidth: size * 0.12, strokeOpacity: 0.8, paintOrder: "stroke" } : { stroke: "#5E4535", strokeWidth: 1.2, strokeOpacity: 0.4 })}>{text}</text>
     <ellipse cx={x} cy={y + size * 0.06} rx={size * 2.2} ry={size * 0.2} fill="#E9D8C4" opacity={0.3} filter={`url(#${uid}-mist)`} />
   </g>
 );
@@ -304,7 +305,8 @@ const PlaceName: React.FC<{ uid: string; x: number; y: number; text: string; siz
 const Galley: React.FC<{ x: number; y: number; k: number; tilt?: number; flip?: boolean; tone?: string; oarsUp?: boolean }> = ({ x, y, k, tilt = 0, flip, tone = K.hull, oarsUp }) => (
   <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${flip ? -k : k} ${k})`}>
     <ellipse cx={0} cy={10} rx={130} ry={9} fill="#000" opacity={0.18} />
-    {Array.from({ length: 14 }, (_, i) => { const ox = -78 + i * 12; return <path key={i} d={oarsUp ? `M${ox} -6 L${ox - 10} -26` : `M${ox} -4 L${ox - 13} 24`} stroke={mixHex(tone, "#000000", 0.25)} strokeWidth={2.4} strokeLinecap="round" />; })}
+    {/* مجاديف قليلة قصيرة (سبعة ظاهرة) لتُقرأ سفينةً لا حشرة */}
+    {Array.from({ length: 7 }, (_, i) => { const ox = -66 + i * 22; return <path key={i} d={oarsUp ? `M${ox} -6 L${ox - 6} -20` : `M${ox} -2 L${ox - 7} 15`} stroke={mixHex(tone, "#000000", 0.25)} strokeWidth={3.4} strokeLinecap="round" />; })}
     <path d="M-112 -10 C-120 -24 -122 -44 -106 -58 L-100 -54 C-110 -42 -106 -26 -96 -18 L96 -18 L112 -14 L134 -3 L112 1 L96 6 L-90 6 C-100 4 -108 0 -112 -10 Z" fill={tone} stroke={C.ink} strokeWidth={2.4} strokeLinejoin="round" />
     <path d="M-96 -11 H98" stroke={C.gold} strokeWidth={2.2} opacity={0.75} />
     <path d="M-96 -2 H96" stroke={mixHex(tone, "#000000", 0.3)} strokeWidth={1.6} />
@@ -545,7 +547,7 @@ const T1: TerrainSpec = {
 const Scene1: React.FC<SceneProps> = ({ uid, v }) => {
   const g = useTerrain(T1, 101);
   if (v === "a") {
-    const elder: Use = { kind: "elder", pose: PO.raiseCard, x: 250, ground: 930, s: 3.6, facing: 1 };
+    const elder: Use = { kind: "elder", pose: PO.raiseCard, x: 170, ground: 930, s: 3.6, facing: 1 };
     const hist: Use = { kind: "traveler", pose: PO.holdBook, prop: "book", x: 960, ground: 930, s: 3.4, facing: 1 };
     const youth: Use = { kind: "youth", pose: PO.raiseCard, x: 1720, ground: 930, s: 3.6, facing: -1 };
     const ships: LL[] = [[23.572, 37.946], [23.586, 37.938]];
@@ -556,7 +558,7 @@ const Scene1: React.FC<SceneProps> = ({ uid, v }) => {
         {(["salamis", "athens", "aegina"] as HcPlace[]).map((p) => { const q = g.at(HC_PLACES[p].at as LL); return <PlaceLabel key={p} uid={uid} x={q[0]} y={q[1]} text={HC_PLACES[p].ar} size={p === "salamis" ? 60 : 52} />; })}
         <Ledge uid={uid} y={850} seed={11} />
         {[elder, hist, youth].map((u, i) => <Actor key={i} uid={uid} u={u} fid={`f${i}`} shadow={1} />)}
-        {heldCard(elder, "إيجينا", 0.9)}
+        {heldCard(elder, "إيجينا", 0.85)}
         {heldCard(youth, "أثينا", 0.9)}
       </g>
     );
@@ -826,7 +828,7 @@ const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
       <Lamp uid={uid} x={hh[0] + 260} y={hh[1] + 20} k={1.6} />
       <Actor uid={uid} u={hist} fid="f0" shadow={0} />
       {cards(hist, 1.5)}
-      <MapLens uid={uid} cx={1680} cy={290} r={150} center={[22.85, 37.7]} scale={60000} detail pins={["argos"]} />
+      <MapLens uid={uid} cx={1680} cy={290} r={150} center={[22.75, 37.6]} scale={70000} detail pins={["argos"]} />
       <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
     </g>
   );
@@ -882,12 +884,13 @@ const Scene5: React.FC<SceneProps> = ({ uid, v }) => {
         <Landscape uid={uid} light="dusk" hz={hz} seed={52} ground={false} />
         {/* كوه رحمت خلف المصطبة */}
         <Headland x0={-200} x1={2100} base={hz + 60} peak={170} seed={9} c="#3E2C48" />
-        <PlaceName uid={uid} x={1450} y={300} text="برسبوليس" size={100} />
         {/* المصطبة وأعمدتها */}
         <rect x={-40} y={hz + 40} width={W + 80} height={70} fill="#5A4250" />
         <path d={`M-40 ${hz + 40} H${W + 40}`} stroke={C.sand} strokeWidth={3} opacity={0.4} />
         {[170, 420, 670, 1250, 1500, 1750].map((x, i) => <Column key={x} x={x} base={hz + 40} top={300 + (i % 2) * 6} w={18} c="#4A3448" lit={C.sand} />)}
         <path d={`M100 296 H760 M1180 296 H1840`} stroke="#4A3448" strokeWidth={22} />
+        {/* الاسم على صخر الجبل فوق عوارض الأعمدة (لا يمر خلفها) */}
+        <PlaceName uid={uid} x={960} y={238} text="برسبوليس" size={96} outline />
         <path d={`M-40 ${hz + 110} H${W + 40} V${H} H-40 Z`} fill="#3E2C2A" />
         <Jars xs={[200, 290]} ground={905} k={0.9} />
         {[keeper, youth, scribe].map((u, i) => <Actor key={i} uid={uid} u={u} fid={`f${i}`} shadow={1} />)}
@@ -948,8 +951,8 @@ const Scene6: React.FC<SceneProps> = ({ uid, v }) => {
     return (
       <g>
         <Landscape uid={uid} light="dawn" hz={hz} seed={63} n={6} spread={34} />
-        <PlaceName uid={uid} x={300} y={hz + 10} text="سارديس" size={64} />
-        <PlaceName uid={uid} x={1640} y={hz - 6} text="سوسة" size={50} o={0.85} />
+        <PlaceName uid={uid} x={300} y={hz + 10} text="سارديس" size={82} outline />
+        <PlaceName uid={uid} x={1640} y={hz - 6} text="سوسة" size={68} outline />
         <path d="M-40 880 Q960 860 1960 884 L1960 930 Q960 906 -40 926 Z" fill="#7A5C4A" />
         <Dust seed={64} n={70} y0={420} y1={900} />
         {[merchant, youth].map((u, i) => (
