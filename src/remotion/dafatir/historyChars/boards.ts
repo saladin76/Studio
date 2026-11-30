@@ -26,6 +26,7 @@
 import type { CharacterSpec } from "../../../plan/characterPolicy";
 import { routePolicy, type RouteDocumented } from "../../../geo/routeDocumented";
 import { FL_EPISODE, FL_EPISODE_TITLE, flScene, flSpec, type FlFigure } from "../characters/boards";
+import { COSTUMES, type CostumeId } from "../characters/costumes";
 
 export type HcVariant = "a" | "b" | "c";
 export const HC_VARIANT_AR: Record<HcVariant, string> = { a: "أ", b: "ب", c: "ج" };
@@ -35,6 +36,9 @@ export const HC_EPISODE = FL_EPISODE;
 export const HC_EPISODE_TITLE = FL_EPISODE_TITLE;
 /** أسلوب رسم الشخصيات في النماذج الثلاثة (قرار المالك ٣٠ نوفمبر: «أ» حبر على الصفحة) */
 export const HC_FIGURE_STYLE = "a" as const;
+/** النِّسَب: سبعة رؤوس (نِسَب «ب») بخط «أ»، بأزياء الحضارات (EraFigure، اعتماد المالك ٣٠ نوفمبر) */
+export const HC_HEADS_TALL = 7;
+export const hcCostumeCivs = (s: Pick<HcScene, "costumes">) => s.costumes.map((c) => COSTUMES[c].civ);
 
 /** الأماكن الحقيقية بإحداثياتها (خط الطول، خط العرض) */
 export const HC_PLACES = {
@@ -57,26 +61,28 @@ export type HcScene = {
   /** الأماكن الحقيقية المذكورة في كلام المشهد (تُكتب بأسمائها وحدها) */
   places: HcPlace[];
   figures: FlFigure[];
+  /** زيّ كل شخصية من مكتبة أزياء الحضارات (D259): يونان في ١–٤، وفرس وعيلام في ٥–٦ */
+  costumes: CostumeId[];
   roles: string[];
   /** مكان المؤرخ في اللوحة إن ظهر (عامة الناس بلا اسم عليه؛ انظر اقرأني) */
   historian?: number;
 };
 
-const S = (scene: number, places: HcPlace[], figures: FlFigure[], roles: string[], historian?: number): HcScene => {
+const S = (scene: number, places: HcPlace[], figures: FlFigure[], costumes: CostumeId[], roles: string[], historian?: number): HcScene => {
   const f = flScene(scene);
-  return { scene, episodeScene: f.episodeScene, titleAr: f.titleAr, narration: f.narration, caption: f.caption, places, figures, roles, historian };
+  return { scene, episodeScene: f.episodeScene, titleAr: f.titleAr, narration: f.narration, caption: f.caption, places, figures, costumes, roles, historian };
 };
 
 export const HC_SCENES: HcScene[] = [
-  S(1, ["salamis", "athens", "aegina"], ["elder", "traveler", "youth"],
+  S(1, ["salamis", "athens", "aegina"], ["elder", "traveler", "youth"], ["greek-elder", "greek-historian", "greek-youth"],
     ["رجل من أهل إيجينا يرفع ورقة روايتهم", "المؤرخ بكتابه (لا يتكلم)", "شاب من أهل أثينا يرفع ورقة روايتهم"], 1),
-  S(2, ["aegina"], ["woman", "elder", "traveler"],
+  S(2, ["aegina"], ["woman", "elder", "traveler"], ["greek-woman", "greek-elder", "greek-historian"],
     ["امرأة من أهل إيجينا تشرح بيدها", "رجل كبير من أهل إيجينا يشير إلى سفينة", "المؤرخ جالسًا يكتب (لا يتكلم)"], 2),
-  S(3, ["salamis"], ["commander"], ["قائد عام على سفح الشاطئ يرى اضطراب الصفوف (بلا اسم)"]),
-  S(4, ["argos"], ["traveler"], ["المؤرخ يكتب الرواية ويمسك التصديق (لا يتكلم)"], 0),
-  S(5, ["persepolis"], ["merchant", "scholar", "youth"], ["أمين المخزن يصب المؤن من الجرة", "كاتب يدوّن على لوح الطين", "شاب يستلم حصته"]),
-  // المسافران تاجر وشاب (لا الرحّالة الذي يمثّل المؤرخ في المشاهد الأخرى، فلا يُفهم أن المؤرخ هو الماشي)
-  S(6, ["sardis", "susa"], ["merchant", "youth"], ["تاجر بعصاه على الطريق", "شاب بحقيبته على الطريق"]),
+  S(3, ["salamis"], ["commander"], ["greek-commander"], ["قائد عام على سفح الشاطئ يرى اضطراب الصفوف (بلا اسم)"]),
+  S(4, ["argos"], ["traveler"], ["greek-historian"], ["المؤرخ يكتب الرواية ويمسك التصديق (لا يتكلم)"], 0),
+  S(5, ["persepolis"], ["merchant", "scholar", "youth"], ["persian-man", "persian-scribe", "persian-youth"], ["أمين المخزن يصب المؤن من الجرة", "كاتب يدوّن على لوح الطين", "شاب يستلم حصته"]),
+  // المسافران فارسي وعيلامي (لا المؤرخ اليوناني، فلا يُفهم أن المؤرخ هو الماشي)
+  S(6, ["sardis", "susa"], ["merchant", "youth"], ["persian-traveler", "elamite-man"], ["مسافر فارسي بعصاه على الطريق", "مسافر عيلامي بحقيبته على الطريق"]),
 ];
 
 /** إعلان D249 لكل شخصية في المشهد (خانات c1… بترتيب المواضع) */
@@ -145,13 +151,13 @@ export const HC_BOARDS: HcBoard[] = [
     "«تسجل» بقت فعل قدام عينيك، والباقي سياق مغبّش."),
 
   b(6, "a", "الأرض مسرحًا: من الأناضول إلى عيلام، نقطتان بلا خط",
-    "الكاميرا مائلة على الأرض الحقيقية من الأناضول للرافدين وعيلام (طوروس وزاغروس والنهرين). مع «سارديس» دبوس واسم في الغرب، ومع «سوسة» دبوس واسم في الشرق؛ من غير أي خط بينهم ولا محطات. في المقدمة طريق ترابي عرضي والتاجر والشاب ماشيين عليه.",
+    "الكاميرا مائلة على الأرض الحقيقية من الأناضول للرافدين وعيلام (طوروس وزاغروس والنهرين). مع «سارديس» دبوس واسم في الغرب، ومع «سوسة» دبوس واسم في الشرق؛ من غير أي خط بينهم ولا محطات. في المقدمة طريق ترابي عرضي والمسافر الفارسي والمسافر العيلامي ماشيين عليه.",
     "الجغرافيا الحقيقية بتبين المسافة، والنقطتين من غير وصل احترامًا لـ«لا طريق غير موثّق» (قرار المحرر)."),
   b(6, "b", "المكان والنور: فجر على الطريق بين التلال",
-    "فجر وردي ذهبي من غير قرص شمس، وتلال طبقات بالضباب. التاجر بعصاه والشاب بحقيبته بخطوة طويلة، وظلهم ممدود قدامهم. «سارديس» على التل ورا، و«سوسة» بعيد عند الأفق؛ من غير خط بينهم.",
+    "فجر وردي ذهبي من غير قرص شمس، وتلال طبقات بالضباب. المسافر الفارسي بعصاه وقلنسوته والمسافر العيلامي بعصابته وحقيبته بخطوة طويلة، وظلهم ممدود قدامهم. «سارديس» على التل ورا، و«سوسة» بعيد عند الأفق؛ من غير خط بينهم.",
     "الضوء والخطوة الطويلة بيقولوا «مسافة» و«طريق» بالإحساس."),
   b(6, "c", "لقطة قريبة: خطوة على الطريق وعدسة بنقطتين",
-    "لقطة قريبة متابعة: رجلين التاجر وعصاه والشاب بيعدّوا، والتراب طالع من الخطوة. عدسة الخريطة فيها نقطتين «سارديس» و«سوسة» من غير خط.",
+    "لقطة قريبة متابعة: رجلين المسافر الفارسي وعصاه والمسافر العيلامي بيعدّوا، والتراب طالع من الخطوة. عدسة الخريطة فيها نقطتين «سارديس» و«سوسة» من غير خط.",
     "القرب من الخطوة بيدّي إيقاع السفر، والعدسة بتحدد الطرفين بأمانة."),
 ];
 

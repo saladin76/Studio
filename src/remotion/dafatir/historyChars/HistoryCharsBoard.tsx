@@ -25,9 +25,9 @@ import { useBrandFonts } from "../../useBrandFonts";
 import { rivers as RIVERS } from "../../../geo/places";
 import { C, Caption, Tag, rng } from "../horizon/kit";
 import { DAFATIR_GLOBE } from "../geo/look";
-import { Figure, PO, rig, toWorld, type Pose, type Prop } from "../characters/FeaturelessBoard";
-import type { FlFigure } from "../characters/boards";
-import { HC_BOARDS, HC_FIGURE_STYLE, HC_PLACES, HC_STYLE_NAME, HC_VARIANT_AR, hcScene, royalRoadDrawing, type HcPlace, type HcVariant } from "./boards";
+import { ERA_POSES, EraFigure, eraHand, type EraPose, type EraProp } from "../characters/EraFigure";
+import type { CostumeId } from "../characters/costumes";
+import { HC_BOARDS, HC_PLACES, HC_STYLE_NAME, HC_VARIANT_AR, hcScene, royalRoadDrawing, type HcPlace, type HcVariant } from "./boards";
 
 const W = 1920, H = 1080;
 const AMIRI = "'Amiri', serif";
@@ -156,19 +156,40 @@ const NEAR_EAST_RIDGES: Ridge[] = [
 ];
 
 /**
- * كتلة كل سلسلة بالضوء والظل (لا قمم مسننة): خط القمم مزاحًا نحو الضوء (يسار الشاشة، جهة الغروب) ونحو الظل، بعرض يتبع
- * القرب، ثم تنعيم؛ كما أُصلحت تضاريس «الخريطة الحيّة» (D251).
+ * كتلة كل سلسلة بالضوء والظل، حادة الحواف (لا قمم مسننة ولا بقع مغبشة): خط القمم مرفوع بارتفاع يتغير بنعومة ويتلاشى عند
+ * الطرفين، ووجهان إلى قاعدتين على جانبيه؛ الوجه الذي يلي يسار الشاشة (جهة الغروب) مضاء، والآخر في الظل، وخطوط مسيل خفيفة
+ * على وجه الظل.
  */
-type Massif = { lit: string; shade: string; crest: string; w: number };
-const buildMassifs = (ridges: Ridge[], merc: GeoProjection, p3: P3, scale: number): Massif[] => ridges.flatMap((ridge) => {
-  const pts = ridge.pts.map((ll) => merc(ll) as Pt).filter((p) => p3(p[0], p[1])[2] > 120);
-  if (pts.length < 2) return [];
-  const off = (dx: number) => line(pts.map(([x, y]) => { const q = p3(x + dx, y); return [q[0], q[1]] as Pt; }));
-  const mid = pts[Math.floor(pts.length / 2)]!;
-  const k = 1 / p3(mid[0], mid[1])[2];
-  const w = ridge.h * scale * 2.2 * k * 1300;
-  return [{ lit: off(-ridge.h * scale * 0.6), shade: off(ridge.h * scale * 0.6), crest: off(0), w }];
-});
+type Massif = { depth: number; lit: string; shade: string; crest: string; gullies: string[] };
+const buildMassifs = (ridges: Ridge[], merc: GeoProjection, p3: P3, scale: number): Massif[] => ridges.flatMap((ridge, ri) => {
+  const raw = ridge.pts.map((ll) => merc(ll) as Pt);
+  const dense: Pt[] = [];
+  for (let i = 1; i < raw.length; i++) {
+    const [a, b] = [raw[i - 1]!, raw[i]!];
+    const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12));
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) dense.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  }
+  const pts = dense.filter((q) => p3(q[0], q[1])[2] > 160);
+  if (pts.length < 3) return [];
+  const N = pts.length;
+  const crest: Pt[] = [], A: Pt[] = [], B: Pt[] = [];
+  pts.forEach((q, i) => {
+    const prev = pts[Math.max(0, i - 1)]!, next = pts[Math.min(N - 1, i + 1)]!;
+    const dx = next[0] - prev[0], dy = next[1] - prev[1], len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const env = Math.sin((Math.PI * (i + 0.5)) / N) ** 0.6;
+    const h = ridge.h * scale * env * (0.78 + 0.22 * Math.sin(i * 0.9 + ri * 1.7) * Math.cos(i * 0.37));
+    const w = ridge.h * scale * 2.4 * (0.4 + 0.6 * env);
+    const c = p3(q[0], q[1], h), a = p3(q[0] + nx * w, q[1] + ny * w), b = p3(q[0] - nx * w, q[1] - ny * w);
+    crest.push([c[0], c[1]]); A.push([a[0], a[1]]); B.push([b[0], b[1]]);
+  });
+  const avgX = (xs: Pt[]) => xs.reduce((s2, q) => s2 + q[0], 0) / xs.length;
+  const [litBase, shadeBase] = avgX(A) < avgX(B) ? [A, B] : [B, A];
+  const face = (base: Pt[]) => poly([...base, ...[...crest].reverse()]);
+  const gullies = crest.filter((_, i) => i % 3 === 1).map((cq, k) => { const bq = shadeBase[k * 3 + 1]!; return line([cq, [cq[0] + (bq[0] - cq[0]) * 0.7, cq[1] + (bq[1] - cq[1]) * 0.7]]); });
+  const mid = pts[Math.floor(N / 2)]!;
+  return [{ depth: p3(mid[0], mid[1])[2], lit: face(litBase), shade: face(shadeBase), crest: line(crest), gullies }];
+}).sort((a, b) => b.depth - a.depth);
 
 type TerrainSpec = {
   center: LL; scale: number; cam: Cam;
@@ -235,7 +256,6 @@ const TerrainLayer: React.FC<{ uid: string; spec: TerrainSpec; g: Terrain }> = (
           <stop offset="1" stopColor={C.night} stopOpacity="0.34" />
         </linearGradient>
         <clipPath id={`${uid}-tplane`}><path d={g.plane} /></clipPath>
-        <filter id={`${uid}-massif`} x="-0.3" y="-0.3" width="1.6" height="1.6"><feGaussianBlur stdDeviation="10" /></filter>
         {g.box ? <mask id={`${uid}-tout`}><rect width={W} height={H} fill="#fff" /><path d={g.box} fill="#000" /></mask> : null}
       </defs>
       <rect width={W} height={H} fill={`url(#${uid}-tsky)`} />
@@ -246,11 +266,14 @@ const TerrainLayer: React.FC<{ uid: string; spec: TerrainSpec; g: Terrain }> = (
         {g.land10 ? <path d={g.land10} fill={landTone} stroke={C.ink} strokeWidth={2.4} strokeLinejoin="round" /> : null}
         {/* الأنهار خطوط رفيعة باهتة (لا تُقرأ طريقًا) */}
         {g.rivers.map((d, i) => <path key={i} d={d} stroke={K.river} strokeWidth={1.6} fill="none" strokeLinecap="round" opacity={0.45} />)}
-        <g filter={`url(#${uid}-massif)`}>
-          {g.massifs.map((m, i) => <path key={`ms${i}`} d={m.shade} stroke={K.shadeDeep} strokeWidth={m.w} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.34} />)}
-          {g.massifs.map((m, i) => <path key={`ml${i}`} d={m.lit} stroke={K.lit} strokeWidth={m.w * 0.8} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.6} />)}
-          {g.massifs.map((m, i) => <path key={`mc${i}`} d={m.crest} stroke={K.shade} strokeWidth={Math.max(2, m.w * 0.12)} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.35} />)}
-        </g>
+        {g.massifs.map((m, i) => (
+          <g key={`m${i}`}>
+            <path d={m.shade} fill={K.shade} stroke={C.ink} strokeWidth={1.1} strokeOpacity={0.45} strokeLinejoin="round" />
+            <path d={m.lit} fill={K.lit} stroke={C.ink} strokeWidth={1.1} strokeOpacity={0.45} strokeLinejoin="round" />
+            {m.gullies.map((d, k) => <path key={k} d={d} stroke={K.shadeDeep} strokeWidth={1.4} opacity={0.4} strokeLinecap="round" />)}
+            <path d={m.crest} stroke={C.ink} strokeWidth={1.6} fill="none" opacity={0.55} strokeLinejoin="round" />
+          </g>
+        ))}
       </g>
       <rect x={0} y={hz} width={W} height={320} fill={`url(#${uid}-thaze)`} />
       <rect width={W} height={H} fill={`url(#${uid}-tside)`} />
@@ -296,6 +319,12 @@ const Galley: React.FC<{ x: number; y: number; k: number; tilt?: number; flip?: 
     <path d="M-94 -16 H104" stroke={C.gold} strokeWidth={3} opacity={0.8} />
     {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={-78 + i * 17} cy={-4} r={2.6} fill={mixHex(tone, "#000000", 0.45)} />)}
     <path d="M-96 6 H94" stroke={mixHex(tone, "#000000", 0.3)} strokeWidth={1.8} />
+    {/* سارية قصيرة بشراع مطوي على عارضته، ومجداف التوجيه عند المؤخّرة: تُقرأ سفينةً من أول نظرة */}
+    <path d="M6 -24 V-78" stroke={C.ink} strokeWidth={4} strokeLinecap="round" />
+    <path d="M-34 -72 Q6 -80 46 -72" stroke={C.ink} strokeWidth={3} fill="none" />
+    <path d="M-30 -72 Q6 -64 42 -72 Q6 -70 -30 -72 Z" fill="#E6D3B0" stroke={C.ink} strokeWidth={1.6} />
+    <path d="M-92 -20 L-118 22" stroke={C.ink} strokeWidth={4} strokeLinecap="round" />
+    <path d="M-120 18 l-6 12 l10 -2 Z" fill={tone} stroke={C.ink} strokeWidth={1.4} />
     <path d="M-120 14 q 14 -5 28 0 t 28 0 M100 14 q 14 -5 28 0" stroke="#F7E6C8" strokeWidth={2} fill="none" opacity={0.45} />
   </g>
 );
@@ -378,19 +407,19 @@ const Tablet: React.FC<{ x: number; y: number; k: number; rot?: number }> = ({ x
 };
 
 // ───────────────────────── الشخصيات ─────────────────────────
-type Use = { kind: FlFigure; pose: Pose; prop?: Prop; x: number; ground: number; s: number; facing: 1 | -1 };
-const handOf = (u: Use, far = false): Pt => {
-  const R = rig(HC_FIGURE_STYLE, u.kind, u.pose);
-  return toWorld((far ? R.far : R.near)[2]!, u.x, u.ground, u.s, u.facing);
-};
-/** الشخصية بأسلوب «أ» في ضوء المشهد، وظلها على الأرض بعيدًا عن جهة الضوء */
+/** الشخصية في المشهد: زيّ حضارتها، ووضعيتها، ومقياسها (s ≈ ارتفاع الشخصية ÷ ١٠٠ بكسل؛ الرأس = s × ١٤) */
+type Use = { id: CostumeId; pose: EraPose; prop?: EraProp; x: number; ground: number; s: number; facing: 1 | -1; turn?: number };
+const PO = ERA_POSES;
+const unit = (u: Use) => u.s * 14;
+const handOf = (u: Use, far = false): Pt => eraHand(u.id, u.turn ?? 1, u.pose, u.x, u.ground, unit(u), u.facing, far ? "far" : "near");
+/** الشخصية بنِسَب سبعة رؤوس وزيّ حضارتها في ضوء المشهد، وظلها على الأرض بعيدًا عن جهة الضوء */
 const Actor: React.FC<{ uid: string; u: Use; fid: string; focus?: "sharp" | "soft" | "far"; shadow?: 1 | -1 | 0 }> = ({ uid, u, fid, focus = "sharp", shadow = 1 }) => (
   <g>
     {shadow ? (
       <ellipse cx={u.x + shadow * u.s * 30} cy={u.ground + 2} rx={u.s * 36} ry={u.s * 3.2} fill="#000" opacity={0.34} filter={`url(#${uid}-soft)`} />
     ) : null}
     <g filter={`url(#${uid}-${focus === "sharp" ? "grade" : focus === "soft" ? "dof" : "dof2"})`}>
-      <Figure v={HC_FIGURE_STYLE} uid={uid} kind={u.kind} pose={u.pose} prop={u.prop} x={u.x} ground={u.ground} s={u.s} facing={u.facing} fid={fid} />
+      <EraFigure uid={uid} id={u.id} turn={u.turn ?? 1} pose={u.pose} prop={u.prop} x={u.x} ground={u.ground} u={unit(u)} facing={u.facing} fid={fid} />
     </g>
   </g>
 );
@@ -533,9 +562,9 @@ const T1: TerrainSpec = {
 const Scene1: React.FC<SceneProps> = ({ uid, v }) => {
   const g = useTerrain(T1, 101);
   if (v === "a") {
-    const elder: Use = { kind: "elder", pose: PO.raiseCard, x: 170, ground: 930, s: 3.6, facing: 1 };
-    const hist: Use = { kind: "traveler", pose: PO.holdBook, prop: "book", x: 960, ground: 930, s: 3.4, facing: 1 };
-    const youth: Use = { kind: "youth", pose: PO.raiseCard, x: 1720, ground: 930, s: 3.6, facing: -1 };
+    const elder: Use = { id: "greek-elder", pose: PO.raise, x: 170, ground: 930, s: 3.6, facing: 1 };
+    const hist: Use = { id: "greek-historian", pose: PO.holdScroll, prop: "scroll", x: 960, ground: 930, s: 3.4, facing: 1 };
+    const youth: Use = { id: "greek-youth", pose: PO.raise, x: 1720, ground: 930, s: 3.6, facing: -1 };
     const ships: LL[] = [[23.572, 37.946], [23.586, 37.938]];
     return (
       <g>
@@ -551,9 +580,9 @@ const Scene1: React.FC<SceneProps> = ({ uid, v }) => {
   }
   if (v === "b") {
     const hz = 470;
-    const elder: Use = { kind: "elder", pose: PO.raiseCard, x: 330, ground: 905, s: 4, facing: 1 };
-    const hist: Use = { kind: "traveler", pose: PO.holdBook, prop: "book", x: 900, ground: 905, s: 4, facing: 1 };
-    const youth: Use = { kind: "youth", pose: PO.raiseCard, x: 1580, ground: 905, s: 4, facing: -1 };
+    const elder: Use = { id: "greek-elder", pose: PO.raise, x: 330, ground: 905, s: 4, facing: 1 };
+    const hist: Use = { id: "greek-historian", pose: PO.holdScroll, prop: "scroll", x: 900, ground: 905, s: 4, facing: 1 };
+    const youth: Use = { id: "greek-youth", pose: PO.raise, x: 1580, ground: 905, s: 4, facing: -1 };
     return (
       <g>
         <Landscape uid={uid} light="dusk" hz={hz} seed={12} ground={false} />
@@ -574,9 +603,9 @@ const Scene1: React.FC<SceneProps> = ({ uid, v }) => {
     );
   }
   const hz = 520;
-  const elder: Use = { kind: "elder", pose: PO.raiseCard, x: 230, ground: 1240, s: 7, facing: 1 };
-  const hist: Use = { kind: "traveler", pose: PO.holdBook, prop: "book", x: 960, ground: 1190, s: 8.4, facing: 1 };
-  const youth: Use = { kind: "youth", pose: PO.raiseCard, x: 1700, ground: 1240, s: 7, facing: -1 };
+  const elder: Use = { id: "greek-elder", pose: PO.raise, x: 230, ground: 1240, s: 7, facing: 1 };
+  const hist: Use = { id: "greek-historian", pose: PO.holdScroll, prop: "scroll", x: 960, ground: 1190, s: 8.4, facing: 1 };
+  const youth: Use = { id: "greek-youth", pose: PO.raise, x: 1700, ground: 1240, s: 7, facing: -1 };
   return (
     <g>
       <g filter={`url(#${uid}-dof2)`}>
@@ -605,9 +634,9 @@ const AeginaFrame: React.FC<{ y: number; x: number; k?: number }> = ({ y, x, k =
 const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
   const g = useTerrain(T2, 202);
   if (v === "a") {
-    const woman: Use = { kind: "woman", pose: PO.gesture, x: 300, ground: 930, s: 3.6, facing: 1 };
-    const elder: Use = { kind: "elder", pose: PO.point, x: 560, ground: 930, s: 3.6, facing: 1 };
-    const hist: Use = { kind: "traveler", pose: PO.writeSit, x: 1500, ground: 930, s: 3.6, facing: -1 };
+    const woman: Use = { id: "greek-woman", pose: PO.gesture, x: 300, ground: 930, s: 3.6, facing: 1 };
+    const elder: Use = { id: "greek-elder", pose: PO.point, x: 560, ground: 930, s: 3.6, facing: 1 };
+    const hist: Use = { id: "greek-historian", pose: PO.write, x: 1500, ground: 930, s: 3.6, facing: -1 };
     const hh = handOf(hist);
     const ship = g.at([23.485, 37.77]);
     return (
@@ -624,9 +653,9 @@ const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
   }
   if (v === "b") {
     const hz = 540;
-    const elder: Use = { kind: "elder", pose: PO.point, x: 470, ground: 900, s: 4, facing: 1 };
-    const woman: Use = { kind: "woman", pose: PO.gesture, x: 760, ground: 900, s: 4, facing: 1 };
-    const hist: Use = { kind: "traveler", pose: PO.writeSit, x: 1240, ground: 900, s: 4, facing: -1 };
+    const elder: Use = { id: "greek-elder", pose: PO.point, x: 470, ground: 900, s: 4, facing: 1 };
+    const woman: Use = { id: "greek-woman", pose: PO.gesture, x: 760, ground: 900, s: 4, facing: 1 };
+    const hist: Use = { id: "greek-historian", pose: PO.write, x: 1240, ground: 900, s: 4, facing: -1 };
     const hh = handOf(hist);
     return (
       <g>
@@ -645,9 +674,9 @@ const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
       </g>
     );
   }
-  const elder: Use = { kind: "elder", pose: PO.point, x: 470, ground: 960, s: 5, facing: 1 };
-  const woman: Use = { kind: "woman", pose: PO.gesture, x: 800, ground: 960, s: 5, facing: 1 };
-  const hist: Use = { kind: "traveler", pose: PO.writeSit, prop: "book", x: 1640, ground: 1260, s: 8.8, facing: -1 };
+  const elder: Use = { id: "greek-elder", pose: PO.point, x: 470, ground: 960, s: 5, facing: 1 };
+  const woman: Use = { id: "greek-woman", pose: PO.gesture, x: 800, ground: 960, s: 5, facing: 1 };
+  const hist: Use = { id: "greek-historian", pose: PO.write, prop: "scroll", x: 1640, ground: 1260, s: 8.8, facing: -1 };
   return (
     <g>
       <g filter={`url(#${uid}-dof2)`}>
@@ -684,7 +713,7 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
   const R = rng(303);
   if (v === "b") {
     const hz = 470;
-    const cmd: Use = { kind: "commander", pose: PO.commandRock, x: 300, ground: 880, s: 4.2, facing: 1 };
+    const cmd: Use = { id: "greek-commander", pose: PO.command, x: 300, ground: 880, s: 4.2, facing: 1 };
     const rows = [
       { y: 540, k: 0.45, n: 9 }, { y: 600, k: 0.62, n: 7 }, { y: 680, k: 0.85, n: 5 },
     ];
@@ -706,7 +735,7 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
       </g>
     );
   }
-  const cmd: Use = { kind: "commander", pose: PO.commandRock, x: 620, ground: 1260, s: 8.6, facing: 1 };
+  const cmd: Use = { id: "greek-commander", pose: PO.command, x: 620, ground: 1260, s: 8.6, facing: 1 };
   return (
     <g>
       <g filter={`url(#${uid}-dof2)`}>
@@ -724,7 +753,7 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
 const Scene3a: React.FC<{ uid: string }> = ({ uid }) => {
   const g = useTerrain(T3, 303);
   const R = rng(304);
-  const cmd: Use = { kind: "commander", pose: PO.commandRock, x: 330, ground: 930, s: 4.2, facing: 1 };
+  const cmd: Use = { id: "greek-commander", pose: PO.command, x: 330, ground: 930, s: 4.2, facing: 1 };
   const ships = shipsInStrait(305).map((ll) => ({ q: g.at(ll), t: (R() - 0.5) * 40, f: R() > 0.5 })).sort((a, b) => a.q[1] - b.q[1]);
   const sal = g.at([23.53, 37.945]);
   return (
@@ -756,7 +785,7 @@ const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
     );
   };
   if (v === "a") {
-    const hist: Use = { kind: "traveler", pose: PO.withhold, x: 520, ground: 930, s: 4.6, facing: 1 };
+    const hist: Use = { id: "greek-historian", pose: PO.withhold, x: 520, ground: 930, s: 4.6, facing: 1 };
     const hh = handOf(hist);
     const q = g.at(HC_PLACES.argos.at as LL);
     return (
@@ -774,7 +803,7 @@ const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
     );
   }
   if (v === "b") {
-    const hist: Use = { kind: "traveler", pose: PO.withhold, x: 560, ground: 900, s: 4.6, facing: 1 };
+    const hist: Use = { id: "greek-historian", pose: PO.withhold, x: 560, ground: 900, s: 4.6, facing: 1 };
     const hh = handOf(hist);
     const win = { x: 1080, y: 170, w: 640, h: 470 };
     return (
@@ -800,7 +829,7 @@ const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
       </g>
     );
   }
-  const hist: Use = { kind: "traveler", pose: PO.withhold, x: 640, ground: 1230, s: 8.6, facing: 1 };
+  const hist: Use = { id: "greek-historian", pose: PO.withhold, x: 640, ground: 1230, s: 8.6, facing: 1 };
   const hh = handOf(hist);
   return (
     <g>
@@ -839,9 +868,9 @@ const Jars: React.FC<{ xs: number[]; ground: number; k: number }> = ({ xs, groun
 const Scene5: React.FC<SceneProps> = ({ uid, v }) => {
   const g = useTerrain(T5, 505);
   const trio = (ground: number, s: number, x: [number, number, number]) => {
-    const keeper: Use = { kind: "merchant", pose: PO.pour, prop: "jar", x: x[0], ground, s, facing: 1 };
-    const youth: Use = { kind: "youth", pose: PO.receive, prop: "sack", x: x[1], ground, s, facing: -1 };
-    const scribe: Use = { kind: "scholar", pose: PO.scribeSit, prop: "tablet", x: x[2], ground, s, facing: -1 };
+    const keeper: Use = { id: "persian-man", pose: PO.pour, prop: "jar", x: x[0], ground, s, facing: 1 };
+    const youth: Use = { id: "persian-youth", pose: PO.receive, prop: "sack", x: x[1], ground, s, facing: -1 };
+    const scribe: Use = { id: "persian-scribe", pose: PO.scribe, prop: "tablet", x: x[2], ground, s, facing: -1 };
     return { keeper, youth, scribe };
   };
   if (v === "a") {
@@ -886,7 +915,7 @@ const Scene5: React.FC<SceneProps> = ({ uid, v }) => {
     );
   }
   const { keeper, youth } = trio(900, 3.4, [300, 640, 0]);
-  const scribe: Use = { kind: "scholar", pose: PO.scribeSit, x: 1250, ground: 1280, s: 9, facing: -1 };
+  const scribe: Use = { id: "persian-scribe", pose: PO.scribe, x: 1250, ground: 1280, s: 9, facing: -1 };
   const tf = handOf(scribe, true);
   return (
     <g>
@@ -915,8 +944,8 @@ const Scene6: React.FC<SceneProps> = ({ uid, v }) => {
   const road = royalRoadDrawing();
   if (road.path || road.mover) throw new Error("D253: الطريق الملكي نقطتان وحدهما.");
   if (v === "a") {
-    const merchant: Use = { kind: "merchant", pose: PO.walkStaff, prop: "staff", x: 780, ground: 930, s: 3.7, facing: 1 };
-    const youth: Use = { kind: "youth", pose: PO.walk, prop: "satchel", x: 1090, ground: 930, s: 3.7, facing: 1 };
+    const merchant: Use = { id: "persian-traveler", pose: PO.walkStaff, prop: "staff", x: 780, ground: 930, s: 3.7, facing: 1 };
+    const youth: Use = { id: "elamite-man", pose: PO.walk, prop: "satchel", x: 1090, ground: 930, s: 3.7, facing: 1 };
     return (
       <g>
         <TerrainLayer uid={uid} spec={T6} g={g} />
@@ -931,8 +960,8 @@ const Scene6: React.FC<SceneProps> = ({ uid, v }) => {
   }
   if (v === "b") {
     const hz = 560;
-    const merchant: Use = { kind: "merchant", pose: PO.walkStaff, prop: "staff", x: 820, ground: 890, s: 4.1, facing: 1 };
-    const youth: Use = { kind: "youth", pose: PO.walk, prop: "satchel", x: 1120, ground: 890, s: 4.1, facing: 1 };
+    const merchant: Use = { id: "persian-traveler", pose: PO.walkStaff, prop: "staff", x: 820, ground: 890, s: 4.1, facing: 1 };
+    const youth: Use = { id: "elamite-man", pose: PO.walk, prop: "satchel", x: 1120, ground: 890, s: 4.1, facing: 1 };
     return (
       <g>
         <Landscape uid={uid} light="dawn" hz={hz} seed={63} n={6} spread={34} />
@@ -950,8 +979,8 @@ const Scene6: React.FC<SceneProps> = ({ uid, v }) => {
       </g>
     );
   }
-  const merchant: Use = { kind: "merchant", pose: PO.walkStaff, prop: "staff", x: 700, ground: 960, s: 9.4, facing: 1 };
-  const youth: Use = { kind: "youth", pose: PO.walk, prop: "satchel", x: 1380, ground: 980, s: 8.4, facing: 1 };
+  const merchant: Use = { id: "persian-traveler", pose: PO.walkStaff, prop: "staff", x: 700, ground: 960, s: 9.4, facing: 1 };
+  const youth: Use = { id: "elamite-man", pose: PO.walk, prop: "satchel", x: 1380, ground: 980, s: 8.4, facing: 1 };
   return (
     <g>
       <g filter={`url(#${uid}-dof2)`}><Landscape uid={uid} light="dawn" hz={520} seed={65} n={6} spread={40} /></g>

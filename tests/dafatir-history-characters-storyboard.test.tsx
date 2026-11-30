@@ -15,7 +15,7 @@ import path from "node:path";
 
 vi.mock("../src/remotion/useBrandFonts", () => ({ useBrandFonts: () => true }));
 
-const { HC_BOARDS, HC_EPISODE, HC_FIGURE_STYLE, HC_FOLDER, HC_PLACES, HC_SCENES, ROYAL_ROAD, hcFileName, hcSceneSpecs, hcVariantName, royalRoadDrawing } =
+const { HC_BOARDS, HC_EPISODE, HC_FIGURE_STYLE, hcCostumeCivs, HC_FOLDER, HC_PLACES, HC_SCENES, ROYAL_ROAD, hcFileName, hcSceneSpecs, hcVariantName, royalRoadDrawing } =
   await import("../src/remotion/dafatir/historyChars/boards");
 const { FL_SCENES } = await import("../src/remotion/dafatir/characters/boards");
 const { HistoryCharsBoard, HC_STILLS } = await import("../src/remotion/dafatir/historyChars/HistoryCharsBoard");
@@ -70,6 +70,21 @@ describe("«التاريخ بالشخصيات»: البيانات", () => {
     expect(HC_SCENES.find((s) => s.scene === 6)!.figures).not.toContain("traveler");
   });
 
+  it("أزياء العصر: يونان في ١–٤ (والمؤرخ يوناني عام)، وفرس وعيلام في ٥–٦، واللوحة تستعمل الأزياء نفسها", () => {
+    const src = code(BOARD);
+    for (const s of HC_SCENES) {
+      expect(s.costumes).toHaveLength(s.figures.length);
+      const civs = hcCostumeCivs(s);
+      if (s.scene <= 4) expect(new Set(civs)).toEqual(new Set(["greek"]));
+      else for (const c of civs) expect(["persian", "elamite"]).toContain(c);
+      const start = src.indexOf(`const Scene${s.scene}`);
+      const end = src.indexOf(s.scene < 6 ? `const T${s.scene + 1}:` : "const SCENES", start);
+      const used = new Set([...src.slice(start, end).matchAll(/id: "([a-z-]+)"/g)].map((m) => m[1]));
+      expect(used, `مشهد ${s.scene}`).toEqual(new Set(s.costumes));
+    }
+    if (HC_SCENES.find((s) => s.scene === 1)!.historian !== undefined) expect(HC_SCENES[0]!.costumes[1]).toBe("greek-historian");
+  });
+
   it("الطريق الملكي نقطتان وحدهما: لا خط ولا علامة تتحرك، وطلب الخط مرفوض", () => {
     expect(ROYAL_ROAD.routeDocumented).toBe("none");
     expect(royalRoadDrawing()).toEqual({ path: false, label: null, mover: false });
@@ -81,9 +96,9 @@ describe("«التاريخ بالشخصيات»: اللوحة", () => {
   it("مشاهد حقيقية لا صفحات دفتر، والشخصية من الهيكل نفسه بأسلوب «أ»، والرأس بلا ملامح", () => {
     const src = code(BOARD);
     expect(src).not.toMatch(/\b(Page|Spine|PageStack|BookShadow|LightPool)\b/);
-    expect(src).toMatch(/<Figure v=\{HC_FIGURE_STYLE\}/);
+    expect(src).toMatch(/<EraFigure uid=\{uid\} id=\{u\.id\}/);
     expect(src).not.toMatch(/\b(eye|eyes|mouth|nose|nasal|lips|brow|brows|pupil|smile|blink|talking|halo|nimbus|footprint|footstep)\b/i);
-    expect(src).not.toMatch(/HistoricFigure/);
+    expect(src).not.toMatch(/HistoricFigure|FeaturelessBoard/);
     expect(src).not.toMatch(/<Audio|arrow|marker/i);
   });
 
