@@ -529,8 +529,9 @@ const STEP = "اسمع جوابه كاملًا قبل أن ترد";
 const STEP_SUB = "إذا سكت قليلًا، اترك له وقتًا كي يكمل";
 const Scene6: React.FC<Ctx> = (c) => {
   const { st, uid } = c;
-  const x = 230, y = 120, w = 760, h = 230;
-  const fs = fit(STEP, 58, HEAD, w - 90, 700);
+  // البطاقة أعرض، وهامش أمان للقياس: خط العرض قد يكون أعرض من تقدير القياس فيخرج النص من البطاقة والإطار
+  const x = 140, y = 120, w = 900, h = 230;
+  const fs = fit(STEP, 54, HEAD, (w - 100) * 0.8, 700);
   return (
     <g>
       <Living {...c} />
