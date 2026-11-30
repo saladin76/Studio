@@ -149,6 +149,14 @@ export const approvePreparation = async (episode: string, command: PreparationCo
   if (blockers.scriptErrors > 0) throw Error("Fix the script errors before approving the preparation.");
   if (blockers.textDiverged.scenes.length || blockers.textDiverged.unplaced.length) throw Error(textDivergenceRefusal(blockers.textDiverged, await loadPlan(episode)));
   const scriptPath = await resolveScriptPath(episode);
+  // D268: لا يُعتمد التجهيز وفي السكريبت عبارة بأسلوب الذكاء الاصطناعي (قبل أي كتابة في السجل)
+  {
+    const { scriptAiPhrases } = await import("../editorial/aiPhrasesStore");
+    const { aiPhrasesRefusal } = await import("../editorial/aiPhrases");
+    const { scriptLocation } = await import("./scriptPipelineStore");
+    const why = aiPhrasesRefusal(await scriptAiPhrases(scriptPath, scriptLocation(scriptPath).channel));
+    if (why) throw Error(why);
+  }
   const plan = await loadPlan(episode);
   if (!plan) throw Error("Prepare and save a storyboard plan first.");
   let boardNote = "";

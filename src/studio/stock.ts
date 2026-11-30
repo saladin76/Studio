@@ -120,6 +120,8 @@ export type StockEpisodeView = {
   approval: { approved: boolean; at?: string; stale?: boolean };
   /** D234: حالة السكريبت بالترتيب الثابت (المحرر ← المراجعة العلمية ← اعتمادك ← جاهز للإنتاج) */
   pipeline: ScriptPipeline;
+  /** D268: عبارات بأسلوب الذكاء الاصطناعي في السكريبت تمنع «اعتمدت السكريبت» (سطر لكل موضع: العبارة ومكانها والبديل) */
+  aiPhrases?: string[];
   note?: string;
 };
 
@@ -133,6 +135,8 @@ export type EpisodeFacts = {
   approval: StockEpisodeView["approval"];
   /** D234: جمل السكريبت التي لم تمرّ بالمحرر (من editor-review.json) */
   editor: EditorState;
+  /** D268: مواضع عبارات الذكاء الاصطناعي المانعة في السكريبت */
+  aiPhrases?: string[];
 };
 
 const NO_SCRIPT: EditorState = editorState("", null);
@@ -158,6 +162,7 @@ export const stockViews = (channel: string, stock: Stock, episodes: EpisodeFacts
         files: e?.files ?? { script: false, research: false, scenes: false, publish: false },
         specialist: s.specialist ?? [], approval: e?.approval ?? { approved: false },
         pipeline: scriptPipeline({ editor: e?.editor ?? NO_SCRIPT, specialist: s.specialist ?? [], draft: e ? isDraftStatus(e.status) : true, approval: e?.approval ?? { approved: false } }),
+        ...(e?.aiPhrases?.length ? { aiPhrases: e.aiPhrases } : {}),
         ...(s.note ? { note: s.note } : {}),
       };
     });
@@ -165,7 +170,8 @@ export const stockViews = (channel: string, stock: Stock, episodes: EpisodeFacts
     if (!seen.has(e.number) && isDraftStatus(e.status))
       views.push({ channel, week: null, day, title: e.title, ...(e.series ? { series: e.series } : {}), episode: e.number, dir: e.dir,
         batch: null, draft: true, exists: true, files: e.files, specialist: [], approval: e.approval,
-        pipeline: scriptPipeline({ editor: e.editor, specialist: null, draft: true, approval: e.approval }), note: "مسودة خارج ترتيب النشر" });
+        pipeline: scriptPipeline({ editor: e.editor, specialist: null, draft: true, approval: e.approval }),
+        ...(e.aiPhrases?.length ? { aiPhrases: e.aiPhrases } : {}), note: "مسودة خارج ترتيب النشر" });
   return views;
 };
 
