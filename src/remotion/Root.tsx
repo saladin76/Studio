@@ -36,6 +36,7 @@ import { ShortTitleStill } from "./scenes/ShortTitle";
 import { DESK_STILLS, ReaderDeskBoard } from "./zubdat/desk/ReaderDeskBoard";
 import { PM_STILLS, PlaceMapBoard } from "./dafatir/prophets/PlaceMapBoard";
 import { CHAR_STILLS, CharacterBoard } from "./balislam/characters/CharacterBoard";
+import { SAT_STILLS, SaturatedBoard } from "./balislam/saturated/SaturatedBoard";
 import { FL_STILLS, FeaturelessBoard } from "./dafatir/characters/FeaturelessBoard";
 import { HC_STILLS, HistoryCharsBoard } from "./dafatir/historyChars/HistoryCharsBoard";
 import { FP_STILLS, FigureSheetBoard } from "./dafatir/figureSheet/FigureSheetBoard";
@@ -172,6 +173,7 @@ export const RemotionRoot: React.FC = () => (
 
     {/* ستوري بورد شخصيات «بالإسلام» (D248/D250، D228) — صور للمراجعة وحدها على جهاز الرندر (مهمة stills)، لا قالب إنتاج */}
     {CHAR_STILLS.map((s) => <Still key={s.id} id={s.id} component={CharacterBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {SAT_STILLS.map((s) => <Still key={s.id} id={s.id} component={SaturatedBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* شخصيات «دفاتر الزمن» بلا ملامح (D249/D253، D228) — صور للمراجعة وحدها على جهاز الرندر (مهمة stills)، لا قالب إنتاج */}
     {FL_STILLS.map((s) => <Still key={s.id} id={s.id} component={FeaturelessBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* D256: «التاريخ بالشخصيات» (دفاتر الزمن، حلقات التاريخ العام) — صور للمراجعة وحدها على جهاز الرندر (مهمة stills)، لا قالب إنتاج */}

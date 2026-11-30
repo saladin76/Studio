@@ -54,7 +54,7 @@ describe("جدول القرارات docs/studio/decisions.md", () => {
   it("كل صف بتاريخ وسطر وحالة صالحة، وما تذكره الحالة قرار أحدث موجود", () => {
     const bad: string[] = [];
     for (const r of rows) {
-      if (!/نوفمبر/.test(r.date) || !r.title || !r.log) bad.push(`D${r.id}: صف ناقص`);
+      if (!/نوفمبر|ديسمبر/.test(r.date) || !r.title || !r.log) bad.push(`D${r.id}: صف ناقص`);
       if (!STATUS.test(r.status)) bad.push(`D${r.id}: حالة غير معروفة «${r.status}»`);
       for (const d of ids(r.status)) if (d <= r.id || !byId.has(d)) bad.push(`D${r.id}: الحالة تذكر D${d}`);
     }
