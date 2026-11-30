@@ -263,6 +263,7 @@ describe("every TTS call site goes through the guard", () => {
       path.join("src", "voice", "characterVoice.ts"), // D249/D250: character lines, library voice only (never the cloned narrator)
       path.join("src", "voice", "sentenceGenerate.ts"), // one sentence, word fix (sentenceVoice.ts actions call it)
       path.join("src", "voice", "sfx.ts"), // sound effects
+      path.join("src", "render", "worker", "historyMinuteVoice.ts"), // D271: the one-off voiced 024 minute (trial folder only, --confirm-credits)
     ].sort());
     // and each of them only receives a client created by createElevenLabs (elevenLabsFromEnv or tests' fakes)
     const created = all.filter(({ src }) => /createElevenLabs\(/.test(src)).map(({ f }) => f).sort();

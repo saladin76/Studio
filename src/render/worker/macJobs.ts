@@ -350,7 +350,8 @@ export const submitVerticalTrialScenes = async (ep: string, share: string, o: { 
  * سجلها في outDir وحده (`worker-trial-collect --out` نفسه). البوابات كلها قبل الإرسال: المحرر (D234)، واعتماد القوالب
  * (D228: القالب ولقطاته «معتمد من المالك»)، والآيات الصامتة، والشخصيات؛ ويعيد العامل فحصها في قلب الرندر.
  */
-export const submitHistoryMinute = async (share: string, o: { tag: string; outDir: string; log?: (m: string) => void }) => {
+export const submitHistoryMinute = async (share: string, o: { tag: string; outDir: string; log?: (m: string) => void;
+  /** D271: بصوت الراوي المولَّد للتجربة وحدها (مجلد التجربة voice/، historyMinuteVoice.ts)، لا صوت الحلقة */ voice?: boolean }) => {
   const log = o.log ?? (() => {});
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(o.tag) || o.tag.length > 40) throw new Error("وسم التجربة: حروف لاتينية صغيرة وأرقام وشرطات.");
   const { minutePlan } = await import("../../remotion/dafatir/historyChars/shots");
@@ -359,7 +360,10 @@ export const submitHistoryMinute = async (share: string, o: { tag: string; outDi
   const ep = HC_EPISODE.slice(0, 3);
   const scriptPath = await resolveScriptPath(ep);
   await assertEditorPassed(scriptPath);
-  const plan = minutePlan();
+  let plan = minutePlan();
+  // D271: الدقيقة المصوَّتة: المدة والكلمات من صوت التجربة نفسه (لا من صوت الحلقة، ولا يُكتب شيء في مجلدها)
+  const voiced = o.voice ? await (await import("./historyMinuteVoice")).composeMinuteVoice(plan, o.outDir) : null;
+  if (voiced) plan = voiced.plan;
   assertTemplatesApproved(plan);
   assertNoSilentQuoteScenes(plan);
   assertCharacterPolicy(plan);
@@ -370,15 +374,23 @@ export const submitHistoryMinute = async (share: string, o: { tag: string; outDi
   const rec: TrialRecord = existsSync(trialRecordFile(o.outDir)) ? JSON.parse(await readFile(trialRecordFile(o.outDir), "utf8"))
     : { tag: o.tag, episode: episodeFolder, channel, commit, submittedAt: new Date().toISOString(), jobs: [], submitted: {} };
   if (rec.tag !== o.tag || rec.episode !== episodeFolder || rec.channel !== channel) throw new Error(`مجلد التجربة ${o.outDir} لتجربة أخرى (${rec.channel} ${rec.episode} ${rec.tag}).`);
-  // لقطة وسائط الحلقة لهذه الخطة: بلا صوت ولا مؤثرات ولا تلاوة (لا يُولَّد شيء ولا يُنسخ صوت مدفوع)
-  const media = await prepareRenderMedia(ep, plan, { requireApprovedQuran: false });
-  if (Object.keys(media.voice).length) throw new Error("الدقيقة التجريبية صامتة: لقطة الوسائط فيها صوت غير متوقع.");
+  // لقطة وسائط الحلقة لهذه الخطة: بلا صوت الحلقة ولا مؤثرات ولا تلاوة (لا يُولَّد شيء ولا يُنسخ صوت مدفوع للحلقة)
+  let media = await prepareRenderMedia(ep, plan, { requireApprovedQuran: false });
+  if (Object.keys(media.voice).length) throw new Error("الدقيقة التجريبية: لقطة الوسائط فيها صوت الحلقة، وهو غير متوقع.");
+  if (voiced) {
+    // صوت التجربة وحده في لقطة خاصة بها (بصمة محتوى)، من مجلد التجربة
+    const { stageRenderFiles, defaultRenderMediaRoot } = await import("../../plan/renderStage");
+    const { studioMediaNamespace } = await import("../../plan/collect");
+    const base = await stageRenderFiles(studioMediaNamespace(scriptPath).render,
+      Object.values(voiced.clips).map((c) => ({ kind: "voice" as const, name: c.file, source: c.source })), { publicRoot: defaultRenderMediaRoot() });
+    media = { ...media, base, voice: Object.fromEntries(Object.entries(voiced.clips).map(([id, { source: _s, ...c }]) => [id, c])) };
+  }
   const mediaRel = await publishSnapshot(share, media);
-  const render: RenderSpec = { orientation: "landscape", quality: "preview", scope: { all: true }, scenePreview: false, timingMode: "estimated" };
+  const render: RenderSpec = { orientation: "landscape", quality: "preview", scope: { all: true }, scenePreview: false, timingMode: voiced ? "scene-preview" : "estimated" };
   const b: Base = { channel, episodeFolder, commit, purpose: "trial", trial: o.tag, createdAt: new Date().toISOString() };
   const sha = planSha256(plan);
   const job = validateJobV2({
-    ...baseFields(b), id: idFor(b, "trial", "minute", { c: commit, sha, base: media.base, render }), kind: "trial", media: mediaRel, render,
+    ...baseFields(b), id: idFor(b, "trial", voiced ? "minute-voice" : "minute", { c: commit, sha, base: media.base, render }), kind: "trial", media: mediaRel, render,
     expected: { durationSec: secondsOf(plan, media), ...sizeFor("preview", "landscape") },
     inputs: { planSha256: sha, plan, media, narrationGain: {} },
   });
@@ -386,7 +398,7 @@ export const submitHistoryMinute = async (share: string, o: { tag: string; outDi
   rec.submitted[job.id] = job;
   if (!rec.jobs.some((j) => j.id === job.id)) rec.jobs.push({ id: job.id, kind: job.kind });
   await writeFile(trialRecordFile(o.outDir), JSON.stringify(rec, null, 1) + "\n");
-  log(`${fresh ? "أُرسلت" : "موجودة من قبل"}: ${job.id} (${job.expected.durationSec} ث، 1920×1080، صامتة بترجمة على الشاشة)`);
+  log(`${fresh ? "أُرسلت" : "موجودة من قبل"}: ${job.id} (${job.expected.durationSec} ث، 1920×1080، ${voiced ? "بصوت الراوي (تجربة)" : "صامتة"} بترجمة على الشاشة)`);
   return rec;
 };
 
