@@ -137,7 +137,7 @@ export const libAnchors = (shot: string, p: Record<string, string | undefined>):
     case "lib-gloss":
       return [...leadAnchors(p), ...f("matnWord"), ...f("tafsirWord"), ...f("noteWord"), ...f("refWord"), ...f("refSubWord")];
     case "lib-compare":
-      return [...(p.title ? [p.titleWord || firstWord(p.title)] : []), ...f("aWord"), ...f("bWord"), ...f("verdictWord")];
+      return [...leadAnchors(p), ...(p.title ? [p.titleWord || firstWord(p.title)] : []), ...f("aWord"), ...f("bWord"), ...f("joinWord"), ...f("verdictWord")];
     case "verse-tag":
       return [...f("tagWord"), ...(p.lead ? [p.leadWord || firstWord(p.lead)] : [])];
     case "lib-names":
@@ -503,10 +503,14 @@ const Gloss: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
 /**
  * lib-compare: طرف أول على اليمين (يُقرأ أولًا) وثانٍ على اليسار، لكل منهما إطار يُرسم لحظة ذكره ونصه كلمة كلمة.
  * الحكم (verdict): a أو b ختم على الراجح ويخفت الآخر · both قوس ذهبي يجمعهما · open علامة سؤال بين الصفحتين (مسألة مفتوحة).
+ * سطور التمهيد `lead`/`leadWord` (اختيارية، دفاتر الزمن 006 c1-s28 وc2-s33): سطر أو سطران بكلمات الجملة نفسها يُكتبان بالحبر الخفيف
+ * أعلى الصفحة اليمنى لحظة نطق مرساهما، فلا تبقى جملة التمهيد قبل الطرفين على صفحة واقفة. و`joinWord` (اختياري) يرسم القوس الجامع
+ * لحكم both عند كلمته قبل قصاصة الحكم. بلاها لا يتغير المشهد.
  */
 const COMPARE_BOX = { R: { x: 1040, cx: 1365 }, L: { x: 230, cx: 555 } };
 const Compare: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const q = cues(tl, { keepTop: Boolean(p.head) });
+  const leads = leadTimes(q, p, t);
   // موضوع المقارنة (اختياري، الأمر 019): قصاصة فوق الكعب تُكتب عند كلمتها، فلا تبقى جملة التمهيد بلا عنصر
   const tiA = p.title ? q.safe(q.at(p.titleWord || firstWord(p.title), 0.3) - 0.05, 0.5) : Infinity;
   const ti = prog(t, tiA, tiA + 0.5, easeOut);
@@ -517,6 +521,9 @@ const Compare: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const b = prog(t, bA, bA + 0.7);
   const v = prog(t, vA, vA + 0.5, easeOut);
   const verdict = p.verdict ?? "";
+  // القوس الجامع (both) عند كلمته joinWord إن وُجدت (قبل قصاصة الحكم)، وإلا مع الحكم كما كان
+  const jA = verdict === "both" && p.joinWord ? q.safe(q.at(p.joinWord, vA) - 0.05, 0.9) : vA;
+  const join = verdict === "both" && p.joinWord ? prog(t, jA, jA + 0.9) : v;
   const dimA = verdict === "b" ? mix(1, 0.45, v) : 1;
   const dimB = verdict === "a" ? mix(1, 0.45, v) : 1;
   const cam = q.cam(t, { cx: 1365, cy: 500, s: 1.1 }, [
@@ -541,16 +548,17 @@ const Compare: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const R = (
     <g>
       <Head p={p} />
+      {leads.map((l, i) => <WriteIn key={i} id={`lcl${i}`} x={1365} y={(p.head ? 250 : 210) - (leads.length - 1 - i) * 62} size={46} p={l.p} label={l.text} color={C.inkSoft} />)}
       {box("R", a, dimA)}
       {verdict === "a" ? <Stamp x={stampX} y={690} q={v} label={p.verdictText ?? "الراجح"} color={C.ribbon} /> : null}
-      {verdict === "both" ? <Ink d="M1365 590 C1300 720 620 720 555 590" w={5} p={v} c={C.gold} /> : null}
+      {verdict === "both" ? <Ink d="M1365 590 C1300 720 620 720 555 590" w={5} p={join} c={C.gold} /> : null}
     </g>
   );
   const L = (
     <g>
       {box("L", b, dimB)}
       {verdict === "b" ? <Stamp x={stampX} y={690} q={v} label={p.verdictText ?? "الراجح"} color={C.ribbon} /> : null}
-      {verdict === "both" ? <Ink d="M1365 590 C1300 720 620 720 555 590" w={5} p={v} c={C.gold} /> : null}
+      {verdict === "both" ? <Ink d="M1365 590 C1300 720 620 720 555 590" w={5} p={join} c={C.gold} /> : null}
     </g>
   );
   // الحكم المشترك يُكتب على قصاصة ورق موضوعة فوق الكعب، فلا يُقطع النص بالكعب

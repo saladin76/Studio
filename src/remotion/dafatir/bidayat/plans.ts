@@ -12,7 +12,7 @@ export const parseBidayatPlan = (md: string): BdPlanRow[] => {
   const body = stop < 0 ? rest : rest.slice(0, stop);
   const rows: BdPlanRow[] = [];
   for (const line of body.split("\n")) {
-    const m = line.match(/^\|\s*(c\d+-s\d+)\s*\|(.*?)\|(.*?)\|/);
+    const m = line.match(/^\|\s*(c\d+-s\d+[a-z]?)\s*\|(.*?)\|(.*?)\|/);
     if (!m) continue;
     const shot = m[3]!.match(/`(bd\d\d-[a-z0-9-]+)`/)?.[1];
     const cell = m[2]!;

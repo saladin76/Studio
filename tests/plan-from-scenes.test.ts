@@ -22,8 +22,9 @@ import type { Plan } from "../src/plan/types";
  */
 const DIR = "channels/dafatir-alzaman/episodes";
 const EPS = ["002", "004", "006", "008"];
-/** لقطات بانتظار التصميم بأمر المالك (فقرتا محرر 006، الدفعة ٢١): «بالكلمات وحدها» حتى تُصمَّم؛ لا تدخل نسخة نهائية */
-const PENDING: Record<string, string[]> = { "006": ["c1-s19a", "c1-s28a"] };
+/** لقطات بانتظار التصميم («بالكلمات وحدها» حتى تُصمَّم؛ لا تدخل نسخة نهائية). D261: فقرتا محرر 006 (الدفعة ٢١) صارتا مرحلتين من
+ * `bd06-dusur` و`bd06-no-sketch`، فلا شيء بانتظار التصميم الآن */
+const PENDING: Record<string, string[]> = {};
 const dirOf = (e: string) => path.join(DIR, readdirSync(DIR).find((d) => d.startsWith(`${e}-`))!);
 const channel = loadChannel("dafatir-alzaman");
 const build = (e: string) => {
