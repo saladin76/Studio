@@ -15,7 +15,7 @@ vi.mock("../src/remotion/useBrandFonts", () => ({ useBrandFonts: () => true }));
 const { COSTUMES, BASE_COSTUMES, HEADS_TALL } = await import("../src/remotion/dafatir/characters/costumes");
 const { FP_BOARDS, FP_FOLDER, FP_EPISODE, fpFileName, fpVariantName } = await import("../src/remotion/dafatir/figureSheet/boards");
 const { FigureSheetBoard, FP_STILLS } = await import("../src/remotion/dafatir/figureSheet/FigureSheetBoard");
-const { assertTemplatesApproved, loadApprovals, PROPOSED } = await import("../src/plan/templateApproval");
+const { assertTemplatesApproved, loadApprovals, PROPOSED, OWNER_APPROVED } = await import("../src/plan/templateApproval");
 const { STORYBOARD_SETS, buildStillsJob, validateStillsJob } = await import("../src/render/worker/stillsProtocol");
 
 const root = path.resolve(__dirname, "..");
@@ -72,12 +72,20 @@ describe("لوحة النِّسَب والأزياء", () => {
     }
   });
 
-  it("مسجَّلة «مقترح»، ومجموعة stills بثلاث صور", () => {
+  it("مسجَّلة «مقترح» أو معتمدة بزر المالك بسجل كامل، ومجموعة stills بثلاث صور", () => {
     const a = loadApprovals();
-    expect(a.templates["dafatir-era-figures"]?.status).toBe(PROPOSED);
-    expect(a.templates["dafatir-era-figures"]?.approval).toBeUndefined();
-    for (const b of FP_BOARDS) expect(a.templates[`storyboard:${FP_FOLDER}/${fpVariantName(b)}`]?.status).toBe(PROPOSED);
-    expect(() => assertTemplatesApproved({ chapters: [{ scenes: [{ id: "s1", template: "dafatir-era-figures", props: {} }] }] } as never)).toThrow(/dafatir-era-figures \(مقترح\)/);
+    // اعتمدها المالك من الاستوديو (حفظ الاستوديو ١c3065dd، ٣٠ نوفمبر): الاعتماد بسجله الكامل وحده، وإلا تبقى «مقترح» وترفضها البوابة
+    const t = a.templates["dafatir-era-figures"];
+    const plan = { chapters: [{ scenes: [{ id: "s1", template: "dafatir-era-figures", props: {} }] }] } as never;
+    if (t?.status === OWNER_APPROVED) {
+      expect(t.approval?.by && t.approval.at && t.approval.variant).toBeTruthy();
+      expect(() => assertTemplatesApproved(plan)).not.toThrow();
+    } else {
+      expect(t?.status).toBe(PROPOSED);
+      expect(t?.approval).toBeUndefined();
+      expect(() => assertTemplatesApproved(plan)).toThrow(/dafatir-era-figures \(مقترح\)/);
+    }
+    for (const b of FP_BOARDS) expect([PROPOSED, OWNER_APPROVED]).toContain(a.templates[`storyboard:${FP_FOLDER}/${fpVariantName(b)}`]?.status);
     expect(readFileSync(path.join(root, "src/remotion/Root.tsx"), "utf8")).toMatch(/FP_STILLS\.map\(\(s\) => <Still key=\{s\.id\} id=\{s\.id\} component=\{FigureSheetBoard\}/);
     const set = STORYBOARD_SETS["dafatir-figure-proportions"]!;
     expect(set).toMatchObject({ channel: "dafatir-alzaman", episode: FP_EPISODE, folder: FP_FOLDER, width: 1920, height: 1080 });
