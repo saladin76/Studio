@@ -182,13 +182,21 @@ try {
       // «استعمل هذا التسجيل» puts the old take back with no request; then «أنتج هذا المشهد» with the chosen take ──
       const n0 = voiceCalls.length;
       const toneSel = () => page.locator("select.sv-tone").first();
-      await toneSel().waitFor({ state: "visible", timeout: 180_000 });
+      // D267 (item 12): tone, speed and pause sit in the sentence's folded «متقدم»; the owner opens it first.
+      const openAdvanced = async () => {
+        const adv = page.locator("details.sv-adv", { has: page.locator("select.sv-tone") }).first();
+        await adv.waitFor({ state: "attached", timeout: 180_000 });
+        if (!(await adv.evaluate((el) => el.open))) await adv.locator("summary").first().click();
+        await toneSel().waitFor({ state: "visible", timeout: 60_000 });
+      };
+      await openAdvanced();
       await toneSel().selectOption("dramatic");
       await page.waitForTimeout(800);
       await click("ولّد الجملة");
       await until("first tone take", async () => voiceCalls.length > n0 || null, 60_000, 300);
       ok(/^\[dramatic, intense narration\] /.test(voiceCalls.at(-1).text), "٢ D136 «ولّد الجملة» sends the tone's performance direction on eleven_v4");
       await page.getByText(/التسجيل الحالي بنبرة «درامي»/).first().waitFor({ timeout: 60_000 });
+      await openAdvanced();
       await toneSel().selectOption("calm");
       await page.getByText("النبرة تغيّرت — اضغط ولّد لتسمع الجديد").first().waitFor({ timeout: 60_000 });
       ok(voiceCalls.length === n0 + 1, "٢ D136 a new sentence tone shows «النبرة تغيّرت — اضغط ولّد لتسمع الجديد» and sends nothing");
