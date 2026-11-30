@@ -316,6 +316,12 @@ const PlanksRise = reverent((q) => {
 });
 
 // ─── c1-s18 / c1-s19a / c1-s19 / c1-s30: اللوحان المتجاوران والدُّسُر (بلا وتد ولا حبل، الدفعة ٦ البند ١٣٢) ───
+/**
+ * D273: ختم المرجع في c1-s30 (المرحلة ٣) كان على y ٢٣٠ فيقع بكادرها المقرَّب (١٫٣) عند حافة الإطار العليا، في الشريط الذي لا يقيسه
+ * مقياس الحركة (أعلى ١٢٪)، فبقيت ثانيتها الأولى ساكنة (٨٦٪ قبل D261 وبعده). الآن يمين «الدُّسُر» فوق طرف اللوحين (١٦٦٠، ٤٠٠)، داخل الكادر والمساحة المقيسة طوال الثانية الأولى (الكاميرا الحية ترفع الكادر وتكبّره حتى ١٫٤١).
+ * وc1-s19a (المرحلة ١) كما هي.
+ */
+export const DUSUR_REF_S30 = { x: 1660, y: 400 } as const;
 /** خط قلم رصاص باهت على ورقة البنّاء (دليل رسم) */
 const Guide: React.FC<{ d: string; p: number }> = ({ d, p }) => <Ink d={d} p={p} w={2.4} c={C.inkSoft} />;
 const Dusur = reverent((q) => {
@@ -374,7 +380,7 @@ const Dusur = reverent((q) => {
         <Ink d={outline(546)} p={tr2} w={5} c={C.ink} />
         <Ink d="M1600 450 Q1630 450 1630 480 V560 Q1630 590 1600 590" p={part} w={4} c={GOLD_D} />
         <Write id="b6du-x" x={1365} y={650} size={40} p={expl} label="توضيح" font="tajawal" color={C.inkSoft} />
-        <GoldSeal x={1620} y={230} q={ref} label="القمر ١٣" s={0.8} />
+        <GoldSeal x={S === 3 ? DUSUR_REF_S30.x : 1620} y={S === 3 ? DUSUR_REF_S30.y : 230} q={ref} label="القمر ١٣" s={0.8} />
         <Write id="b6du-d" x={1365} y={420} size={56} p={S === 0 || S === 3 ? word : 0} label="الدُّسُر" />
         <Tab x={1760} y={200} q={S === 0 ? tab : 0} label="تفسير الطبري" />
         <Write id="b6du-n" x={1560} y={290} size={34} p={S === 0 ? nails : 0} label="المسامير" font="tajawal" color={C.ink} />
