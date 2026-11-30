@@ -188,8 +188,9 @@ describe("new episode", () => {
     const eps = src("src/script/episodes.ts");
     expect(eps).not.toMatch(/موجودة بالفعل: episodes\//);
     expect(src("app/server/api.ts")).toMatch(/EpisodeInputError\) return send\(res, 409/);
-    // the race of a new episode: the plan is made before the ledger is read (no 500 «Prepare and save…»)
-    expect(src("app/server/api.ts")).toMatch(/if \(!\(await io\.readPlanFile\(scriptPath\)\)\) await io\.regeneratePlan\(ep\)/);
+    // a new episode before its plan: no 500 «Prepare and save…» — and since D272 the read never builds the plan:
+    // a 409 with the Arabic reason (draft, storyboard awaiting, or «no plan yet»)
+    expect(src("app/server/api.ts")).toMatch(/if \(!\(await io\.readPlanFile\(scriptPath\)\)\) \{\s*const \{ missingPlanReason \} = await load\("\/src\/plan\/buildGuard\.ts"\);\s*return send\(res, 409/);
   });
 });
 

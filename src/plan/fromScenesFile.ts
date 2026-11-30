@@ -14,6 +14,7 @@ import { quranFromScript } from "../quran/scriptText";
 import { backupPlanFile, planFromScriptOnly, planPathFor, readJson, writePlanFile } from "./io";
 import { isDesignedPlan, scriptPlanDivergence, designedScenes } from "./designed";
 import { unapprovedScenes, loadApprovals } from "./templateApproval";
+import { planWriteRefusal } from "./buildGuard";
 import { fromScenesProblems, inlineQuotesInPlan, planFromScenes, type AttachedQuote, type FromScenesReport } from "./fromScenes";
 import type { QuoteCarry } from "./quoteCarry";
 import type { CarryDecision, QuotePlacement } from "./quotePlacement";
@@ -73,6 +74,9 @@ export const planFromScenesFile = async (episode: string, o: { write?: boolean; 
   for (const u of div.unplaced) problems.push(`نص في السكريبت لا يقوله أي مشهد (السطر ${u.line})`);
   for (const u of unapprovedScenes(plan, loadApprovals())) problems.push(`D228: ${u.sceneId} بلقطة غير معتمدة ${u.key} (${u.status})`);
   const result: PlanFromScenesResult = { file, plan, report, problems, droppedShorts: (previous?.shorts?.length ?? 0) - kept.length, written: false };
+  // D272: لا خطة لمسودة، والخطة الجديدة لحلقة لها ستوري بورد تستعمل قوالب نماذجه المختارة أو تُرفض (لا رجوع للافتراضي)
+  const refusal = planWriteRefusal(scriptPath, { creating: !previous, plan });
+  if (refusal) problems.unshift(refusal);
   if (!o.write) return result;
   if (problems.length) throw new Error(`لم تُكتب الخطة:\n${problems.map((p) => `- ${p}`).join("\n")}`);
   if (previous) {
