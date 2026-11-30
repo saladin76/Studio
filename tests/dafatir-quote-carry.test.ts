@@ -64,11 +64,11 @@ describe("computeQuoteCarries", () => {
     expect(verseWindow(b!.props, tl(b!.narration), sceneSeconds(b!))).toEqual([0, Number(b!.props.carrySeconds)]);
   });
 
-  it("السكون المقصود يستمر في التالي، وفحص المصحف وحارس الصوت يريان النص المستمر", () => {
+  it("السكون المقصود في الحامل وحده (D270: المستمر إليه مشهد سرد يتحرك)، وفحص المصحف وحارس الصوت يريان النص المستمر", () => {
     const p = planOf(r.scenes);
     const spans = intendedStillness(p, 0).filter((x) => x.why === "آية");
-    expect(spans.length).toBe(2);
-    expect(spans[1]!.from).toBeCloseTo(adv[0]!, 2);
+    expect(spans.length).toBe(1);
+    expect(spans[0]!.to).toBeLessThanOrEqual(sceneSeconds(r.scenes[0]!) + 1e-6);
     expect(shownVerses(p).shown.map((v) => v.sceneId)).toEqual(["a", "b"]);
     expect(planVerseTexts(p)).toEqual([LONG, LONG]);
   });

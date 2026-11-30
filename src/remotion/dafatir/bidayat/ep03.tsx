@@ -192,7 +192,8 @@ const OneUmma = reverent((q) => {
       <Arc p={arc} />
     </g>
   );
-  return <Leaf q={q} id="b3ou" cam={cam} L={both} R={<g>{both}<Write id="b3ou-w" x={1365} y={300} size={60} p={word} label="أمة واحدة" color={C.page} /></g>} />;
+  // D270: «أمة واحدة» على الصفحة اليسرى: اليمنى تحت بطاقة «النساء ١» المستمرة من c2-s10 طوال c2-s11 تقريبًا، فكانت تُكتب تحتها ولا تُرى
+  return <Leaf q={q} id="b3ou" cam={cam} L={<g>{both}<Write id="b3ou-w" x={555} y={300} size={60} p={word} label="أمة واحدة" color={C.page} /></g>} R={both} />;
 });
 
 /** الليل بالمواقد والقوس على الصفحة (خلفية الحاشية) */
@@ -203,6 +204,9 @@ const NightArc: React.FC<{ t: number; arc?: number; gap?: number; mixed?: number
     <Arc p={arc} gap={gap} />
   </g>
 );
+
+/** D270: ورقة الأثر (c2-s15 وc2-s16) على الصفحة اليمنى تحت سؤال «على أي شيء؟» */
+const NOTE = { x: 1365, y: 610, w: 660, h: 460, tabX: 1745 } as const;
 
 // ─── c2-s14 / c2-s15: ورقة الحاشية (أثر ابن عباس بنص المراجعة العلمية، الدفعة ٥ البند ١١٢: بلا «ثم اختلفوا» في القول) ───
 const MarginNote = reverent((q) => {
@@ -216,21 +220,23 @@ const MarginNote = reverent((q) => {
   const l1 = k.draw(1, "عشرة", 0.9), l2 = k.draw(1, "شريعة", 1.0);
   const cam = k.cam(NEUTRAL, [
     [0, "شيء", { cx: 1300, cy: 420, s: 1.2 }, 1.0],
-    [1, "وجاء", { cx: 600, cy: 480, s: 1.15 }, 1.0],
-    [1, "شريعة", { cx: 580, cy: 520, s: 1.25 }, 1.2],
+    [1, "وجاء", { cx: 1365, cy: 560, s: 1.15 }, 1.0],
+    [1, "شريعة", { cx: 1365, cy: 600, s: 1.25 }, 1.2],
   ]);
   const bg = <NightArc t={t} />;
+  // D270: ورقة الأثر على الصفحة اليمنى تحت «على أي شيء؟»: اليسرى تحت بطاقة «البقرة ٢١٣ (جزء)» المستمرة من c2-s14 أغلب c2-s15،
+  // فكانت الورقة وسطورها ولسان «ابن عباس» تُرسم تحتها ولا تُرى. والموضع نفسه في c2-s16 (OneThenMany) فلا تقفز عند القطع
   return (
     <Leaf q={q} id="b3mn" cam={cam}
-      L={<g>{bg}
-        <Sheet x={560} y={520} w={660} h={640} q={sheet} rot={-1.5}>
+      L={bg}
+      R={<g>{bg}<Write id="b3mn-q" x={1365} y={300} size={54} p={ask} label="على أي شيء؟" color={C.page} />
+        <Sheet x={NOTE.x} y={NOTE.y} w={NOTE.w} h={NOTE.h} q={sheet} rot={-1.5}>
           <BlankLine x={0} y={-150} w={480} p={line} />
           <Write id="b3mn-1" x={0} y={-60} size={50} p={l1} label="عشرة قرون" />
           <Write id="b3mn-2" x={0} y={40} size={50} p={l2} label="على شريعة من الحق" />
         </Sheet>
-        <Tab x={880} y={196} q={tab} label="ابن عباس رضي الله عنهما" />
-      </g>}
-      R={<g>{bg}<Write id="b3mn-q" x={1365} y={300} size={54} p={ask} label="على أي شيء؟" color={C.page} /></g>} />
+        <Tab x={NOTE.tabX} y={NOTE.y - NOTE.h / 2 - 4} q={tab} label="ابن عباس رضي الله عنهما" />
+      </g>} />
   );
 });
 
@@ -244,21 +250,22 @@ const OneThenMany = reverent((q) => {
   const away = prog(t, k.end("البشر") + 0.2, k.end("البشر") + 1.0);
   const one = k.on(0, "التوحيد", 0.8);
   const split = k.on(0, "الاختلاف", 0.9);
-  const cam = k.cam({ cx: 600, cy: 500, s: 1.15 }, [[0, "ومعناه", NEUTRAL, 1.2], [0, "الاختلاف", { cx: 960, cy: 520, s: 1.05 }, 1.0]]);
+  const cam = k.cam({ cx: 1365, cy: 560, s: 1.15 }, [[0, "ومعناه", NEUTRAL, 1.2], [0, "الاختلاف", { cx: 960, cy: 520, s: 1.05 }, 1.0]]);
   const bg = <g><NightArc t={t} gap={split} mixed={split} />{one > 0 && split <= 0 ? <path d={ARC} fill="none" stroke={C.gold} strokeWidth={10} opacity={0.35 * bounce(one, 0, 1) + 0.2 * one} /> : null}</g>;
+  // D270: الورقة في موضعها من c2-s15 على الصفحة اليمنى، وتنسحب إلى اليمين
   return (
     <Leaf q={q} id="b3om" cam={cam}
-      L={<g>{bg}
-        <g opacity={1 - away} transform={`translate(${-500 * away} 0)`}>
-          <Sheet x={560} y={520} w={660} h={640} q={1} rot={-1.5}>
+      L={bg}
+      R={<g>{bg}<Txt x={1365} y={300} size={44} q={one * (1 - 0.6 * split)} color={C.page} font="amiri">التوحيد</Txt>
+        <g opacity={1 - away} transform={`translate(${500 * away} 0)`}>
+          <Sheet x={NOTE.x} y={NOTE.y} w={NOTE.w} h={NOTE.h} q={1} rot={-1.5}>
             <Txt x={0} y={-60} size={50} q={1} font="amiri">عشرة قرون</Txt>
             <Txt x={0} y={40} size={50} q={1} font="amiri">على شريعة من الحق</Txt>
           </Sheet>
-          <Tab x={880} y={196} q={1} label="ابن عباس رضي الله عنهما" />
-          <Tab x={880} y={760} q={athar} label="أثر موقوف عن ابن عباس رضي الله عنهما" color={C.ink} />
+          <Tab x={NOTE.tabX} y={NOTE.y - NOTE.h / 2 - 4} q={1} label="ابن عباس رضي الله عنهما" />
+          <Tab x={NOTE.tabX} y={NOTE.y + NOTE.h / 2 - 80} q={athar} label="أثر موقوف عن ابن عباس رضي الله عنهما" color={C.ink} />
         </g>
-      </g>}
-      R={<g>{bg}<Txt x={1365} y={300} size={44} q={one * (1 - 0.6 * split)} color={C.page} font="amiri">التوحيد</Txt></g>} />
+      </g>} />
   );
 });
 
