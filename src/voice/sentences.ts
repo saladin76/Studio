@@ -96,12 +96,57 @@ export { defaultPauseMs } from "./paceCore";
 import { defaultPauseMs } from "./paceCore";
 export const clampPause = (ms: unknown) => Math.max(0, Math.min(3000, Math.round(Number(ms) || 0)));
 
+/**
+ * D266: لا قطع داخل حديث أو آية (بلاغ المالك ٣٠ نوفمبر، 002 c1-s31: انتهى الصف الأول بـ «قال: «لا» وبدأ الثاني بـ «تُقتل نفسٌ…»).
+ * QUOTE_PAIRS: ما بين « » (الحديث والقول المقتبس) وما بين ﴿ ﴾ (الآية) وما بين [ ] (سطور [آية…] و[قول: …]).
+ */
+const QUOTE_PAIRS = [["«", "»", "حديث أو قول مقتبس «…»"], ["﴿", "﴾", "آية ﴿…﴾"], ["[", "]", "سطر بين [ ]"]] as const;
+/** depths[k] لكل زوج: عمق الاقتباس بعد الكلمة k (0: خارج كل اقتباس) */
+const quoteDepths = (ws: string[]): number[][] => {
+  const d = QUOTE_PAIRS.map(() => 0);
+  return ws.map((w) => {
+    for (const ch of w) QUOTE_PAIRS.forEach(([open, close], p) => {
+      if (ch === open) d[p]!++;
+      else if (ch === close) d[p] = Math.max(0, d[p]! - 1);
+    });
+    return [...d];
+  });
+};
+/** هل القطع بعد أول cut كلمة يقع داخل اقتباس؟ وصفُه بالعربية أو null */
+export const cutInsideQuote = (ws: string[], cut: number): string | null => {
+  if (cut <= 0 || cut >= ws.length) return null;
+  const d = quoteDepths(ws.slice(0, cut)).at(-1)!;
+  const p = d.findIndex((x) => x > 0);
+  return p < 0 ? null : QUOTE_PAIRS[p]![2];
+};
+/**
+ * فحص الجملة القائمة: علامة اقتباس بلا نظيرتها في الجملة نفسها (« بلا » أو ﴿ بلا ﴾ أو العكس) دليل على قطع داخل حديث أو آية.
+ * نص الرسالة بالعربية، أو null للجملة السليمة.
+ */
+export const quoteImbalance = (text: string): string | null => {
+  for (const [open, close, name] of QUOTE_PAIRS.slice(0, 2)) {
+    let depth = 0, stray = false;
+    for (const ch of text) {
+      if (ch === open) depth++;
+      else if (ch === close) { if (depth === 0) stray = true; else depth--; }
+    }
+    if (depth > 0) return `الجملة تفتح ${open} ولا تغلقه: ${name} مقطوع بينها وبين التالية؛ ادمجهما.`;
+    if (stray) return `الجملة تغلق ${close} بلا فتح: ${name} مقطوع بينها وبين السابقة؛ ادمجهما.`;
+  }
+  return null;
+};
+/** كل جملة مقطوعة داخل حديث أو آية في قائمة جمل (للفحص وللاستوديو) */
+export const brokenQuoteSentences = (list: Pick<Sentence, "id" | "sceneId" | "text">[]): { id: string; sceneId: string; text: string; reason: string }[] =>
+  list.flatMap((s) => { const reason = quoteImbalance(s.text); return reason ? [{ id: s.id, sceneId: s.sceneId, text: s.text, reason }] : []; });
+
 const splitLong = (ws: string[]): string[][] => {
   if (ws.length <= LONG_WORDS) return [ws];
   const mid = ws.length / 2;
   let best = -1;
+  const depths = quoteDepths(ws);
   ws.forEach((w, i) => {
     if (!/[،,]$/.test(w)) return;
+    if (depths[i]!.some((x) => x > 0)) return;
     const cut = i + 1;
     if (cut < MIN_PART_WORDS || ws.length - cut < MIN_PART_WORDS) return;
     if (best < 0 || Math.abs(cut - mid) < Math.abs(best - mid)) best = cut;
@@ -184,6 +229,8 @@ export const splitSentence = (list: Sentence[], id: string, wordIndex: number, n
   const ws = words(s.text);
   const k = Math.round(wordIndex);
   if (!(k >= 1 && k < ws.length)) throw new Error("اختر موضع التقسيم بين كلمتين داخل الجملة.");
+  const inside = cutInsideQuote(ws, k);
+  if (inside) throw new Error(`لا يُقسم داخل ${inside}: اختر موضعًا قبل علامة الفتح أو بعد علامة الإغلاق، فالنص المقتبس يبقى جملة واحدة كاملة.`);
   const a = ws.slice(0, k).join(" "), b = ws.slice(k).join(" ");
   const first: Sentence = { ...s, text: a, kind: kindOf(a), pauseAfterMs: defaultPauseMs(a), audio: undefined, takes: withTake(s, s.audio), heard: undefined };
   const second: Sentence = { id: newId, sceneId: s.sceneId, kind: kindOf(b), text: b, ...(s.tone ? { tone: s.tone } : {}), pauseAfterMs: s.pauseAfterMs };
