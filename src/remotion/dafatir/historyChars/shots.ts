@@ -22,6 +22,13 @@ export const HC_SHOTS: HcShot[] = [
   { id: "s5-b", scene: 5, variant: "b", cues: { tablets: "ألواح", persepolis: "برسبوليس", pour: "توزيع", grain: "المؤن" } },
   { id: "s6-b", scene: 6, variant: "b", cues: { road: "الطريق", sardis: "سارديس", susa: "سوسة" } },
 ];
+/**
+ * D274 (ملاحظة المالك على الدقيقة المصوَّتة ٣٠ نوفمبر): الصمت بين مشهدين ~٠٫٥ ث لا ~١٫٢٥. في الحلقة كاملة: مدة المشهد
+ * المصوَّت = آخر كلام + HC_SCENE_TAIL (ورأس ملف المشهد التالي ~٠٫٠٦ ث من القص، src/remotion/dafatir/audio/trim.ts)،
+ * لا مدة الملف + ذيله + tailSeconds العام (كانت ~٠٫٩ ث). وفي الدقيقة: MINUTE_LEAD + MINUTE_TAIL (historyMinuteVoice.ts).
+ */
+export const HC_SCENE_GAP = 0.5;
+export const HC_SCENE_TAIL = 0.35;
 export const hcShot = (id: string | undefined): HcShot => HC_SHOTS.find((s) => s.id === id) ?? HC_SHOTS[0]!;
 export const hcShotVariantName = (s: Pick<HcShot, "scene" | "variant">) => `مشهد-${s.scene}-نموذج-${HC_VARIANT_AR[s.variant]}`;
 
