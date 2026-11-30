@@ -4,6 +4,8 @@
  * are `useSceneProduction`'s, and every button goes through the same decision path (the server refuses what it must).
  */
 import React from "react";
+import { episodeLength } from "../../../../src/plan/episodeLength";
+import { lengthTag } from "../../../../src/studio/episodeFacts";
 import { SCENES, arabicCountAr } from "../../../../src/i18n/count";
 import { sceneName } from "../sceneNames";
 import { Icon } from "../../ui/icons";
@@ -32,7 +34,7 @@ export const SceneReel: React.FC<StepPart> = ({ m, p, v }) => {
       <section className={`s3-reel${reelOpen ? "" : " is-folded"}`} aria-label={`الحلقة كاملة: ${ar(approvedCount)} معتمد من ${ar(order.length)}`}>
         <div className="s3-reel-head">
           <b>الحلقة كاملة</b>
-          <span><Num>{arabicCountAr(order.length, SCENES)}</Num>، <Num className="clk">{clock(order.reduce((n, id) => n + secs(id), 0))}</Num></span>
+          <span><Num>{arabicCountAr(order.length, SCENES)}</Num>، {(() => { const l = episodeLength(plan!, p.media?.voice ? { voice: p.media.voice, recitations: p.media.recitations ?? {} } : undefined); return <><Num className="clk">{clock(l.seconds)}</Num> {lengthTag(l)}</>; })()}</span>
           <button type="button" className="s3-fold" aria-expanded={reelOpen} onClick={() => setReelOpen((v) => !v)}><Icon name={reelOpen ? "down" : "up"} />{reelOpen ? "اطوِ" : "افتح"}</button>
           <span className="s3-legend" aria-hidden="true"><span><i className="is-todo" />لم يُنتج</span><span><i className="is-ready" />جاهز للمراجعة</span><span><i className="is-approved" />معتمد</span><span><i className="is-fix" />بانتظار التعديل</span><span><i className="is-conditional" />مشروط بالتلاوة</span><span><i className="is-verse" />آية، سكون</span></span>
         </div>

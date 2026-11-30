@@ -46,7 +46,7 @@ export const SceneHeader: React.FC<StepPart> = ({ m, p, v }) => {
   }
   // التجهيز يبدأ وحده بعد «اعتمد التجهيز»: سطر حالته فقط («جاهز ١٢ من ١١٤» مع أوقف/استأنف)، لا زر في شريط القرار
   const prepLine = data && !data.progress.canAssemble ? (
-    <PrepareAll className="s3-prep" episodeId={episodeId} channelId={channelId} prepared={data.prepared} onOpenSettings={onOpenSettings} order={order}
+    <PrepareAll className="s3-prep" episodeId={episodeId} channelId={channelId} prepared={data.prepared} counts={data.counts} onOpenSettings={onOpenSettings} order={order}
       onJob={setPrepJob}
       onChanged={() => {
         void refresh().catch(() => {});

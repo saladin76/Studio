@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { sceneCounts, sceneCountsLine } from "../../../src/studio/episodeFacts";
 import { api, type PreparationRead, type SceneProductionRead } from "../api";
 import { ScriptFixList } from "./ScriptFixList";
 import type { Issue } from "../../../src/script/types";
@@ -8,6 +9,7 @@ import { SCENES, arabicCountAr } from "../../../src/i18n/count";
 import { citationChip, citationNotice } from "./citationNotice";
 import { DockChip, DockText } from "./DockText";
 import { Icon } from "../ui/icons";
+import { arDigits } from "../ui/format";
 import { CORRECTIONS, countAr } from "../../../src/i18n/count";
 import { OwnerText } from "../ui/OwnerText";
 
@@ -33,7 +35,8 @@ export const stepOf = (tab: StepTab) => STEPS.findIndex((s) => s.tabs.includes(t
  * حالة الخطوات الأربع من قراءة السجل: التجهيز = السكريبت والستوري بورد معًا، وكل لوحة حالية مسجَّلة.
  * (١١ نوفمبر: «اعتمد التجهيز» مرة واحدة للحلقة؛ أي تغيير بعده يسجّله السجل وحده فلا تعود الخطوة ١ مفتوحة.)
  */
-export const stepsDone = (w: Pick<SceneProductionRead, "script" | "storyboard" | "progress" | "boards"> | null): boolean[] => [
+/** D264: a published episode shows its four steps done (from the publish record and the signed grant, not the deleted clips). */
+export const stepsDone = (w: Pick<SceneProductionRead, "script" | "storyboard" | "progress" | "boards" | "published"> | null): boolean[] => w?.published ? [true, true, true, true] : [
   Boolean(w?.script.approved && w?.storyboard.approved && (w?.boards?.current ?? true)),
   Boolean(w?.progress.canAssemble),
   Boolean(w?.progress.masterApproved),
@@ -130,6 +133,7 @@ export const EpisodeSpine: React.FC<Props> = ({ episodeId, channelId, tab, scrip
   /** ما يلزم الآن، وزره: إما قرار يُتخذ هنا، أو انتقال إلى مكانه */
   const next = ((): { text: string; label: string; go?: StepTab; fix?: "script" | "verses"; decide?: "approve-preparation" } | null => {
     if (!w) return null;
+    if (w.published) return { text: `منشورة — نُشرت في ${arDigits(w.published.date)}. الحلقة المنشورة لا تعود مشاهدها للمراجعة، ولو حُذفت مقاطعها بعد النشر.`, label: "إلى النشر", go: "publish" };
     if (!done[0]) {
       if (scriptErrors.length || (prep?.scriptErrors ?? 0) > 0) return { text: "", label: "افتح السكريبت", go: "script", fix: "script" };
       // QA balislam 2: the boards and the script must say the same text before the approval (the server refuses too).
@@ -142,7 +146,7 @@ export const EpisodeSpine: React.FC<Props> = ({ episodeId, channelId, tab, scrip
     if (!done[1] && !w.progress.currentScene && (w.progress.recitationPending?.length ?? 0) > 0)
       return { text: "كل المشاهد معتمدة، وآيات بانتظار تلاواتها: شاهد المعاينة قبل النهائية وارفع التلاوات.", label: "إلى التلاوات", go: "review" };
     // D145: scenes are decided in any order; the band says how many are left and opens the first of them.
-    if (!done[1]) return { text: `مشاهد معتمدة: ${arNum(w.progress.approvedScenes)} من ${arNum(w.progress.totalScenes)}. شاهد أي مشهد بنصه وحركته وصوته واعتمده، بأي ترتيب؛ أول ما بقي ${sceneName(w.scenes.map((x) => x.id), w.progress.currentScene)}.`, label: "إلى المشاهد", go: "episode" };
+    if (!done[1]) return { text: `${sceneCountsLine(w.counts ?? sceneCounts(w.progress, w.scenes))}. شاهد أي مشهد بنصه وحركته وصوته واعتمده، بأي ترتيب؛ أول ما بقي ${sceneName(w.scenes.map((x) => x.id), w.progress.currentScene)}.`, label: "إلى المشاهد", go: "episode" };
     // Step ٣ owns everything after the scenes: assembly, its review, making and approving the final file.
     // Step ٤ owns only the publish permission and the files (funnel audit 8 Nov, D36: no bouncing).
     if (!w.assembly) return { text: "كل المشاهد معتمدة. ادمجها في نسخة واحدة للمشاهدة الكاملة.", label: "إلى التجميع", go: "review" };
@@ -265,7 +269,7 @@ export const EpisodeSpine: React.FC<Props> = ({ episodeId, channelId, tab, scrip
                 : next.text} />
               {/* الخطوة ٢ الآن وأنت خارج شاشتها: سطر «جاهز ١٢ من ١١٤» هنا، وفي شاشة المشاهد نفسها هناك */}
               <div className="ms-dock-ctl">
-              {current === 1 && w ? <PrepareAll episodeId={episodeId} channelId={channelId} prepared={w.prepared} order={w.scenes.map((x) => x.id)} onOpenSettings={onOpenSettings} onChanged={() => setTick((t) => t + 1)} onEpisodeTone={onEpisodeTone} /> : null}
+              {current === 1 && w ? <PrepareAll episodeId={episodeId} channelId={channelId} prepared={w.prepared} counts={w.counts} order={w.scenes.map((x) => x.id)} onOpenSettings={onOpenSettings} onChanged={() => setTick((t) => t + 1)} onEpisodeTone={onEpisodeTone} /> : null}
               {/* Navigation to where the decision is: outlined, so the screen's own action stays the one filled button */}
               <button type="button" className="btn ms-go-nav" onClick={() => onTab(next.go!)}>{next.label}<Icon name="chev" /></button>
               </div>

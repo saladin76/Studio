@@ -45,8 +45,10 @@ describe("labels that said the opposite", () => {
 describe("every length says what it measures", () => {
   it("the script's estimate is from words; «متتابعة» marks an estimate; home names plan or measured", () => {
     expect(src("app/src/tabs/ScriptTab.tsx")).toContain("(من عدد الكلمات)");
-    expect(src("app/src/App.tsx")).toContain('l.source === "voice" ? "" : "≈ "');
-    expect(src("app/src/tabs/HomeTab.tsx")).toContain('e.length.source === "voice" ? "مقيسة" : "مدة الخطة"');
+    // D264: one tag everywhere, «مقيسة» or «تقديري» (src/studio/episodeFacts.ts)
+    expect(src("app/src/App.tsx")).toContain("${duration(l.seconds)} ${lengthTag(l)}");
+    expect(src("app/src/tabs/HomeTab.tsx")).toContain("{lengthTag(e.length)}");
+    expect(src("app/src/workspace/sceneProduction/SceneStep.tsx")).toContain("episodeLength(plan!");
   });
   it("clips are scenes with narration, and the rest are counted", () => {
     expect(src("app/src/workspace/VoiceWorkspaceTab.tsx")).toContain("مقطع لكل مشهد فيه كلام؛");

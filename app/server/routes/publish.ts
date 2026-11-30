@@ -20,6 +20,9 @@ export const handlePublishRoutes = async (ctx: RouteCtx): Promise<boolean> => {
       const { status } = await readBody(req);
       if (!status || typeof status !== "object" || Array.isArray(status)) return send(res, 400, { error: "حالة النشر غير صالحة؛ لم تُحفظ." }), true;
       const old = existsSync(file) ? JSON.parse(await readFile(file, "utf8")) : {};
+      // D265: «حلقة تجارب» لا تُنشر ولا تُجدول
+      if (parts[1] === "999" && ((status.published && JSON.stringify(status.published) !== JSON.stringify(old.published)) || (status.scheduled && status.scheduled !== old.scheduled)))
+        return send(res, 409, { error: "«حلقة تجارب» (999) للتجارب وحدها: لا نشر ولا موعد نشر لها." }), true;
       // A legacy size/mtime marker never authorizes publishing. Check the exact
       // current Master hash before recording any NEW publication/approval.
       if ((status.published && JSON.stringify(status.published) !== JSON.stringify(old.published)) ||

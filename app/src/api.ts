@@ -55,6 +55,8 @@ export type VoiceReport = { total: number; toGenerate: { id: string; chars: numb
 export type Overview = {
   id: string;
   dir: string;
+  /** D265: «حلقة تجارب» (999): خارج الجدول وخط الإنتاج والنشر */
+  trial?: boolean;
   title: string;
   domain: string;
   lang: string;
@@ -75,7 +77,10 @@ export type Overview = {
   /** حالة الخطوات الأربع من سجل الإنتاج؛ null إن تعذّرت قراءته */
   production?: ProductionSummary | null;
 };
-export type ProductionSummary = { steps?: [boolean, boolean, boolean, boolean]; preparation?: boolean; script: boolean; storyboard: boolean; approvedScenes: number; totalScenes: number; canAssemble: boolean; assemblyApproved: boolean; masterApproved: boolean; publishAllowed: boolean };
+import type { PublishedFact, SceneCounts } from "../../src/studio/episodeFacts";
+export type { PublishedFact, SceneCounts } from "../../src/studio/episodeFacts";
+export type ProductionSummary = { steps?: [boolean, boolean, boolean, boolean]; preparation?: boolean;
+  /** D264: «منشورة» من سجل النشر وإذن النشر الموقّع، لا من مقاطع المشاهد */ published?: PublishedFact | null; counts?: SceneCounts; script: boolean; storyboard: boolean; approvedScenes: number; totalScenes: number; canAssemble: boolean; assemblyApproved: boolean; masterApproved: boolean; publishAllowed: boolean };
 /** معاينة حلقة: source يبيّن هل الفيديو على هذا الجهاز، أو في مجلد Drive المتزامن، أو رابط Drive فقط */
 /** D95: ملف تعارض فيه تعديل المالك مع التحديث؛ الجديد في مكانه ونسخة المالك في النسخة الاحتياطية */
 export type UpdateConflict = { file: string; channel: string; mine: string | null; backup: string; at: string; reason: "both-changed" | "untracked-collision" | "deleted-here-changed-there" };
@@ -208,6 +213,9 @@ export type SceneProductionRead = {
         reason?: "offline" | "rejected" | "no-repo" | "no-remote" | "error" } } }[];
   /** «جاهز ١٢ من ٣١»: approved, submitted, or with a current draft. */
   prepared?: { ready: number; total: number };
+  /** D264: the one scene count (approved + to watch + to produce = total) and the publish fact. */
+  counts?: SceneCounts;
+  published?: PublishedFact | null;
   assembly: { sha256: string; approved: boolean } | null;
   /** Every boundary between consecutive scenes, in order ("c1-s1>c1-s2"). */
   seams: string[];

@@ -15,6 +15,7 @@ import { shortSegments } from "../plan/shorts";
 import { assemblyFile, masterFile } from "./sceneLedgerStore";
 import { cleanSettings, type NightFacts, type NightRun, type NightSettings } from "./nightly";
 import type { ChannelWeek, EpisodeAnalytics } from "./weekly";
+import { withoutTrial } from "../channel/trialEpisode";
 
 const run = promisify(execFile);
 const projectRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -81,7 +82,7 @@ export const gatherNightFacts = async (): Promise<NightFacts[]> => {
   const out: NightFacts[] = [];
   for (const id of listChannels()) {
     const name = loadChannel(id).name;
-    for (const dir of await listScriptEpisodeDirs(channelPaths(id).episodes)) {
+    for (const dir of withoutTrial(await listScriptEpisodeDirs(channelPaths(id).episodes))) { // D265
       const f = await runWithChannel(id, () => episodeFacts(id, name, dir.slice(0, 3)));
       if (f) out.push(f);
     }
@@ -103,7 +104,7 @@ export const gatherWeek = async (): Promise<ChannelWeek[]> => {
   for (const id of listChannels()) {
     const c = loadChannel(id);
     const episodes: ChannelWeek["episodes"] = [];
-    for (const dir of await listScriptEpisodeDirs(channelPaths(id).episodes)) {
+    for (const dir of withoutTrial(await listScriptEpisodeDirs(channelPaths(id).episodes))) { // D265
       const ep = dir.slice(0, 3);
       const analytics = (await readJson<EpisodeAnalytics>(analyticsFile(id, ep))) ?? undefined;
       let retention;

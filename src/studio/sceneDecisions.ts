@@ -8,6 +8,7 @@ import { SCENE_ACTIONS, type SceneOwnerCommand, hex64, sign, byteSha256, fileGen
 import { sourceNow } from "./sceneInputs";
 import { view, withState } from "./sceneLedgerState";
 import { assertSceneOwner, NO_MASTER_MESSAGE, MASTER_NOT_APPROVED_MESSAGE } from "./sceneGates";
+import { assertNotTrial } from "../channel/trialEpisode";
 
 /** The owner's decisions on the ledger («اعتمد» for script, storyboard, scene, assembly, Master, publish), each with its checks in order. */
 /** No assembled file yet (step ٣ makes it after every scene is approved). */
@@ -49,6 +50,7 @@ export const decideSceneProduction = async (episode: string,
     throw Error("Malformed scene review command.");
   // بطاقة الجودة (المرحلة A): لا إذن نشر وفي بطاقة النسخة النهائية ✗ أو بند لم يُقس
   if (command.action === "grant-publish") {
+    assertNotTrial(episode, "إذن نشر"); // D265
     const { assertQualityForPublish } = await import("./quality/measure");
     await assertQualityForPublish(episode);
   }

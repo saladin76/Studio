@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { sceneCountsLine, type SceneCounts } from "../../../src/studio/episodeFacts";
 import { api, type ScenePrepareRead, type VoiceGenerationPlan } from "../api";
 import { ownerMessage } from "../serverMessages";
 import { nameSceneIds, sceneName, sceneNames } from "./sceneNames";
@@ -114,6 +115,8 @@ export const PrepareAll: React.FC<{
   channelId: string;
   /** From the scene ledger read: approved + submitted + current drafts, of all scenes. */
   prepared?: { ready: number; total: number };
+  /** D264: the one scene count every screen shows (معتمد · بانتظار مشاهدتك · يحتاج إنتاجًا) */
+  counts?: SceneCounts;
   onOpenSettings?: () => void;
   /** Called whenever a draft lands or the queue finishes, to refresh the ledger read. */
   onChanged?: () => void;
@@ -124,7 +127,7 @@ export const PrepareAll: React.FC<{
   onJob?: (job: ScenePrepareRead["job"]) => void;
   /** M1: set the episode's tone from the stopped line (the page saves its plan); then «استأنف إنتاج المسودات». */
   onEpisodeTone?: (tone: string) => Promise<void>;
-}> = ({ episodeId, channelId, prepared, onOpenSettings, onChanged, order = [], className, onJob, onEpisodeTone }) => {
+}> = ({ episodeId, channelId, prepared, counts, onOpenSettings, onChanged, order = [], className, onJob, onEpisodeTone }) => {
   const [info, setInfo] = useState<ScenePrepareRead | null>(null);
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
@@ -219,7 +222,7 @@ export const PrepareAll: React.FC<{
   const summaryShort = finished ? `انتهى إنتاج المسودات: ${made}${noKey && waitingVoice.length ? " — لا يوجد مفتاح صوت" : waitingVoice.length ? ` — ينتظر صوت ${list(waitingVoice)}` : held.length ? ` — ${list(held)} ${held.length === 1 ? "ينتظر" : "تنتظر"} إصلاحًا` : ""}` : "";
   return (
     <div className={`prep${className ? ` ${className}` : ""}`} role="group" aria-label="تجهيز المشاهد">
-      {prepared ? <span className="prep-count" role="status">جاهز {ar(prepared.ready)} من {ar(prepared.total)}{running ? ` — ${label}` : ""}</span> : null}
+      {counts || prepared ? <span className="prep-count" role="status">{counts ? sceneCountsLine(counts) : `جاهز ${ar(prepared!.ready)} من ${ar(prepared!.total)}`}{running ? ` — ${label}` : ""}</span> : null}
       {running ? (
         <button type="button" className="btn ghost" disabled={job?.stopRequested} onClick={() => void stop()}
           title="يُكمل المشهد الجاري ويحفظه، ولا يبدأ غيره؛ والمسودات الجاهزة باقية">

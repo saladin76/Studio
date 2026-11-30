@@ -15,6 +15,7 @@ import {
   type EditorPass, type EditorReview, type EditorState,
 } from "./scriptPipeline";
 import type { Stock } from "./stock";
+import { withoutTrial } from "../channel/trialEpisode";
 
 /** مسار السكريبت ← القناة والحلقة ومجلد القناة (channels/<القناة>/episodes/<NNN-…>/script.md) */
 export const scriptLocation = (scriptPath: string) => {
@@ -136,7 +137,8 @@ export const editorQueue = async (root = channelsDir(), o: { includePaused?: boo
     // إلا بطلب صريح (--include-paused). التجميد وحده (D211) يوقف الإنتاج، والكتابة والتحرير مستمران.
     if (stock?.frozen?.editorialPause && !o.includePaused) continue;
     const epRoot = path.join(root, ch, "episodes");
-    for (const folder of await listScriptEpisodeDirs(epRoot)) {
+    // D265: «حلقة تجارب» خارج خط الإنتاج
+    for (const folder of withoutTrial(await listScriptEpisodeDirs(epRoot))) {
       const scriptPath = path.join(epRoot, folder, "script.md");
       const text = await readFile(scriptPath, "utf8");
       const state = editorState(text, readEditorReview(path.join(epRoot, folder), ch, folder.slice(0, 3)));

@@ -106,7 +106,6 @@ export const paceStatus = async (episode: string): Promise<PaceStatus> => {
     statuses = Object.fromEntries((await inspectSceneProduction(episode)).scenes.map((x: { id: string; status: string }) => [x.id, x.status]));
   } catch { /* before the preparation: no ledger yet */ }
   const { collectMedia } = await import("../plan/collect");
-  const { sceneSeconds } = await import("../plan/duration");
   const media = await collectMedia(episode, plan).catch(() => ({ voice: {}, recitations: {} } as unknown as Awaited<ReturnType<typeof collectMedia>>));
   const nextVoice: Record<string, unknown> = { ...media.voice };
   const rows: SceneRow[] = [];
@@ -123,13 +122,9 @@ export const paceStatus = async (episode: string): Promise<PaceStatus> => {
     rows.push({ id: s.id, exempt: sp.exempt, speed: sceneSpeedOf(doc, s.id), hasVoice, desired: sp.key, applied, affected, status: statuses[s.id] ?? null });
   });
   // The episode as assembled and in the Master (D149): what runs under the next scene's start is not counted twice
-  const { seamPlan } = await import("../plan/seams");
-  const fps = config.video.fps;
-  const total = (voice: Record<string, unknown>) => {
-    const m = { voice, recitations: media.recitations } as never;
-    const overlap = seamPlan(scenes, m, { fps, channelId: plan.channel }).reduce((n, x) => n + x.overlapFrames, 0) / fps;
-    return Math.round((scenes.reduce((a, s) => a + sceneSeconds(s, m), 0) - overlap) * 10) / 10;
-  };
+  // D264: the one episode length (src/plan/episodeLength.ts), the same number the episode list and step ٢ show
+  const { episodeLength } = await import("../plan/episodeLength");
+  const total = (voice: Record<string, unknown>) => episodeLength(plan, { voice, recitations: media.recitations } as never, config.video.fps).seconds;
   const affected = rows.filter((x) => x.affected).map((x) => x.id);
   return {
     episode: { speed: doc.episode?.speed ?? DEFAULT_SPEED, pause: pauseOf(doc), speedSet: isSpeed(doc.episode?.speed), pauseSet: isPause(doc.episode?.pause) },
