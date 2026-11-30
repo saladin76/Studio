@@ -118,18 +118,47 @@ describe("002: الرسم باقٍ ساكنًا بجوار البطاقة طوا
     expect(svg).not.toMatch(/<g opacity="0">/);
   });
 
-  it.each(scenes.filter((s) => s.template === "horizon-shot" && s.props.carryText && s.props.carryRef).map((s) => [s.id, s] as const))(
-    "%s (مستمرة إليه البطاقة): الرسم على حال فكرته الأولى من أول إطار، ساكنًا طوال البطاقة، والصفحة ليست فارغة", (id, s) => {
-      const [a, b] = windowOf(s);
-      expect(a).toBe(0);
-      const first = sceneAt(s, 0);
-      const d = drawn(first, cardSide(s));
-      expect(d.all, `${id}: الدفتر ليس فارغًا خلف البطاقة`).toBeGreaterThanOrEqual(2);
-      for (let t = 0.25; t < b - 1 / FPS; t += 0.5) expect(sceneAt(s, t), `${id} @${t.toFixed(2)}`).toBe(first);
-    });
-
   it("c1-s40: حال الغراب بعد «فتساءل» (الأرض وخطوط الحفر) على الصفحة المقابلة للبطاقة", () => {
     const s = byId("c1-s40");
     expect(drawn(sceneAt(s, 1), cardSide(s)).opposite).toBeGreaterThanOrEqual(5);
+  });
+});
+
+/**
+ * D270 (رندر 002 على الويندوز، ٣٠ نوفمبر): المشهد الذي تستمر إليه بطاقة من قبله كان يقف رسمه على فكرته الأولى طوال البطاقة،
+ * فإن غطّت المشهد كله بقيت «المائدة ٢٧» فوق نقطتين وحدهما في c1-s10 و«المائدة ٣١» فوق الأرض وحدها في c1-s40، ولم تظهر عناصر
+ * الخطة على كلماتها، وحُسب المشهد كله سكونًا مقصودًا فقاس المقياس ٠٪. الآن هو مشهد سرد: كل عنصر على كلمته والبطاقة ساكنة.
+ */
+describe("D270: المشهد الذي تستمر إليه البطاقة يُرسم على كلماته (لا يقف على فكرته الأولى)", () => {
+  const CARRIED = scenes.filter((s) => s.template === "horizon-shot" && s.props.carryText && s.props.carryRef);
+
+  it.each(CARRIED.map((s) => [s.id, s] as const))("%s: الرسم يتغير طوال البطاقة (أحداث على كلماتها)", (id, s) => {
+    const [a, b] = windowOf(s);
+    expect(a).toBe(0);
+    const frames = new Set<string>();
+    for (let t = 0; t < b - 1 / FPS; t += 0.25) frames.add(sceneAt(s, t));
+    expect(frames.size, `${id}: لا يقف الرسم طوال البطاقة`).toBeGreaterThan(2);
+  });
+
+  it("c1-s10: النقطتان تبتعدان على «ابنان»، والحجران على «قرّب»، والقماش على «قربانًا» — والبطاقة ظاهرة", () => {
+    const s = byId("c1-s10");
+    const tl = sceneTimeline(s, emptyMedia);
+    const at = (w: string, dt: number) => sceneAt(s, tl.words.find((x) => x.w.replace(/[\u064B-\u0652]/g, "").startsWith(w))!.s + dt);
+    const [, b] = windowOf(s);
+    const end = sceneAt(s, b - 2 / FPS);
+    const n = (svg: string) => inkElements(svg).length;
+    expect(n(at("قرب", 0.9))).toBeGreaterThan(n(at("قرب", -0.1)));
+    expect(n(at("قربانا", 0.9))).toBeGreaterThan(n(at("قربانا", -0.1)));
+    expect(n(end)).toBeGreaterThan(n(sceneAt(s, 0)) + 4);
+  });
+
+  it("c1-s40: الختم «ثابت · المائدة ٣١» على «الندم» على الصفحة المقابلة للبطاقة، لا تحتها", () => {
+    const s = byId("c1-s40");
+    const svg = sceneAt(s, sceneSeconds(s) - 3 / FPS);
+    const i = svg.indexOf("المائدة ٣١");
+    expect(i, "الختم ومرجعه مرسومان في آخر المشهد").toBeGreaterThan(0);
+    const tag = svg.slice(svg.lastIndexOf("<text", i), i);
+    // على الصفحة المقابلة للبطاقة (لا يُختم تحتها)
+    expect(Number(tag.match(/\bx="([\d.]+)"/)?.[1]) < 960).toBe(cardSide(s) === "r");
   });
 });

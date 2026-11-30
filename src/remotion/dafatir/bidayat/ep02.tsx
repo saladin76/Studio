@@ -531,9 +531,12 @@ const CrowShot = reverent((q) => {
       <Feather x={660} y={mix(380, 716, feather)} s={0.32} q={feather} rot={-76} />
       {S < 2 || away < 1 ? <Crow x={cx} y={cy} s={0.85} q={1} pose={pose} bob={bob} flap={(Math.sin(t * 9) + 1) / 2} /> : null}
       <Write id="b2c-n" x={620} y={560} size={60} p={nadam} label="الندم" />
+      {/* D270: الختم ومرجعه على الصفحة اليسرى بجوار «الندم»: اليمنى تحت بطاقة «المائدة ٣١» المستمرة من c1-s38 طوال c1-s40 تقريبًا، فكان يُختم تحتها ولا يُرى */}
+      <Seal x={330} y={470} q={seal} kind="ثابت" s={0.55} />
+      <Txt x={330} y={530} size={28} q={seal} color={C.ink}>المائدة ٣١</Txt>
     </g>
   );
-  return <Leaf q={q} id="b2c" cam={cam} L={L} R={<g><BareGround /><Seal x={1365} y={420} q={seal} kind="ثابت" s={0.55} /><Txt x={1365} y={480} size={28} q={seal} color={C.ink}>المائدة ٣١</Txt></g>} />;
+  return <Leaf q={q} id="b2c" cam={cam} L={L} R={<BareGround />} />;
 });
 
 // ─── c1-s46: ثلاثة أختام في صف ───

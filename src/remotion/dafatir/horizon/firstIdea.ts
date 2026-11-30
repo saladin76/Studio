@@ -1,7 +1,7 @@
 /**
  * D246 «أ»: «أول فكرة مرسومة» في لقطة «خط الأفق» — أول عنصر يُرسم على كلمته (من مراسي اللقطة نفسها عبر cueTrace)، بلا React
- * ولا رندر. يستعمله المحوّل (src/plan/quotePlacement.ts) لتنزل البطاقة بعدها، ويستعمله HorizonShot في المشهد الذي تستمر إليه
- * بطاقة من قبله (تصحيح D246، ٢٨ نوفمبر): الرسم يقف على حال اكتمال فكرته الأولى طوال البطاقة، فلا تبقى الصفحة فارغة (D218).
+ * ولا رندر. يستعمله المحوّل (src/plan/quotePlacement.ts) لتنزل البطاقة بعدها. (كان HorizonShot يُوقف عليه رسم المشهد الذي
+ * تستمر إليه بطاقة من قبله؛ أُلغي ذلك بـD270: المستمر إليه يُرسم على كلماته.)
  */
 import type { Timeline } from "./timeline";
 import { traceCues, type CueEvent } from "./cueTrace";
@@ -27,5 +27,3 @@ export const firstIdeaOf = (fn: ShotFn | undefined, tl: Timeline, props: Record<
   return { idx, len, word: w.w, s: w.s, done: w.s + len };
 };
 
-/** لقطات تُستدعى دالتها مباشرة بلا خطافات (البدايات bdNN-… والمكتبة lib-…)؛ لقطات 001 مكوّنات قد تستعمل خطافات فلا تُتتبع أثناء الرسم */
-export const traceableShot = (shot: string) => /^(bd\d|lib-)/.test(shot);

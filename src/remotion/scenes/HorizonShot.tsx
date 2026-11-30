@@ -10,7 +10,6 @@ import { buildTimeline, timelineFromWords, type Timeline } from "../dafatir/hori
 import { VERSE_PLACEHOLDER } from "../../plan/quranText";
 import { pageLetterBudget, pageOpacity, pageWindows, versePages } from "../../quran/versePages";
 import { horizonShotWordIssue } from "../../plan/shotWords";
-import { firstIdeaOf, traceableShot } from "../dafatir/horizon/firstIdea";
 import { verseRef } from "../dafatir/horizon/kit";
 import { PortraitQuoteCard } from "../dafatir/horizon/portraitQuote";
 import type { SceneBase, StringFields } from "./types";
@@ -93,18 +92,13 @@ export const visualClock = (tl: Timeline, dur: number, close: number | undefined
 };
 
 /**
- * تصحيح D246 «أ»: زمن «حال الراحة» في مشهد تستمر إليه بطاقة من مشهد قبله وهي على الشاشة من أول إطار (نافذتها [0، …]):
- * نهاية أول فكرة مرسومة في المشهد نفسه (firstIdeaOf، من مراسي لقطته)، لا تتجاوز نهاية البطاقة. فيُرسم المشهد ساكنًا على
- * هذه الحال طوال البطاقة بدل حال أول إطار (الدفتر الفارغ، أو الحبر قبل أول كلمة)، والصفحة المقابلة للبطاقة ليست فارغة.
- * null: ليس مشهدًا مستمرًا إليه، أو لا فكرة مرسومة معروفة (تمهيد ساكن، لقطة 001 لا تُتتبع)، فيبقى السكون من أول إطار كما كان.
+ * D270 (رندر 002 على الويندوز، ٣٠ نوفمبر): البطاقة المستمرة من مشهد سابق (carry*) لا تُسكّن المشهد الذي تستمر إليه.
+ * كان رسمه يقف على حال فكرته الأولى طوال البطاقة (carriedRest)، فإن غطّت البطاقة المشهد كله (c1-s10 «المائدة ٢٧»، c1-s40
+ * «المائدة ٣١») بقيت النقطتان وحدهما ولم تظهر عناصر الخطة على كلماتها، وحُسب المشهد كله سكونًا مقصودًا فقاس المقياس ٠٪.
+ * السكون المقصود للآية في مشهدها الحامل وحده (D219)؛ والمشهد المستمر إليه مشهد سرد: يُرسم كل عنصر على كلمته والبطاقة
+ * ساكنة كاملة في مكانها على الشاشة، والكاميرا على الدفتر كله طوالها (D217)، ونافذتها ليست سكونًا مقصودًا (stillnessSpans).
  */
-export const carriedRest = (shot: string, Comp: unknown, tl: Timeline, props: Record<string, string | undefined>, still: boolean, vw: [number, number] | null): number | null => {
-  if (!vw || vw[0] > 1e-6 || !hzQuote(props)?.carried || !traceableShot(shot)) return null;
-  const idea = firstIdeaOf(Comp as Parameters<typeof firstIdeaOf>[0], tl, props, still);
-  if (!idea) return null;
-  const rest = Math.min(idea.done, vw[1]);
-  return rest > 1e-6 ? rest : null;
-};
+export const carriedQuoteStill = (props: Record<string, string | undefined>): boolean => !hzQuote(props)?.carried;
 
 export const HorizonShot: React.FC<HorizonShotProps> = (props) => {
   const frame = useCurrentFrame();
@@ -139,11 +133,12 @@ export const HorizonShot: React.FC<HorizonShotProps> = (props) => {
   const verseShow = vw && t >= vw[0] - 0.05 && t < vw[1] ? 1 : 0;
   // الكاميرا الحية (breath.ts): إعادة تأطير عند كل عبارة، ورجوع إلى الإطار الأول قبل القطع، وخلفية أبطأ بعكسه، والسكون المقصود ثابت
   const breath = React.useMemo(() => {
-    const wins = breathStill(tl, dur, meta.still === "dhikr", vw);
+    // D270: نافذة البطاقة المستمرة من مشهد سابق لا تُسكّن رسم هذا المشهد (السكون للآية في مشهدها الحامل وحده)
+    const wins = breathStill(tl, dur, meta.still === "dhikr", vw && carriedQuoteStill(pr) ? vw : null);
     return { wins, beats: breathBeats(tl, dur, wins), total: activeTime(dur, wins) };
   },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.narration, props.narrationTimings, dur, meta.still, vw?.[0], vw?.[1]]);
+    [props.narration, props.narrationTimings, dur, meta.still, vw?.[0], vw?.[1], pr.carryText]);
   // الانجراف الدائم بالزمن الفعّال (يسكن في السكون المقصود)، ولا انجراف في مشهد ساكن كله
   const live = breathAt(t, breath.beats, breath.total > 0.5 ? activeTime(t, breath.wins) / breath.total : undefined);
   // D217: والكاميرا الحية أيضًا تعود إلى الإطار الأول قبل بطاقة الآية وتثبت عليه طوال ظهورها (لا آية مقطوعة أبدًا)
@@ -157,16 +152,10 @@ export const HorizonShot: React.FC<HorizonShotProps> = (props) => {
   const liveFrame = props.orientation === "portrait" ? null : { s: cam.s, y: cam.y - lift };
   // D214: رسم المشهد نفسه (الحبر والخيط والعناصر) يسكن أيضًا في نوافذ الذكر: يأخذ «الزمن المرئي» (activeTime) بدل الزمن،
   // وتُنقل أزمنة الكلمات والخروج إليه، فيبقى كل حدث عند كلمته خارج السكون، ولا يتقدم شيء داخله، ولا قفزة بعده.
-  // تصحيح D246 «أ» (D218: لا صفحة فارغة والراوي يتكلم): في المشهد الذي تستمر إليه بطاقة من أوله لا يقف الرسم على أول إطار
-  // (دفتر فارغ خلف البطاقة) بل على حال اكتمال فكرته الأولى (carriedRest)، ساكنًا طوال البطاقة، ثم يكمل بعدها من حيث وقف
-  const draw = React.useMemo(() => {
-    const rest = carriedRest(shot, Comp, tl, pr, Boolean(meta.still), vw);
-    if (rest === null) return { wins: breath.wins, floor: 0, hold: vw };
-    const wins = breath.wins.map(([a, b]) => (a <= 1e-6 && Math.abs(b - vw![1]) < 1e-6 ? [rest, b] as [number, number] : [a, b] as [number, number])).filter(([a, b]) => b > a);
-    return { wins, floor: activeTime(rest, wins), hold: [rest, vw![1]] as [number, number] };
-  },
+  // D270: في المشهد الذي تستمر إليه بطاقة من قبله لا يقف الرسم طوالها (كان carriedRest): كل عنصر على كلمته
+  const draw = React.useMemo(() => ({ wins: breath.wins, floor: 0, hold: carriedQuoteStill(pr) ? vw : null }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shot, props.narration, props.narrationTimings, breath.wins, vw?.[0], vw?.[1], meta.still]);
+    [breath.wins, vw?.[0], vw?.[1], pr.carryText]);
   const vt = Math.max(activeTime(t, draw.wins), draw.floor);
   const vis = React.useMemo(() => visualClock(tl, dur, close, draw.wins, draw.hold), [tl, dur, close, draw.wins, draw.hold]);
   // البطاقة: الآية أو الحديث من حقول المشهد، أو المستمرة من المشهد السابق (carry*) بالمرجع والموضع نفسيهما
