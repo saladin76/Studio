@@ -180,6 +180,8 @@ export const SceneStep: React.FC<{ m: SceneProductionModel; p: SceneProductionPr
         <SceneHeader {...part} />
 
         {m.error ? <p className="scene-first-error" role="alert"><OwnerText text={m.error} /></p> : null}
+        {/* D257: the scene was sent to the render worker (Windows); nothing renders on the Mac */}
+        {m.renderMsg && !m.error ? <p className="sp-hint s3-sent-worker" role="status"><OwnerText text={m.renderMsg} /></p> : null}
 
         {p.view === "fix" ? <SceneFixList {...part} /> : (
         <>

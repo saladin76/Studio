@@ -470,6 +470,15 @@ export const balApi = (): Plugin => ({
               await load("/src/studio/sceneService.ts");
             try { await assertCurrentSceneRenderAllowed(ep, sceneId, expectedSha256); await assertSceneNotAwaitingChange(ep, sceneId); }
             catch (error) { return refuse(error); }
+            // D257 (D232): on the Mac the button sends this one scene to the Windows render queue, exactly as
+            // `bal worker-submit-scenes <ep> --scenes <id> --share …` (same gates: D234 editor, the ledger's render
+            // permission, D228 templates in the job, the pushed commit). Nothing renders here; a refusal (share not
+            // mounted, unsaved files, a gate) answers 409 with its Arabic reason. Import stays `worker-import`.
+            const toWorker = await load("/src/studio/sceneToWorker.ts");
+            if (await toWorker.sceneRenderTarget() === "worker") {
+              try { return send(res, 200, await toWorker.sendSceneToWorker(ep, sceneId)); }
+              catch (error) { return refuse(error); }
+            }
             // KI-066: «أنتج هذا المشهد» renders the scene's sound; a sentence take outside it is composed in first, or the
             // owner is told why it cannot be yet (never the old sound again without a word). No voice request here.
             let renderSha256 = expectedSha256;
