@@ -71,12 +71,14 @@ describe("«التاريخ بالشخصيات»: البيانات", () => {
     expect(HC_SCENES.find((s) => s.scene === 6)!.figures).not.toContain("traveler");
   });
 
-  it("أزياء العصر: يونان في ١–٤ (والمؤرخ يوناني عام)، وفرس وعيلام في ٥–٦، واللوحة تستعمل الأزياء نفسها", () => {
+  it("أزياء العصر: يونان في ١ و٢ و٤ (والمؤرخ يوناني عام)، وقائد فارسي عام في ٣، وفرس وعيلام في ٥–٦، واللوحة تستعمل الأزياء نفسها", () => {
     const src = code(BOARD);
     for (const s of HC_SCENES) {
       expect(s.costumes).toHaveLength(s.figures.length);
       const civs = hcCostumeCivs(s);
-      if (s.scene <= 4) expect(new Set(civs)).toEqual(new Set(["greek"]));
+      // سالاميس (٣): قائد فارسي عام صامت بلا اسم ولا تاج (قرار المالك ٣٠ نوفمبر)
+      if (s.scene === 3) expect(s.costumes).toEqual(["persian-commander"]);
+      else if (s.scene <= 4) expect(new Set(civs)).toEqual(new Set(["greek"]));
       else for (const c of civs) expect(["persian", "elamite"]).toContain(c);
       const start = src.indexOf(`const Scene${s.scene}`);
       const end = src.indexOf(s.scene < 6 ? `const T${s.scene + 1}:` : "const SCENES", start);
@@ -84,6 +86,21 @@ describe("«التاريخ بالشخصيات»: البيانات", () => {
       expect(used, `مشهد ${s.scene}`).toEqual(new Set(s.costumes));
     }
     if (HC_SCENES.find((s) => s.scene === 1)!.historian !== undefined) expect(HC_SCENES[0]!.costumes[1]).toBe("greek-historian");
+  });
+
+  it("قائد سالاميس فارسي عام صامت: لا اسم ولا تاج ولا علامة ملك (لا صولجان ولا مظلة ولا عرش ولا أرجوان ولا ذهب)", async () => {
+    const { COSTUMES } = await import("../src/remotion/dafatir/characters/costumes");
+    const c = COSTUMES["persian-commander"];
+    expect([c.civ, c.sex, c.head, c.legs]).toEqual(["persian", "man", "felt-cap", "trousers"]);
+    expect(c.nameAr).toMatch(/بلا اسم ولا تاج/);
+    expect(c.partsAr.join(" ")).not.toMatch(/تاج|كيداريس|صولجان|مظلة|عرش|أرجوان|ملك/);
+    // ألوان سادة: لا حاشية ذهبية ولا أرجوان ملكي كالتي في أزياء الفرس الأخرى
+    const colors = [c.tunic.color, c.tunic.trim, c.mantle.color, c.mantle.trim, c.trousers, c.headColor, c.belt].map((x) => x.toUpperCase());
+    for (const x of colors) expect(["#C9A25A", "#D9C08C", "#E2C46A", "#8E3E4E", "#5A3A5A"]).not.toContain(x);
+    const src = code(BOARD);
+    const s3 = src.slice(src.indexOf("const Scene3"), src.indexOf("const T4:"));
+    expect(s3).not.toMatch(/greek-commander|prop: "staff"/);
+    for (const u of s3.matchAll(/id: "persian-commander"[^}]*/g)) expect(u[0]).not.toMatch(/prop:/);
   });
 
   it("الطريق الملكي نقطتان وحدهما: لا خط ولا علامة تتحرك، وطلب الخط مرفوض", () => {
