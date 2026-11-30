@@ -69,6 +69,14 @@ describe("الترجمة الهادئة (قرار المالك ٢٢ نوفمبر
     expect(captionLines(["أ،", "ب", "ج."], 6)).toEqual([[0], [1, 2]]);
   });
 
+  it("لا ينتهي سطر بحرف جر أو أداة (دفاتر الزمن 002 c1-s31: «…إلا كان على» / «ابن آدم…»)", () => {
+    const hadith = "قال: «لا تُقتل نفسٌ ظلمًا إلا كان على ابن آدم الأول كِفلٌ من دمها، لأنه كان أول من سنّ القتل».".split(" ");
+    const lines = captionLines(hadith, CAPTION_MAX_WORDS.landscape).map((l) => l.map((i) => hadith[i]!).join(" "));
+    expect(lines).toEqual(["قال:", "«لا تُقتل نفسٌ ظلمًا إلا كان", "على ابن آدم الأول كِفلٌ من دمها،", "لأنه كان أول من سنّ القتل»."]);
+    const portrait = captionLines(hadith, CAPTION_MAX_WORDS.portrait).map((l) => hadith[l[l.length - 1]!]!);
+    expect(portrait.filter((w) => ["على", "من", "إلى", "في", "عن"].includes(w))).toEqual([]);
+  });
+
   for (const variant of ["pill", "paper", "cinema", "dusk"] as const) {
     it(`${variant}: السطر كله بلون واحد بلا كلمة مميزة، ولا يتغير داخل السطر ولا في الفجوات`, () => {
       const a = render(words[6]!.start + 6, variant), b = render(words[9]!.end + 1, variant);

@@ -155,10 +155,11 @@ export const pop = (t: number, a: number, d = 0.45) => prog(t, a - 0.05, a - 0.0
 export const StillViewContext = React.createContext(false);
 
 /** دفتر اللقطة: رأس الفصل إن وُجد في الحقول، والصفحتان، والكاميرا */
-const LeafBook: React.FC<{ q: BdProps; id: string; cam: Cam; L?: React.ReactNode; R?: React.ReactNode; top?: React.ReactNode; over?: React.ReactNode; tintL?: string; light?: number }> = ({ q, id, cam, L, R, top, over, tintL, light }) => {
+/** turnAt (اختياري، c1-s46): بداية قلب الصفحة بزمن المشهد بدل «بعد آخر كلمة بنَفَس»، لعنصر يظهر على آخر كلمة ويجب أن يُقرأ قبل القلب */
+const LeafBook: React.FC<{ q: BdProps; id: string; cam: Cam; L?: React.ReactNode; R?: React.ReactNode; top?: React.ReactNode; over?: React.ReactNode; tintL?: string; light?: number; turnAt?: number }> = ({ q, id, cam, L, R, top, over, tintL, light, turnAt }) => {
   const still = React.useContext(StillViewContext);
   return (
-    <Book id={id} t={q.t} dur={q.dur} exit={q.exit} from={still ? undefined : q.from} cam={still ? NEUTRAL : cam} L={L} R={<g>{q.p.head ? <ChapterHead label={q.p.head} /> : null}{R}</g>} top={top} over={over} tintL={tintL} light={light} />
+    <Book id={id} t={q.t} dur={q.dur} exit={q.exit} turnAt={turnAt} from={still ? undefined : q.from} cam={still ? NEUTRAL : cam} L={L} R={<g>{q.p.head ? <ChapterHead label={q.p.head} /> : null}{R}</g>} top={top} over={over} tintL={tintL} light={light} />
   );
 };
 export const Leaf = LeafBook;
