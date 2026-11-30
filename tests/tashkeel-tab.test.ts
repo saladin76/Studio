@@ -149,14 +149,17 @@ for (const ch of CHANNELS) {
       expect(r.exists).toBe(true);
       expect(r.text).toContain(V1A);
       expect(r.revision).toBe(T.tashkeelRevision(read(TK(ch))));
-      // «ونبدأ الآن» has no counterpart: coverage below 98% and one alignment problem; the verse scene is not counted
-      expect(r.report.ok).toBe(false);
+      // «ونبدأ الآن» has no counterpart: bare words (information only under selective tashkeel, D258) and one
+      // alignment problem; the verse scene is not counted
+      expect(r.report.ok).toBe(true);
+      expect(r.report.mustBare).toEqual([]);
+      expect(r.report.coverage).toBeLessThan(1);
       expect(r.report.gaps.map((g) => g.sceneId)).toEqual(["c1-s3"]);
       expect(r.alignment).toEqual([expect.objectContaining({ sceneId: "c1-s3", problem: "missing" })]);
       expect(r.saySentences).toBe(0);
     });
 
-    it("لا ملف: «أنشئ من السكريبت» ينسخ script.md كما هو، والتغطية منخفضة حتى يُشكَّل؛ ولا يُنشأ فوق ملف موجود", async () => {
+    it("لا ملف: «أنشئ من السكريبت» ينسخ script.md كما هو، والتغطية منخفضة للعلم (D258)؛ ولا يُنشأ فوق ملف موجود", async () => {
       process.env.BAL_CHANNEL = ch;
       freshEpisode(ch, null);
       const T = await import("../src/voice/tashkeelEdit");
@@ -167,8 +170,9 @@ for (const ch of CHANNELS) {
       const r = await T.saveTashkeel(EPISODE, { fromScript: true, expectedRevision: "none" });
       expect(read(TK(ch))).toBe(SCRIPT);
       expect(r.exists).toBe(true);
-      expect(r.report.ok).toBe(false);
+      // D258: the copy of the script is bare (coverage low, information only); nothing in it must be diacritized yet
       expect(r.report.coverage).toBeLessThan(0.98);
+      expect(r.report.mustBare).toEqual([]);
       await expect(T.saveTashkeel(EPISODE, { fromScript: true, expectedRevision: r.revision })).rejects.toThrow(/موجودة بالفعل/);
     });
 

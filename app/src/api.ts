@@ -43,7 +43,8 @@ export type MoveEpisodesResult = { ok: boolean; results: EpisodeMoveResult[]; un
 export type SeriesRead = { series: SeriesView[]; episodes: { id: string; dir: string; series: string; number?: number }[]; rules: SeriesRules | null };
 export type ChannelSummary = { id: string; name: string; language: string; domains: Record<string, ChannelDomain> };
 export type EpisodeData = { channel: ChannelInfo; script: string; plan: Plan; check: CheckResult; media: EpisodeMedia; issues: PlanIssue[]; keys: { voice: boolean; quran: boolean } };
-export type TashkeelReport = { file: boolean; words: number; covered: number; coverage: number; min: number; ok: boolean; gaps: { sceneId: string; words: string[]; narration: string }[]; ambiguous: { word: string; forms: string[]; scenes: string[] }[] };
+/** D258: التشكيل انتقائي — coverage للعلم، وok = لا كلمة يجب تشكيلها بلا تشكيل (mustBare) */
+export type TashkeelReport = { file: boolean; words: number; covered: number; coverage: number; ok: boolean; gaps: { sceneId: string; words: string[]; narration: string }[]; must: number; mustBare: { sceneId: string; words: { word: string; why: "ambiguous" | "lexicon" | "owner" }[]; narration: string }[]; ambiguous: { word: string; forms: string[]; scenes: string[] }[] };
 export type ReviewItem = { key: string; kind: "ayah" | "hadith" | "other"; label: string; ref: string; detail: string; text?: string; line: number; hash: string; status: "pending" | "changed" | "verified" | "rejected"; note?: string; at?: string };
 export type ReviewSummary = { total: number; verified: number; pending: number; changed: number; rejected: number; ok: boolean };
 /** مشكلة مطابقة بين جملة في السكريبت والنسخة المشكولة (D132) */

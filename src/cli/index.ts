@@ -572,12 +572,16 @@ program
     if (!client && !opts.dryRun) console.log("لم يُولَّد شيء: أضف ELEVENLABS_API_KEY وELEVENLABS_VOICE_ID إلى .env.");
   });
 
-const tashkeelLine = (t: import("../voice/tashkeelReport").TashkeelReport) =>
-  !t.file ? "التشكيل: لا يوجد tashkeel.md ✗" : `التشكيل: ${(t.coverage * 100).toFixed(1)}% (${t.covered} من ${t.words} كلمة مفحوصة، الحد ${Math.round(t.min * 100)}%) ${t.ok ? "✓" : "✗"}`;
+// D258: selective tashkeel — coverage is information; only a must-diacritize word left bare blocks
+const tashkeelLine = (t: import("../voice/tashkeelReport").TashkeelReport) => {
+  const bare = t.mustBare.reduce((k, g) => k + g.words.length, 0);
+  if (!t.file && !t.ok) return "التشكيل: لا يوجد tashkeel.md ✗";
+  return `التشكيل: ${(t.coverage * 100).toFixed(1)}% للعلم (${t.covered} من ${t.words} كلمة مفحوصة؛ انتقائي D258 بلا حد) · يجب تشكيلها ${t.must}، بلا تشكيل منها ${bare} ${t.ok ? "✓" : "✗"}`;
+};
 
 program
   .command("tashkeel")
-  .description("مدقق التشكيل: الكلمات التي ستُنطق بلا تشكيل، والكلمات التي لها أكثر من نطق")
+  .description("مدقق التشكيل الانتقائي (D258): الكلمات التي يجب تشكيلها وجاءت بلا تشكيل، والكلمات التي لها أكثر من نطق؛ والتغطية للعلم")
   .argument("<episode>", "رقم الحلقة")
   .action(async (episode: string) => {
     const { generateVoice } = await import("../voice/generate");
@@ -585,7 +589,9 @@ program
     const { tashkeelDenominatorLine } = await import("../voice/tashkeelReport");
     console.log(tashkeelLine(t));
     console.log(`  ${tashkeelDenominatorLine(t)}`);
-    for (const g of t.gaps) console.log(`  ${g.sceneId}: ${g.words.join("، ")}`);
+    if (t.mustBare.length) console.log("كلمات يجب تشكيلها جاءت بلا تشكيل (تمنع التوليد):");
+    const { MUST_WHY_AR } = await import("../voice/tashkeelReport");
+    for (const g of t.mustBare) console.log(`  ${g.sceneId}: ${g.words.map((w) => `${w.word} (${MUST_WHY_AR[w.why]})`).join("، ")}`);
     if (t.ambiguous.length) console.log("كلمات لها أكثر من نطق في الملف (راجع السياق):");
     for (const a of t.ambiguous) console.log(`  ${a.forms.join(" / ")} ← ${a.scenes.join("، ")}`);
     if (!t.ok) process.exitCode = 1;
@@ -630,7 +636,7 @@ program
 
 program
   .command("produce <episode>")
-  .description("«جهّز كل المشاهد»: يرندر مسودات AV لكل مشهد صوته جاهز (مجانًا). لا يولّد صوتًا إلا مع --generate-voice (يصرف رصيدًا، بوابة التشكيل 98%، ولا يُولَّد قرآن أبدًا). لا يعتمد شيئًا ولا يرسل للمراجعة؛ الاعتماد في الاستوديو بعد المشاهدة. يعمل مباشرة على جهاز المالك بلا كلمة مرور.")
+  .description("«جهّز كل المشاهد»: يرندر مسودات AV لكل مشهد صوته جاهز (مجانًا). لا يولّد صوتًا إلا مع --generate-voice (يصرف رصيدًا، بوابة التشكيل الانتقائي D258، ولا يُولَّد قرآن أبدًا). لا يعتمد شيئًا ولا يرسل للمراجعة؛ الاعتماد في الاستوديو بعد المشاهدة. يعمل مباشرة على جهاز المالك بلا كلمة مرور.")
   .option("--generate-voice", "يولّد الصوت الناقص أولًا (يصرف رصيدًا): يطبع العدد والحروف قبل البدء")
   .option("--no-voice", "(الافتراضي الآن) بلا توليد صوت")
   .action(async (episode: string, opts: { voice: boolean; generateVoice?: boolean }) => {

@@ -21,6 +21,7 @@ import { writeFileAtomic } from "../io/atomicJson";
 import { checkTashkeelText, tashkeelRevision } from "./tashkeelFile";
 import { buildTashkeelIndex, normWord, stripTashkeel, vowelize, type TashkeelIndex } from "./tashkeel";
 import { PLAIN_OK, tashkeelReport, type TashkeelReport } from "./tashkeelReport";
+import { ownerCorrectedWords } from "./sentences";
 import { tashkeelFileFor } from "./generate";
 import { flatten, loadCtx, sayOf, voiceOf, type Ctx } from "./sentenceContext";
 
@@ -94,8 +95,9 @@ export const tashkeelStateFor = async (ctx: Ctx, text: string | null): Promise<O
   const { read, said } = ownSentences(ctx);
   const byScene = new Map<string, string[]>();
   for (const f of read) byScene.set(f.scene.id, [...(byScene.get(f.scene.id) ?? []), f.s.text]);
-  const dict = { entries: [...(ctx.speech.dict.entries ?? []), ...ctx.lexicon.map((e) => ({ text: e.word, say: e.say }))] };
-  const report = tashkeelReport([...byScene].map(([id, ts]) => ({ id, narration: ts.join(" ") })), idx, dict);
+  // D258: القاموس (بنوع مطابقته) وكلمات صحّحها المالك تجب تشكيلًا؛ التغطية للعلم
+  const report = tashkeelReport([...byScene].map(([id, ts]) => ({ id, narration: ts.join(" ") })), idx, ctx.speech.dict,
+    { lexicon: ctx.lexicon, marked: ownerCorrectedWords(ctx.doc) });
   return { report, alignment: tashkeelAlignment(read.map((f) => ({ sceneId: f.scene.id, text: f.s.text })), idx), saySentences: said,
     toneMapStale: await toneMapStaleFor(ctx.scriptPath, text) };
 };

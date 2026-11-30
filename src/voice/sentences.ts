@@ -76,6 +76,9 @@ export type SceneSentences = {
   replaced?: { file: string; hash: string; movedTo: string; at: string }[];
 };
 export type SentencesDoc = { version: 1; scenes: Record<string, SceneSentences> };
+/** D258 (ج): كل كلمة صحّحها المالك في «الجمل» (تصحيح كلمة) في الحلقة: يجب تشكيلها في كل موضع */
+export const ownerCorrectedWords = (doc: Pick<SentencesDoc, "scenes"> | null | undefined): string[] =>
+  [...new Set(Object.values(doc?.scenes ?? {}).flatMap((sc) => (sc?.sentences ?? []).flatMap((s) => (s.corrections ?? []).map((c) => c.word))))];
 
 export const emptyDoc = (): SentencesDoc => ({ version: 1, scenes: {} });
 

@@ -2053,3 +2053,6 @@
 - **في الكود (للمراجعة وحدها):** صور ثابتة `storyboard-dafatir-history-s<N>-<a/b/c>` (`src/remotion/dafatir/historyChars/HistoryCharsBoard.tsx` و`boards.ts`)، لا مدخل كتالوج ولا قالب خطة. «dafatir-history-characters» و`storyboard:دفاتر-التاريخ-بالشخصيات/مشهد-1…6` «مقترح» في `templates/approvals.json`، فيرفضها `assertTemplatesApproved`. صُدّر من `FeaturelessBoard.tsx` الهيكل وحده (`Figure` و`PO` و`rig` و`toWorld`) بلا تغيير في رسمه.
 - **الصور على الويندوز (D232، D247):** `npx bal storyboard-stills dafatir-history-characters --share /Volumes/bal-share` ثم `npx bal storyboard-stills-collect dafatir-history-characters --share /Volumes/bal-share`؛ ويفحص المنفّذ كل صورة قبل عرضها (القاعدة السادسة). بعد الاختيار: دقيقة متحركة واحدة قبل الحلقة. الاختبار: `tests/dafatir-history-characters-storyboard.test.tsx`.
 
+## 2026-11-30 — التشكيل الانتقائي للراوي بدل حد ٩٨٪ (D258، التعريف: docs/balislam/06-decisions.md)
+
+- مشترك للقنوات الثلاث بقرار المالك بعد تجارب الاستماع (ومنها جمل 002: «بِقُرْبَانٍ» قُرئت «بقرآن»، وضمة المجهول تُتجاهل): الأساس بلا تشكيل كامل، ويُشكَّل الصعب وحده، والكتابة الصوتية في القاموس الثابت؛ ولا يمنع الصوت إلا كلمة يجب تشكيلها جاءت بلا تشكيل (ذات النطقين، وكلمة القاموس بغير صيغته، وما صحّحه المالك). `02-production.md` و`05-content-rules.md` و`10-studio-v2-production-rules.md` محدَّثة.

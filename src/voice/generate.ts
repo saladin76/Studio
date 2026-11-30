@@ -18,6 +18,7 @@ import { alignmentToWords, applyDictionary, wordsForCaptions, type TimedWord } f
 import { applyLexicon, loadLexicon } from "./lexicon";
 import { buildTashkeelIndex, normWord, stripTashkeel, vowelize, type TashkeelIndex } from "./tashkeel";
 import { tashkeelBlockMessage, tashkeelReport, type TashkeelReport } from "./tashkeelReport";
+import { ownerCorrectedWords, type SentencesDoc } from "./sentences";
 import { parseScript } from "../script/parse";
 import { loadLedger, reviewItems, reviewSummary, type ReviewSummary } from "../script/review";
 import { loadStoryboard, storyboardBlockMessage, storyboardStatus, unapprovedScenes } from "../plan/storyboard";
@@ -344,6 +345,7 @@ const generateVoiceLocked = async (episode: string, scriptPath: string, opts: Ge
         plan.chapters.flatMap((c) => c.scenes).filter((s) => s.narration.trim() && !managed.has(s.id) && (!opts.only || opts.only.includes(s.id))),
         await loadTashkeel(scriptPath),
         await loadDictionary(),
+        await mustOptionsFor(scriptPath),
       ),
       // ما لا يدخل الفحص أصلًا، ليُذكر سببه بجوار المقام (لا يغيّر الحكم)
       skipped: (() => {
@@ -557,7 +559,15 @@ export const synthesizeLines = async (
   return out;
 };
 
-/** فحص التشكيل (حد 98%) لجمل مستقلة قبل صرف أي رصيد على توليد صوتها */
+/**
+ * D258: ما يجب تشكيله غير الكلمات متعددة النطق: كلمات القاموس (قاموس القناة والثابت) وكلمات صحّحها المالك في «الجمل».
+ */
+export const mustOptionsFor = async (scriptPath: string) => {
+  const doc = await readJson<SentencesDoc>(path.join(voiceDirFor(scriptPath), "sentences.json")).catch(() => null);
+  return { lexicon: (await loadLexicon()).entries, marked: ownerCorrectedWords(doc) };
+};
+
+/** فحص التشكيل الانتقائي (D258) لجمل مستقلة قبل صرف أي رصيد على توليد صوتها */
 export const tashkeelForLines = async (scriptPath: string, lines: { id: string; text: string }[]) =>
-  tashkeelReport(lines.map((l) => ({ id: l.id, narration: l.text })), await loadTashkeel(scriptPath), await loadDictionary());
+  tashkeelReport(lines.map((l) => ({ id: l.id, narration: l.text })), await loadTashkeel(scriptPath), await loadDictionary(), await mustOptionsFor(scriptPath));
 export { tashkeelBlockMessage };
