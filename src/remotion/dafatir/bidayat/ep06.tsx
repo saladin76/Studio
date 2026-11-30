@@ -7,7 +7,7 @@
 import React from "react";
 import { Books, Hourglass } from "../lib/drawings";
 import {
-  C, Dot, DotFrame, Field, GOLD_D, GoldSeal, Horizon, Ink, Leaf, NEUTRAL, Peak, Plank, Q, Ring, Scribble, Seal, Sheet, Tab, Thread, Txt, WATER, Write,
+  Arrow, C, Dot, DotFrame, Field, GOLD_D, GoldSeal, Horizon, Ink, Leaf, NEUTRAL, Peak, Plank, Q, Ring, Scribble, Seal, Sheet, Tab, Thread, Txt, WATER, Write,
   bounce, crackPath, cueKit, mix, prog, reverent, rng, type BdProps, type KnotDef,
 } from "./kit";
 
@@ -315,38 +315,72 @@ const PlanksRise = reverent((q) => {
   );
 });
 
-// ─── c1-s18 / c1-s19 / c1-s30: اللوحان المتجاوران والدُّسُر (بلا وتد ولا حبل، الدفعة ٦ البند ١٣٢) ───
+// ─── c1-s18 / c1-s19a / c1-s19 / c1-s30: اللوحان المتجاوران والدُّسُر (بلا وتد ولا حبل، الدفعة ٦ البند ١٣٢) ───
+/** خط قلم رصاص باهت على ورقة البنّاء (دليل رسم) */
+const Guide: React.FC<{ d: string; p: number }> = ({ d, p }) => <Ink d={d} p={p} w={2.4} c={C.inkSoft} />;
 const Dusur = reverent((q) => {
   // المراجعة العلمية (الدفعات ١٤–١٧، ٢٧ نوفمبر): c1-s30 صارت «وصف القرآن السفينة بالألواح والدُّسُر، وهذا ما نعرفه.» بدل «سترى ألواحًا، وأرضًا يابسة…» (البند ٣٤٠):
   // اللوحان على «بالألواح»، وكلمة «الدُّسُر» على «والدسر»، وختم «ثابت» على «نعرفه»؛ حُذفت الأرض اليابسة
-  const k = cueKit(q, ["المسطح", "وصفه", "بالألواح"]);
-  const { S } = k;
-  const a = S === 2 ? k.on(2, "بالألواح", 0.7) : k.on(0, "الألواح", 0.7);
-  const b = S === 2 ? a : k.on(0, "المسطح", 0.9);
+  // D261 (٣٠ نوفمبر، «صلّح الدفتر بس»): c1-s19a (إضافة المحرر ٢٨ نوفمبر، الدفعة ٢١ البند ٤٢٢) مرحلة من هذه اللقطة بدل «قيد التصميم»:
+  // «ذكر القرآن الألواح…» ← ختم المرجع الذهبي «القمر ١٣» ونبضة على اللوحين حتى «السفينة»؛ «وعلى صفحة الدفتر» ← خطا دليل بالقلم؛ «نرسم لوحين» ← اللوحان يُخطّان بالحبر
+  // واحدًا بعد واحد؛ «لتوضيح» ← «توضيح» تحتهما؛ «الجزء» ← قوس على جانبهما؛ «شكل» ← إطار منقّط فارغ على اليسرى (لا مخطط للسفينة)؛
+  // «وتفاصيل» ← «؟» فيه؛ «فلا يحدّدها» ← «لا يحدّدها الوصف» تحته. وفي c1-s30 (حركة ٨٦٪): ختم المرجع على «القرآن»، واللوح الثاني يستقر بعد الأول،
+  // ونبضة ذهبية على اللوحين مع ختم «ثابت» على «نعرفه»
+  const k = cueKit(q, ["المسطح", "نرسم", "وصفه", "بالألواح"]);
+  const { S, t } = k;
+  const a = S === 3 ? k.on(3, "بالألواح", 0.7) : k.on(0, "الألواح", 0.7);
+  const b = S === 3 ? prog(t, k.at("بالألواح", 1.2) + 0.4, k.at("بالألواح", 1.2) + 1.2) : k.on(0, "المسطح", 0.9);
   const tab = k.on(0, "الطبري");
-  const word = S === 2 ? k.draw(2, "والدسر", 0.9) : k.draw(0, "الدسر", 0.9);
+  const word = S === 3 ? k.draw(3, "والدسر", 0.9) : k.draw(0, "الدسر", 0.9);
   const nails = k.draw(0, "بالمسامير", 0.9);
-  const seal = S === 2 ? k.on(2, "نعرفه") : k.on(1, "القرآن");
-  const lw = k.draw(1, "ألواح", 0.8);
-  const hold = k.draw(1, "يشدها", 0.9);
-  const ground = S === 1 ? 1 : 0;
+  const seal = S === 3 ? k.on(3, "نعرفه") : S === 2 ? k.on(2, "القرآن") : 0;
+  const lw = k.draw(2, "ألواح", 0.8);
+  const hold = k.draw(2, "يشدها", 0.9);
+  // ختم المرجع (القمر ١٣): المرجع وحده بلا نص آية
+  const ref = S === 1 ? k.on(1, "القرآن", 0.6) : S === 2 ? 1 : S === 3 ? k.on(3, "القرآن", 0.6) : 0;
+  const glow = S === 1 ? bounce(t, k.at("الألواح", 1.3), Math.max(k.at("الألواح", 1.3) + 1.3, k.end("السفينة") + 0.4)) : S === 3 ? bounce(t, k.at("نعرفه", 1.4), k.at("نعرفه", 1.4) + 1.4) : 0;
+  const one = S === 1;
+  const guides = one ? k.span(1, "وعلى", "الدفتر", 1.0) : 0;
+  const tr1 = one ? k.draw(1, "نرسم", 0.9) : 0, tr2 = one ? k.draw(1, "لوحين", 0.9) : 0;
+  const expl = one ? k.draw(1, "لتوضيح", 0.8) : 0;
+  const part = one ? k.span(1, "الجزء", "الوصف", 0.8) : 0;
+  const frame = one ? k.on(1, "شكل", 0.9) : 0;
+  const qm = one ? k.on(1, "وتفاصيل", 0.6) : 0;
+  const notSet = one ? k.draw(1, "فلا", 1.3) : 0;
   const cam = k.cam({ cx: 1365, cy: 520, s: 1.3 }, [
     [0, "الطبري", { cx: 1480, cy: 380, s: 1.2 }, 1.0],
     [0, "بالمسامير", { cx: 1500, cy: 300, s: 1.3 }, 1.0],
-    [1, "القرآن", { cx: 1365, cy: 560, s: 1.15 }, 1.0],
-    [2, "والدسر", NEUTRAL, 1.2],
+    [1, "نرسم", { cx: 1365, cy: 540, s: 1.4 }, 1.0],
+    [1, "أما", { cx: 620, cy: 500, s: 1.2 }, 1.1],
+    [2, "القرآن", { cx: 1365, cy: 560, s: 1.15 }, 1.0],
+    [3, "والدسر", NEUTRAL, 1.2],
   ]);
-  const land = <g opacity={ground}><Dry p={ground} grid={0} /></g>;
+  // c1-s19 كما كانت: الأرض اليابسة خلف اللوحين
+  const land = S === 2 ? <g><Dry p={1} grid={0} /></g> : null;
+  // حدود اللوحين المستقرين (Pair عند 1365،520: لوحان 380×34 عند ‎-26 و‎+26)
+  const outline = (y: number) => `M1565 ${y - 21} H1165 V${y + 21} H1565 Z`;
   return (
-    <Leaf q={q} id="b6du" cam={cam} L={<g><Grid />{land}</g>}
+    <Leaf q={q} id="b6du" cam={cam}
+      L={<g><Grid />{land}
+        <DotFrame x={600} y={440} w={520} h={340} q={frame} />
+        <Q x={600} y={480} size={110} q={qm} color={C.inkSoft} />
+        <Write id="b6du-ns" x={600} y={700} size={42} p={notSet} label="لا يحدّدها الوصف" font="tajawal" color={C.inkSoft} />
+      </g>}
       R={<g><Grid />{land}
-        <Pair x={1365} y={520} a={a} b={b} />
-        <Write id="b6du-d" x={1365} y={420} size={56} p={S === 0 || S === 2 ? word : 0} label="الدُّسُر" />
+        <Guide d="M1640 494 H1090" p={guides} />
+        <Guide d="M1640 546 H1090" p={prog(guides, 0.25, 1)} />
+        <Pair x={1365} y={520} a={a} b={b} glow={glow} />
+        <Ink d={outline(494)} p={tr1} w={5} c={C.ink} />
+        <Ink d={outline(546)} p={tr2} w={5} c={C.ink} />
+        <Ink d="M1600 450 Q1630 450 1630 480 V560 Q1630 590 1600 590" p={part} w={4} c={GOLD_D} />
+        <Write id="b6du-x" x={1365} y={650} size={40} p={expl} label="توضيح" font="tajawal" color={C.inkSoft} />
+        <GoldSeal x={1620} y={230} q={ref} label="القمر ١٣" s={0.8} />
+        <Write id="b6du-d" x={1365} y={420} size={56} p={S === 0 || S === 3 ? word : 0} label="الدُّسُر" />
         <Tab x={1760} y={200} q={S === 0 ? tab : 0} label="تفسير الطبري" />
         <Write id="b6du-n" x={1560} y={290} size={34} p={S === 0 ? nails : 0} label="المسامير" font="tajawal" color={C.ink} />
         <Seal x={1620} y={720} q={seal} kind="ثابت" s={0.55} />
-        <Write id="b6du-l" x={1365} y={640} size={44} p={S === 1 ? lw : 0} label="ألواح" font="tajawal" />
-        <Write id="b6du-h" x={1365} y={420} size={40} p={S === 1 ? hold : 0} label="وما يشدّها" font="tajawal" color={C.inkSoft} />
+        <Write id="b6du-l" x={1365} y={640} size={44} p={S === 2 ? lw : 0} label="ألواح" font="tajawal" />
+        <Write id="b6du-h" x={1365} y={420} size={40} p={S === 2 ? hold : 0} label="وما يشدّها" font="tajawal" color={C.inkSoft} />
       </g>} />
   );
 });
@@ -423,22 +457,102 @@ const Smudged = reverent((q) => {
   );
 });
 
-// ─── c1-s29: إطار رسم فارغ ───
+// ─── c1-s28a / c1-s29: رقم واحد في موضعين، ثم إطار رسم فارغ ───
+/** نقطة على منحنى بيزييه تكعيبي */
+const bez = (u: number, p0: number, p1: number, p2: number, p3: number) => (1 - u) ** 3 * p0 + 3 * (1 - u) ** 2 * u * p1 + 3 * (1 - u) * u * u * p2 + u ** 3 * p3;
 const NoSketch = reverent((q) => {
-  const k = cueKit(q, ["دفترنا"]);
-  const ruler = k.on(0, "رقما", 0.7);
-  const frame = k.on(0, "رسما", 0.8);
-  const line = k.draw(0, "كانت", 0.9);
-  const cam = k.cam({ cx: 1200, cy: 520, s: 1.3 }, [[0, "دفترنا", NEUTRAL, 1.2]]);
+  // D261 (٣٠ نوفمبر، «صلّح الدفتر بس»): c1-s28a (إضافة المحرر ٢٨ نوفمبر، الدفعة ٢١ البند ٤٢٣) مرحلة من هذه اللقطة بدل «قيد التصميم»، لأن c1-s29 تليها:
+  // رقم بلا قيمة (خانة بحبر مطموس، لا رقم حقيقي) في «كتاب تفسير» على اليمنى، ونسخته على بطاقة «رسم للسفينة» على اليسرى (إطار منقّط فارغ: لا شكل للسفينة)؛
+  // «تجد» ← صفحة الكتاب، «رقمًا» ← الخانة، «كتاب» ← سطوره، «تفسير» ← لسانه؛ «مكتوبًا» ← الخانة نفسها يسارًا، «رسم» ← البطاقة، «للسفينة» ← إطارها المنقّط الفارغ؛
+  // «قبل أن نعدّهما» ← دائرتان حول الخانتين؛ «مصدرين» ← «مصدر» تحت كل منهما؛ «نسأل»/«منهما» ← «؟» بجوار كل خانة، و«من أين جاء» ← خط من كل خانة
+  // إلى «مصدر» تحتها، و«الرقم» ← نبضة على الخانتين؛ «فإذا كان الرسم» ← نبضة على البطاقة؛ «ينقل» ← سهم من الكتاب إلى الرسم ونسخة الحبر تنتقل عليه؛ «الكتاب» ← نبضة على صفحة الكتاب؛ «فالمصدر» ← «مصدر» الرسم يُشطب؛
+  // «واحد» ← دائرة حول «مصدر» الكتاب؛ «نترك» ← الخانتان تبهتان؛ «مقاسات» ← السهم يبهت؛ «لم تثبت» ← ختم «رواية»
+  const k = cueKit(q, ["مصدرين", "دفترنا"]);
+  const { S, t } = k;
+  const a = S === 0;
+  const nR = a ? k.on(0, "رقما", 0.6) : 0;
+  const book = a ? k.on(0, "تجد", 0.7) : 0;
+  const lines = a ? k.draw(0, "كتاب", 0.9) : 0;
+  const tafsir = a ? k.on(0, "تفسير", 0.5) : 0;
+  const nL = a ? k.on(0, "مكتوبا", 0.6) : 0;
+  const card = a ? k.on(0, "رسم", 0.7) : 0;
+  const inner = a ? k.on(0, "للسفينة", 0.7) : 0;
+  const count = a ? k.span(0, "قبل", "نعدهما", 0.9) : 0;
+  const src = a ? k.draw(0, "مصدرين", 0.8) : 0;
+  const qR = a ? k.on(0, "نسأل", 0.5) : 0, qL = a ? k.on(0, "منهما", 0.5) : 0;
+  const pulseN = a ? bounce(t, k.at("الرقم", 1.0), k.at("الرقم", 1.0) + 1.0) : 0;
+  const pulseCard = a ? bounce(t, k.at("فإذا", 1.0), Math.max(k.at("فإذا", 1.0) + 1.0, k.end("الرسم") + 0.3)) : 0;
+  const back = a ? k.span(0, "أين", "جاء", 0.8) : 0;
+  const pulseBook = a ? bounce(t, k.at("الكتاب", 1.0), k.at("الكتاب", 1.0) + 1.0) : 0;
+  const carry = a ? k.draw(0, "ينقل", 1.2) : 0;
+  const strike = a ? k.draw(0, "فالمصدر", 0.6) : 0;
+  const one = a ? k.draw(0, "واحد", 0.8) : 0;
+  const leave = a ? k.on(0, "نترك", 0.9) : 0;
+  const fadeArrow = a ? k.on(0, "مقاسات", 0.8) : 0;
+  const riwaya = a ? k.on(0, "لم", 0.5) : 0;
+  const ruler = k.on(1, "رقما", 0.7);
+  const frame = k.on(1, "رسما", 0.8);
+  const line = k.draw(1, "كانت", 0.9);
+  const cam = k.cam(a ? { cx: 1365, cy: 470, s: 1.25 } : { cx: 1200, cy: 520, s: 1.3 }, [
+    [0, "مكتوبا", { cx: 600, cy: 470, s: 1.25 }, 1.0],
+    [0, "نسأل", NEUTRAL, 1.1],
+    [1, "دفترنا", NEUTRAL, 1.2],
+  ]);
+  const dim = 1 - 0.6 * leave;
+  const qDim = 1 - Math.max(one, leave);
+  // السهم من خانة الكتاب (يمين) إلى خانة الرسم (يسار)
+  const P = [1250, 470, 1100, 360, 900, 400, 790, 590] as const;
+  const gx = bez(carry, P[0], P[2], P[4], P[6]), gy = bez(carry, P[1], P[3], P[5], P[7]);
+  const travel = carry > 0 && carry < 1 ? Math.sin(Math.PI * carry) : 0;
+  const over = a ? (
+    <g>
+      <Arrow d={`M${P[0]} ${P[1]} C${P[2]} ${P[3]} ${P[4]} ${P[5]} ${P[6]} ${P[7]}`} p={carry} hx={P[6]} hy={P[7]} ang={124} dashed c={C.inkSoft} cut={fadeArrow} />
+      {travel > 0 ? <Smudge x={gx} y={gy} q={travel} seed={12} /> : null}
+    </g>
+  ) : undefined;
   return (
-    <Leaf q={q} id="b6ns" cam={cam}
+    <Leaf q={q} id="b6ns" cam={cam} over={over}
       L={<g><Grid />
+        {a ? (
+          <g>
+            <Sheet x={560} y={470} w={520} h={420} q={card}>
+              <rect x={-210} y={-150} width={420} height={250} rx={10} fill="none" stroke={C.inkSoft} strokeWidth={4} strokeDasharray="12 10" opacity={inner} />
+            </Sheet>
+            {pulseCard > 0 ? <rect x={300} y={260} width={520} height={420} rx={8} fill="none" stroke={C.gold} strokeWidth={8} opacity={pulseCard} /> : null}
+            {pulseN > 0 ? <rect x={590} y={560} width={200} height={100} rx={10} fill="none" stroke={C.gold} strokeWidth={7} opacity={pulseN} /> : null}
+            <Tab x={820} y={280} q={card} label="رسم للسفينة" />
+            <g opacity={dim}><Box x={690} y={610} w={180} h={80} q={nL} /><Smudge x={690} y={614} q={nL} seed={4} /></g>
+            <Ring x={690} y={610} r={110} p={count} dash c={C.inkSoft} />
+            <Write id="b6ns-s2" x={560} y={760} size={40} p={prog(src, 0.3, 1)} label="مصدر" font="tajawal" />
+            <Ink d="M630 750 H490" p={strike} w={5} c={C.ribbon} />
+            <Q x={560} y={640} size={80} q={qL * qDim} />
+            <Ink d="M690 655 L600 722" p={back} w={3} c={C.inkSoft} />
+          </g>
+        ) : null}
         <DotFrame x={560} y={460} w={600} h={460} q={frame} />
         <Write id="b6ns-l" x={560} y={770} size={44} p={line} label="لا نعلم شكلها" font="tajawal" />
       </g>}
       R={<g><Grid />
+        {a ? (
+          <g>
+            <Sheet x={1365} y={470} w={560} h={420} q={book} rot={-1}>
+              <Scribble x={240} y={-150} w={480} n={2} p={lines} gap={34} seed={21} o={0.45} />
+              <Scribble x={240} y={110} w={480} n={2} p={lines} gap={34} seed={23} o={0.45} />
+            </Sheet>
+            {pulseBook > 0 ? <rect x={1085} y={260} width={560} height={420} rx={8} fill="none" stroke={C.gold} strokeWidth={8} opacity={pulseBook} /> : null}
+            {pulseN > 0 ? <rect x={1245} y={412} width={240} height={116} rx={10} fill="none" stroke={C.gold} strokeWidth={7} opacity={pulseN} /> : null}
+            <Tab x={1650} y={262} q={tafsir} label="كتاب تفسير" />
+            <g opacity={dim}><Box x={1365} y={470} w={220} h={96} q={nR} /><Smudge x={1365} y={474} q={nR} seed={3} /></g>
+            <Ring x={1365} y={470} r={125} p={count} dash c={C.inkSoft} />
+            <Write id="b6ns-s1" x={1365} y={760} size={40} p={src} label="مصدر" font="tajawal" />
+            <Ring x={1365} y={748} r={62} p={one} c={GOLD_D} />
+            <Q x={1560} y={490} size={80} q={qR * qDim} />
+            <Ink d="M1365 525 V722" p={back} w={3} c={C.inkSoft} />
+            <Seal x={1290} y={360} q={riwaya} kind="رواية" s={0.6} />
+          </g>
+        ) : null}
         <BlankRuler x={1365} y={420} q={ruler} box={ruler} />
-        <Pair x={1365} y={660} a={1} b={1} s={0.6} />
+        <Pair x={1365} y={660} a={a ? 0 : 1} b={a ? 0 : 1} s={0.6} />
       </g>} />
   );
 });
@@ -664,6 +778,7 @@ export const BD06_SCENES: Record<string, React.FC<BdProps>> = {
 /** مشهد الصورة الثابتة للمراجعة لكل لقطة (المعرّف في الخطة)؛ الغائب = آخر مشهد يستعمل اللقطة، عند نهاية آخر كلمة */
 export const BD06_STILLS: Record<string, string> = {
   "bd06-dusur": "c1-s18",
+  "bd06-no-sketch": "c1-s29",
   "bd06-seals-tray": "c1-s5",
   "bd06-thread-wood": "c1-s4",
   "bd06-three-marks": "c1-s13",
