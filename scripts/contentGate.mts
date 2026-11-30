@@ -10,7 +10,8 @@
  *     ولا نص آية معروض جديد لا يطابق Tanzil بالرسم العثماني حرفًا حرفًا (D220، verseSourceIssues؛ والجزء المعلَّم D222).
  *   - script.md: لا خطأ جديد في فحص السكريبت (checkForChannel)، ولا آية [آية: … | …] جديدة لا تطابق المصدر (D220/D222).
  *   - publish.json: لا أثر جديد لأدوات الإنتاج في أي نص (findTraces، القاعدة الأولى).
- *   - sentence-pronunciations.json (D131): لا قرآن ولا بسملة في أي نطق، وتشكيله ≥ ٩٨٪.
+ *   - sentence-pronunciations.json (D131/D258): لا قرآن ولا بسملة في أي نطق، ولا كلمة يجب تشكيلها بلا تشكيل (التشكيل الانتقائي)
+ *     بسياق الاستوديو نفسه (loadSayCheck: نسخة tashkeel.md، والقاموسان، وتصحيحات المالك، وآيات الحلقة).
  *   - pace.json («سرعة الإلقاء»): سرعات وفاصل معروفة وحدها (checkPaceDoc).
  *   - tashkeel.md (D132): نص صالح غير فارغ (لا رموز تحكم ولا حروف تالفة، وفي حد الحجم)، بجوار سكريبت الحلقة.
  * «جديد» تعني: غير موجود في نسخة --base. الأخطاء القديمة لا تمنع حفظ تعديل لا يمسّها، ولا تُخفى:
@@ -25,6 +26,13 @@ const args = process.argv.slice(2);
 const base = args.includes("--base") ? args[args.indexOf("--base") + 1]! : "";
 const files = args.filter((a, i) => a !== "--base" && args[i - 1] !== "--base");
 const root = process.cwd();
+/** The checkout the gate's temp copy was made from (the Studio's own, where voice/ lives); root itself otherwise */
+const liveRoot = (() => {
+  try {
+    const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return path.basename(common) === ".git" ? path.dirname(common) : root;
+  } catch { return root; }
+})();
 
 const showBase = (file: string): string | null => {
   if (!base) return null;
@@ -77,11 +85,21 @@ for (const file of files) {
         for (const a of added) failures.push(`${file}: خطأ جديد في الخطة — ${a}`);
       }
       if (file.endsWith("/sentence-pronunciations.json")) {
-        // D131: a written pronunciation is sent to the voice: never Quran or the basmala, tashkeel ≥ 98%
+        // D131 + D258: a written pronunciation is sent to the voice: never Quran or the basmala, and no must-diacritize
+        // word left bare — checked with exactly the Studio's context (loadSayCheck: verse texts, tashkeel.md index,
+        // channel + fixed lexicon, owner-corrected words), never stricter or looser than «الجمل».
         const { checkSentenceSay } = await import("../src/voice/sentencePronunciation.ts");
+        const { loadSayCheck, sentencesFileFor } = await import("../src/voice/sentenceContext.ts");
+        const scriptRel = path.join(path.dirname(file), "script.md");
+        // voice/sentences.json (owner corrections) is outside Git: read it from the Studio's checkout behind this temp copy
+        const own = sentencesFileFor(path.join(root, scriptRel));
+        const sentencesFile = existsSync(own) ? own : sentencesFileFor(path.join(liveRoot, scriptRel));
+        const ctx = channel && existsSync(path.join(root, scriptRel))
+          ? await runWithChannel(channel, () => loadSayCheck(path.join(root, scriptRel), { sentencesFile }))
+          : { verses: [], must: {} };
         const entries = Array.isArray((data as { entries?: unknown })?.entries) ? (data as { entries: { scene?: string; say?: unknown }[] }).entries : [];
         for (const e of entries) {
-          const bad = typeof e?.say === "string" ? checkSentenceSay(e.say) : "النطق ليس نصًا.";
+          const bad = typeof e?.say === "string" ? checkSentenceSay(e.say, ctx.verses, ctx.must) : "النطق ليس نصًا.";
           if (bad) failures.push(`${file}: نطق مرفوض في ${e?.scene ?? "؟"} — ${bad}`);
         }
       }
