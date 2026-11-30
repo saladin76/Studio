@@ -3,12 +3,12 @@
   "channel": "dafatir-alzaman",
   "episode": "015",
   "sentences": [
+    "00aaa17ad8cced94",
     "01a281f62a56918c",
     "0bd9e1bfac69341d",
     "0da9b5c031015818",
     "0ee7c1682af7ad28",
     "10195009aa062ae5",
-    "1c4609a2f87cba04",
     "201d0851a38acee2",
     "2db84116422aac8f",
     "3a34ed7f81605c12",
@@ -19,7 +19,6 @@
     "4c7bf8dc8da7e05f",
     "4f355021c41467d9",
     "4f57d81ef30500b0",
-    "602dc12bdf9e4aec",
     "68dafeed52760377",
     "68f49ffc8c2f2acd",
     "69c0b597e36ae9ed",
@@ -29,6 +28,8 @@
     "75b2ec8b9d050bed",
     "778353abdc1a76ce",
     "7f7fc9b7d7b5ece0",
+    "83faef5a12d7b3c6",
+    "8dd63c784869b27d",
     "978ff2d84a58441b",
     "9939728a9cd81727",
     "9b69f6851a0e3a85",
@@ -37,7 +38,6 @@
     "a527ab47b08283cf",
     "a65bcb4e9098ad15",
     "a71c1ef9e1622fd3",
-    "a7943ac2c6a4eb0d",
     "a88e3beeffa33dca",
     "a92ef9db8329d614",
     "ae453f4a2a1b90dd",
@@ -67,6 +67,15 @@
       "sentences": 54,
       "reviewed": 54,
       "note": "نسخة المحرر نفسها (دفاتر-الزمن-015.md) طُبّقت بأداة editor-apply"
+    },
+    {
+      "at": "2026-11-30T21:14:15.946Z",
+      "by": "محرر المحتوى",
+      "recordedBy": "المنسّق",
+      "scriptSha256": "c621f77646910e9fc1f2eb16e86886cd838415223c34214f659f18dccb2d0b11",
+      "sentences": 54,
+      "reviewed": 3,
+      "note": "دفعة المحرر 09 (رد ٣٠ نوفمبر)"
     }
   ]
 }
