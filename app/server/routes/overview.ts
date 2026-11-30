@@ -16,7 +16,11 @@ const buildOverview = async (episodesDir: string, load: RouteCtx["load"]) => {
     const { episodeLength } = await load("/src/plan/episodeLength.ts");
     const { collectMedia } = await load("/src/plan/collect.ts");
     const { episodeSeriesOf: seriesOf } = await load("/src/channel/seriesStore.ts");
-    const { shortSegments } = await load("/src/plan/shorts.ts");
+    const { shortSegments, shortFileNumber } = await load("/src/plan/shorts.ts");
+    const { availableShorts } = await load("/src/studio/opsPlan.ts");
+    const { loadApprovals, rejectedScenes } = await load("/src/plan/templateApproval.ts");
+    let approvals: unknown = null;
+    try { approvals = loadApprovals(); } catch { /* السجل التالف لا يُخفي غرفة العمليات */ }
     const out = [];
     for (const d of await episodeDirs(episodesDir)) {
       const dir = path.join(episodesDir, d);
@@ -38,6 +42,12 @@ const buildOverview = async (episodesDir: string, load: RouteCtx["load"]) => {
       const id = d.slice(0, 3);
       const video = pkgFiles.find((f) => f.endsWith("-episode.mp4"));
       const status = existsSync(path.join(dir, "status.json")) ? JSON.parse(await readFile(path.join(dir, "status.json"), "utf8")) : {};
+      // D267: الشورتس المقطوعة فعلًا (ملفها في out/package) وغير المنشورة وغير الملغاة في الخطة
+      const segs = plan ? shortSegments(plan).segments : [];
+      const shortStates: Record<number, string | undefined> = Object.fromEntries(segs.map((x: any) => [x.n, x.state]));
+      const shortFiles = pkgFiles.filter((f) => f.endsWith(".mp4")).map((f) => shortFileNumber(f)).filter((n): n is number => n !== null);
+      // D267: مشاهد بأسلوب رفضه المالك لقناتها (مقاطعها القديمة مؤرشفة)
+      const rejected = plan && approvals ? rejectedScenes(plan, approvals) : [];
       out.push({
         id,
         dir: d,
@@ -51,7 +61,9 @@ const buildOverview = async (episodesDir: string, load: RouteCtx["load"]) => {
         voice: { done: voiceOk, total: voiced.length },
         blocking: issues.filter((i: any) => i.level === "error").length,
         // بلا حد لعدد الشورتس (D152): `-short-12.mp4` يُعد كما يُعد `-short-2.mp4`، و`planned` ما في الخطة من مقاطع
-        package: { video: Boolean(video), shorts: pkgFiles.filter((f) => /-short-\d+\.mp4$/.test(f)).length, planned: plan ? shortSegments(plan).segments.length : 0, thumbnails: pkgFiles.filter((f) => f.endsWith(".png")).length, updatedAt: video ? statSync(path.join(pkgDir, video)).mtimeMs : null },
+        package: { video: Boolean(video), shorts: pkgFiles.filter((f) => /-short-\d+\.mp4$/.test(f)).length, planned: segs.length, thumbnails: pkgFiles.filter((f) => f.endsWith(".png")).length, updatedAt: video ? statSync(path.join(pkgDir, video)).mtimeMs : null,
+          available: availableShorts(shortFiles, shortStates), publishedShorts: segs.filter((x: any) => x.state === "published").length, cancelledShorts: segs.filter((x: any) => x.state === "cancelled").length },
+        ...(rejected.length ? { rejected: { scenes: rejected.length, styles: [...new Set(rejected.map((r: any) => r.nameAr))] } } : {}),
         planUpdatedAt: plan?.updatedAt ? Date.parse(plan.updatedAt) : null,
         // One length everywhere (D52): the plan's own duration, measured once the voice exists.
         length: plan ? episodeLength(plan, await collectMedia(id, plan).catch(() => undefined)) : null,
@@ -67,12 +79,14 @@ const buildOverview = async (episodesDir: string, load: RouteCtx["load"]) => {
   return out;
 };
 
-/** الأسلوب البصري للحلقة: من style في السكريبت، وإلا القالب الأكثر استعمالًا في مشاهدها (لتنبيه التنوّع). */
+/**
+ * الأسلوب البصري للحلقة: القالب الأكثر استعمالًا في مشاهد خطتها (ما يُرندر فعلًا)، وإلا style في السكريبت.
+ * D267: الخطة أولًا، فلا يظهر أسلوب قديم من الترويسة (مثل «السبورة» لزبدة الكتب 001) وخطتها بالحبر.
+ */
 const styleOf = (fmStyle: string | undefined, scenes: { template?: string }[]) => {
-  if (fmStyle && fmStyle !== "templates") return fmStyle;
   const count = new Map<string, number>();
   for (const s of scenes) if (s.template && !["verse-card", "hadith-card", "end-screen", "summary"].includes(s.template)) count.set(s.template, (count.get(s.template) ?? 0) + 1);
-  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? fmStyle ?? "";
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (fmStyle && fmStyle !== "templates" ? fmStyle : "");
 };
 
 /** نظرة عامة على حلقات القناة، وغرفة العمليات لكل القنوات، والتقويم، وبنك الأفكار. */
@@ -92,12 +106,27 @@ export const handleOverviewRoutes = async (ctx: RouteCtx): Promise<boolean> => {
     for (const id of channelMod.listChannels() as string[]) {
       const c = channelMod.loadChannel(id);
       const cp = channelMod.channelPaths(id);
-      const episodes = await channelMod.runWithChannel(id, () => buildOverview(cp.episodes, load));
+      const episodes: any[] = await channelMod.runWithChannel(id, () => buildOverview(cp.episodes, load));
+      // D267: مرحلة كل حلقة الحقيقية، وجاهزيتها للنشر، وموعد موسمها، وما ينتظر المالك
+      const facts = await load("/src/studio/opsFacts.ts");
+      const plan = await load("/src/studio/opsPlan.ts");
+      const lines = await channelMod.runWithChannel(id, () => facts.scriptLines(id)).catch(() => new Map());
+      const seasons = facts.seasonEpisodes(id);
+      for (const e of episodes) {
+        const script = lines.get(e.id) ?? null;
+        const season = seasons.get(e.id);
+        e.script = script;
+        e.stage = plan.lineStage({ id: e.id, published: Boolean(e.status?.published?.date), scenes: e.scenes, voice: e.voice, production: e.production, script });
+        e.ready = plan.readyToPublish(e.production);
+        if (season) e.season = season;
+      }
+      const templatesProposed = facts.proposedTemplates(id);
+      const editorBatchFiles = facts.pendingEditorBatchFiles(id, lines);
       const ideasFile = path.join(cp.dir, "ideas.json");
       const ideas = existsSync(ideasFile) ? JSON.parse(await readFile(ideasFile, "utf8")) : [];
       const calFile = path.join(cp.dir, "calendar.json");
       const calendar = existsSync(calFile) ? JSON.parse(await readFile(calFile, "utf8")) : {};
-      out.push({ channel: { id: c.id, name: c.name, language: c.language, schedule: c.schedule ?? null, domains: c.domains }, episodes, ideas, calendar });
+      out.push({ channel: { id: c.id, name: c.name, language: c.language, schedule: c.schedule ?? null, domains: c.domains }, episodes, ideas, calendar, templatesProposed, editorBatchFiles });
     }
     send(res, 200, out);
     return true;

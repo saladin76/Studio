@@ -169,7 +169,7 @@ describe("navigation", () => {
     expect(studioHash({ channel: "balislam", episode: "001", tab: "script", scene: "c1-s5" })).toBe("#/balislam/001/script");
     expect(parseStudioHash("#/balislam/001/episode/c1-s5")).toEqual({ channel: "balislam", episode: "001", tab: "episode", scene: "c1-s5" });
     expect(bootPlace({ hash: "#/balislam/001/episode/c1-s5", navigation: "reload", stored: {} })).toMatchObject({ episode: "001", tab: "episode", scene: "c1-s5" });
-    expect(bootPlace({ hash: "#/balislam/001/episode/c1-s5", navigation: "open", stored: { channel: "balislam" } })).toEqual({ channel: "balislam", episode: undefined, tab: "home" });
+    expect(bootPlace({ hash: "#/balislam/001/episode/c1-s5", navigation: "open", stored: { channel: "balislam" } })).toEqual({ channel: "balislam", episode: undefined, tab: "todo" });
   });
   it("a fresh browser takes the first channel; switching channels returns to that channel's last episode", () => {
     const app = src("app/src/App.tsx");

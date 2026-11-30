@@ -35,11 +35,12 @@ const items = [ov("001"), ov("002", "parents", 1), ov("003", "parents", 2), ov("
 
 describe("the series grid on the channel home", () => {
   const html = renderToStaticMarkup(<SeriesGrid data={data} items={items} onOpen={noop} onNew={noop} />);
-  it("a card per series and category with its kind, count and next action; categories nest their series", () => {
+  it("D267: one level — a card per series with episodes (no nesting), the empty ones folded under «بلا حلقات»", () => {
     expect(html.match(/class="sr-card(?: [^"]*)?"/g)?.length).toBe(4);
     expect(text(html)).toContain("تصنيف الأسرة");
     expect(text(html)).toMatch(/سلسلة برّ الوالدين حلقتان/);
-    expect(html).toMatch(/sr-kids[^>]*aria-label="داخل الأسرة"/);
+    expect(html).not.toContain("sr-kids");
+    expect(html).toMatch(/<details class="sr-empty"><summary>سلاسل وتصنيفات بلا حلقات \(١\)<\/summary>.*data-series="family"/);
     expect(text(html)).toContain("الحلقة ٢: راجع التجهيز");
   });
   it("«سلسلة جديدة» and «تصنيف جديد» are quiet buttons (the dock keeps the one filled button)", () => {

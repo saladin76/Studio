@@ -170,3 +170,6 @@
   .shell-v3 .ledger-tools input[type="search"] { flex: 1 1 100%; order: -1; }
   .shell-v3 .ledger-tools select { flex: 1 1 calc(50% - 5px); min-width: 0; }
 }
+.sr-empty { margin-top: 14px; }
+.sr-empty > summary { cursor: pointer; color: var(--mute); font-size: var(--t-14); }
+.sr-empty[open] > summary { margin-bottom: 10px; }

@@ -74,6 +74,8 @@ describe("«اعتمدت السكريبت» وقالب المخزون (ملفا�
     const st = await import("../src/studio/stockStore");
     const dir = await st.scaffoldStockEpisode({ channel: "balislam", number: "014", slug: "test-ep", title: "عنوان", domain: "worship", series: "worship", templatesRoot: path.resolve("templates") });
     for (const f of ["script.md", "research.md", "scenes.md", "publish.draft.json"]) expect(existsSync(path.join(dir, f)), f).toBe(true);
+    // D267: الحلقة في سلسلتها من أول يوم (ملف الانتماء بجوار السكريبت)، لا في «عام»
+    expect(JSON.parse(readFileSync(path.join(dir, "series.json"), "utf8")).series).toBe("worship"); // owner-pin-ok: حلقة مصطنعة في مجلد مؤقت
     expect(st.scriptFrontmatter(readFileSync(path.join(dir, "script.md"), "utf8"))).toMatchObject({ status: "مسودة", episode: "014", title: "عنوان" });
     await expect(st.scaffoldStockEpisode({ channel: "balislam", number: "014", slug: "other", title: "x", domain: "worship", templatesRoot: path.resolve("templates") })).rejects.toThrow(/موجودة/);
     expect(await st.productionBlockFor("balislam", path.join(dir, "script.md"))).toContain("مسودة");

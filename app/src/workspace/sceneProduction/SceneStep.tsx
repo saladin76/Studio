@@ -103,6 +103,7 @@ export const SceneDock: React.FC<StepPart & { allDoneHere: boolean }> = ({ m, p,
         canVoice={Boolean(hasVoiceKeys)}
         readyForAv={scene.readyForAv}
         newerTake={scene.newerTake?.state}
+        archived={scene.archived?.style}
         pending={pending}
         problem={problem}
         problemText={problemText}

@@ -42,7 +42,7 @@ export const studioHash = (r: StudioRoute): string => {
 /**
  * Where the Studio lands when the page loads (owner decision 11 Nov, D85; replaces the boot half of audit item 18):
  * - a fresh open (new tab or window, `npm run app` again, a tab the browser restored, the address typed and
- *   autocompleted to an old link) lands on «الرئيسية»: of the channel the link names, else the last channel
+ *   autocompleted to an old link) lands on «مطلوب منك» (D267, owner 30 Nov; was «الرئيسية»): of the channel the link names, else the last channel
  *   chosen (owner decision 18 Nov, D156: «رئيسية القناة اللي في الرابط»). The episode, the step and the scene in
  *   the old hash are still ignored, so the Studio never reopens deep inside an episode;
  * - a reload of the page while working (F5, Cmd+R, Cmd+Shift+R) keeps the place in the address bar, so no
@@ -63,7 +63,8 @@ export const bootPlace = (b: BootInput): StudioRoute & { tab: StudioSection } =>
   const storedEpisode = b.stored.episode || undefined;
   const keep = b.navigation === "reload" || /(?:^\?|&)link(?:[=&]|$)/.test(b.search ?? "");
   // The remembered episode belongs to the remembered channel: a link to another channel opens its home without it
-  if (!keep) return { channel: r.channel ?? storedChannel, episode: !r.channel || r.channel === storedChannel ? storedEpisode : undefined, tab: "home" };
+  // D267: الفتح الجديد على «مطلوب منك» (كل ما ينتظر المالك في القنوات الثلاث)، لا على رئيسية القناة
+  if (!keep) return { channel: r.channel ?? storedChannel, episode: !r.channel || r.channel === storedChannel ? storedEpisode : undefined, tab: "todo" };
   const storedTab = b.stored.tab && isTab(b.stored.tab) ? b.stored.tab : undefined;
   return { channel: r.channel ?? storedChannel, episode: r.episode ?? storedEpisode, tab: r.tab ?? storedTab ?? "home", ...(r.series ? { series: r.series } : {}), ...(r.scene ? { scene: r.scene } : {}) };
 };

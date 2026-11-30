@@ -17,7 +17,7 @@ import { tones, toneIds } from "../../../src/voice/tones";
 import { Num, arDigits, episodeTitle, fontNameAr } from "../ui/format";
 import { Icon } from "../ui/icons";
 import { Dialog } from "../ui/Dialog";
-import { EPISODE_DRAG_TYPE, breadcrumb, decodeDrag, dropVerdict, episodesIn, kindAr, parentChoices, seriesGrid, seriesOfEpisode, suggestSlug } from "./seriesView";
+import { EPISODE_DRAG_TYPE, breadcrumb, decodeDrag, directEpisodes, dropVerdict, episodesIn, flatSeries, kindAr, parentChoices, seriesOfEpisode, suggestSlug } from "./seriesView";
 import { MoveEpisodesDialog, RowMoveButton, useEpisodeMover } from "./MoveEpisodes";
 import { fourSteps, nextLine } from "./HomeTab";
 import "./series.css";
@@ -51,10 +51,11 @@ export const SeriesGrid: React.FC<{
   /** «انقل حلقاتها إلى سلسلة» on the «عام» card when it has episodes. */
   onMoveGeneral?: () => void;
 }> = ({ data, items, onOpen, onNew, dragging, onDropEpisodes, onMoveGeneral }) => {
-  const nodes = seriesGrid(data.series);
+  // D267: مستوى واحد (السلاسل وحدها)، والفارغ مخفي تحت «سلاسل بلا حلقات»
+  const { shown, empty } = flatSeries(data.series, items);
   const [over, setOver] = useState("");
   const card = (s: SeriesView, nested = false) => {
-    const eps = episodesIn(s.id, data.series, items);
+    const eps = directEpisodes(s.id, data.series, items);
     const waiting = eps.find((e) => fourSteps(e).some((x) => !x.done));
     const verdict = dragging?.length ? dropVerdict(s, dragging, items) : null;
     const dropCls = verdict ? (verdict.ok ? (over === s.id ? " is-drop-over" : " is-drop-ok") : " is-drop-no") : "";
@@ -95,25 +96,21 @@ export const SeriesGrid: React.FC<{
       </div>
       {dragging?.length ? <p className="sr-drag-line" role="status">أفلِت {dragging.length === 1 ? `الحلقة ${arDigits(dragging[0]!.replace(/^0+(?=\d)/, ""))}` : dragging.length === 2 ? "حلقتين" : `${arDigits(dragging.length)} ${dragging.length <= 10 ? "حلقات" : "حلقة"}`} على سلسلة أو تصنيف لنقلها إليه.</p> : null}
       <ul className="sr-grid">
-        {nodes.map((n) => (
-          <li key={n.id} className={n.children.length ? "has-kids" : undefined}>
+        {shown.map((n) => (
+          <li key={n.id}>
             {card(n as unknown as SeriesView)}
             {n.id === GENERAL_SLUG && generalHas && onMoveGeneral ? (
               <button type="button" className="sr-card-act" onClick={onMoveGeneral}>انقل حلقاتها إلى سلسلة…</button>
             ) : null}
-            {n.children.length ? (
-              <ul className="sr-kids" aria-label={`داخل ${n.name}`}>
-                {n.children.map((k) => (
-                  <li key={k.id}>
-                    {card(k as unknown as SeriesView, true)}
-                    {k.children.length ? <ul className="sr-kids">{k.children.map((g) => <li key={g.id}>{card(g as unknown as SeriesView, true)}</li>)}</ul> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
           </li>
         ))}
       </ul>
+      {empty.length ? (
+        <details className="sr-empty">
+          <summary>سلاسل وتصنيفات بلا حلقات ({arDigits(empty.length)})</summary>
+          <ul className="sr-grid">{empty.map((n) => <li key={n.id}>{card(n as unknown as SeriesView, true)}</li>)}</ul>
+        </details>
+      ) : null}
     </section>
   );
 };
