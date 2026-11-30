@@ -49,7 +49,7 @@ export const skin = SKIN;
 export const OUTFITS: Record<Finish, Record<RoleKey, Outfit>> = {
   a: {
     elder: { top: ramp(0.95, 0.03, H.cream, "cream"), over: ramp(0.56, 0.15, H.green, "calm-green"), bottom: ramp(0.95, 0.03, H.cream, "cream"), cap: ramp(0.98, 0.012, H.cream, "cream"), shoes: ramp(0.5, 0.09, 60, "gold"), hair: HAIR_GREY },
-    young: { top: ramp(0.65, 0.14, H.turq, "turquoise"), bottom: ramp(0.42, 0.075, 205, "turquoise"), over: ramp(0.65, 0.14, H.turq, "turquoise"), shoes: ramp(0.93, 0.03, H.cream, "cream"), hair: HAIR_DARK },
+    young: { top: ramp(0.65, 0.14, H.turq, "turquoise"), bottom: ramp(0.42, 0.075, 205, "turquoise"), over: ramp(0.65, 0.14, H.turq, "turquoise"), shoes: ramp(0.5, 0.1, 55, "gold"), hair: HAIR_DARK },
     woman: { top: ramp(0.53, 0.14, H.green + 4, "calm-green"), over: ramp(0.79, 0.16, H.gold - 4, "gold"), bottom: ramp(0.53, 0.14, H.green + 4, "calm-green"), shoes: ramp(0.45, 0.08, 60, "gold"), hair: HAIR_DARK },
     child: { top: ramp(0.81, 0.165, H.gold + 6, "gold"), bottom: ramp(0.58, 0.12, H.turq + 2, "turquoise"), over: ramp(0.81, 0.165, H.gold + 6, "gold"), shoes: ramp(0.6, 0.15, 30, "gold"), hair: HAIR_DARK },
   },
@@ -61,7 +61,7 @@ export const OUTFITS: Record<Finish, Record<RoleKey, Outfit>> = {
   },
   c: {
     elder: { top: ramp(0.96, 0.02, H.cream, "cream"), over: ramp(0.7, 0.155, H.gold - 10, "gold"), bottom: ramp(0.96, 0.02, H.cream, "cream"), cap: ramp(0.98, 0.012, H.cream, "cream"), shoes: ramp(0.45, 0.08, 55, "gold"), hair: HAIR_GREY },
-    young: { top: ramp(0.79, 0.165, H.gold, "gold"), bottom: ramp(0.43, 0.095, H.green + 4, "calm-green"), over: ramp(0.79, 0.165, H.gold, "gold"), shoes: ramp(0.93, 0.03, H.cream, "cream"), hair: HAIR_DARK },
+    young: { top: ramp(0.79, 0.165, H.gold, "gold"), bottom: ramp(0.43, 0.095, H.green + 4, "calm-green"), over: ramp(0.79, 0.165, H.gold, "gold"), shoes: ramp(0.48, 0.1, 50, "gold"), hair: HAIR_DARK },
     woman: { top: ramp(0.56, 0.125, H.turq + 4, "turquoise"), over: ramp(0.6, 0.15, H.green, "calm-green"), bottom: ramp(0.56, 0.125, H.turq + 4, "turquoise"), shoes: ramp(0.42, 0.07, 60, "gold"), hair: HAIR_DARK },
     child: { top: ramp(0.66, 0.175, H.green - 6, "calm-green"), bottom: ramp(0.45, 0.085, H.turq + 10, "turquoise"), over: ramp(0.66, 0.175, H.green - 6, "calm-green"), shoes: ramp(0.65, 0.15, 30, "gold"), hair: HAIR_DARK },
   },
@@ -94,6 +94,6 @@ export const SMITH_OUTFIT: Record<Finish, Outfit> = {
 export type World = { sky: [string, string]; wall: string; wallShade: string; floor: string; floorLine: string; copper: Ramp; emerald: Ramp; rose: Ramp; gold: Ramp; cream: Ramp; turq: Ramp; ink: string; text: string; sun: string };
 export const WORLD: Record<Finish, World> = {
   a: { sky: [tone(0.83, 0.09, 200), tone(0.96, 0.03, 190)], wall: tone(0.95, 0.035, 85), wallShade: tone(0.89, 0.05, 80), floor: tone(0.86, 0.07, 75), floorLine: tone(0.78, 0.08, 70), copper: ramp(0.6, 0.15, 42, "neutral"), emerald: ramp(0.52, 0.1, 175, "neutral"), rose: ramp(0.63, 0.15, 12, "neutral"), gold: ramp(0.8, 0.15, 80, "neutral"), cream: ramp(0.96, 0.03, 86, "neutral"), turq: ramp(0.7, 0.13, 188, "neutral"), ink: tone(0.27, 0.04, 45), text: tone(0.3, 0.04, 45), sun: tone(0.9, 0.15, 90) },
-  b: { sky: [tone(0.88, 0.08, 75), tone(0.97, 0.03, 85)], wall: tone(0.93, 0.05, 80), wallShade: tone(0.86, 0.07, 72), floor: tone(0.8, 0.09, 60), floorLine: tone(0.72, 0.1, 55), copper: ramp(0.58, 0.15, 40, "neutral"), emerald: ramp(0.5, 0.1, 175, "neutral"), rose: ramp(0.62, 0.15, 10, "neutral"), gold: ramp(0.8, 0.15, 78, "neutral"), cream: ramp(0.96, 0.035, 85, "neutral"), turq: ramp(0.68, 0.12, 190, "neutral"), ink: tone(0.28, 0.05, 45), text: tone(0.3, 0.05, 45), sun: tone(0.92, 0.14, 85) },
+  b: { sky: [tone(0.86, 0.075, 215), tone(0.97, 0.03, 95)], wall: tone(0.93, 0.05, 80), wallShade: tone(0.86, 0.07, 72), floor: tone(0.8, 0.09, 60), floorLine: tone(0.72, 0.1, 55), copper: ramp(0.58, 0.15, 40, "neutral"), emerald: ramp(0.5, 0.1, 175, "neutral"), rose: ramp(0.62, 0.15, 10, "neutral"), gold: ramp(0.8, 0.15, 78, "neutral"), cream: ramp(0.96, 0.035, 85, "neutral"), turq: ramp(0.68, 0.12, 190, "neutral"), ink: tone(0.28, 0.05, 45), text: tone(0.3, 0.05, 45), sun: tone(0.92, 0.14, 85) },
   c: { sky: [tone(0.8, 0.1, 210), tone(0.95, 0.035, 195)], wall: tone(0.96, 0.03, 90), wallShade: tone(0.9, 0.045, 85), floor: tone(0.84, 0.075, 70), floorLine: tone(0.74, 0.09, 65), copper: ramp(0.6, 0.16, 42, "neutral"), emerald: ramp(0.5, 0.11, 175, "neutral"), rose: ramp(0.62, 0.16, 12, "neutral"), gold: ramp(0.8, 0.16, 80, "neutral"), cream: ramp(0.97, 0.025, 88, "neutral"), turq: ramp(0.68, 0.13, 190, "neutral"), ink: tone(0.24, 0.04, 40), text: tone(0.27, 0.04, 40), sun: tone(0.92, 0.15, 90) },
 };

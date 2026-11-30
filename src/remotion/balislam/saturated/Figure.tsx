@@ -141,7 +141,7 @@ export const DIM: Record<RoleKey, Dim> = {
   young: { torso: 50, neck: 7, hr: [10.3, 12.6], upper: 30, fore: 26, hand: 9, thigh: 46, shin: 45, wf: 1, armW: [11, 8.8, 7.4], legW: [16, 12.2, 10.6], foot: 13.5, neckW: 7.2 },
   elder: { torso: 48, neck: 6, hr: [10.3, 12.4], upper: 29, fore: 25.5, hand: 9, thigh: 44.5, shin: 44, wf: 1.06, armW: [12, 10, 8.6], legW: [19, 17, 16], foot: 13.5, neckW: 7.2 },
   woman: { torso: 46, neck: 6, hr: [9.7, 11.8], upper: 28, fore: 24.5, hand: 8.4, thigh: 43, shin: 43, wf: 1.02, armW: [10.8, 9, 7.6], legW: [19, 17, 16], foot: 12.5, neckW: 6.6 },
-  child: { torso: 31, neck: 4, hr: [9.6, 11.2], upper: 17.5, fore: 15.5, hand: 6.4, thigh: 27, shin: 26.5, wf: 0.66, armW: [8, 6.6, 5.8], legW: [10.8, 8.6, 7.8], foot: 9.5, neckW: 5.4 },
+  child: { torso: 30, neck: 4, hr: [10.6, 12.4], upper: 17, fore: 15, hand: 6.4, thigh: 24.5, shin: 24, wf: 0.66, armW: [8, 6.6, 5.8], legW: [10.8, 8.6, 7.8], foot: 9.5, neckW: 5.4 },
 };
 const FOOT_H = 3;
 
@@ -313,7 +313,7 @@ export const Figure: React.FC<FigureProps> = (p) => {
       pts.push([kn[0] + w, kn[1]], [kn[0] - w, kn[1]], [kn[0], kn[1] - w]);
       pts.push([an[0] + D.legW[2] / 2 + 3.5 * wide, an[1] - 1.2], [an[0] - D.legW[2] / 2 - 2.5 * wide, an[1] - 1.2]);
     }
-    return smoothClosed(hull(pts), 0.9);
+    return smoothClosed(hull(pts), 0.55);
   };
   const robeFolds = (r: Ramp) => {
     const w1 = tf(5, -4), w2 = tf(-6, -2), w3 = tf(-1, 2);
@@ -412,13 +412,13 @@ export const Figure: React.FC<FigureProps> = (p) => {
     <g transform={`translate(${f2(p.x)} ${f2(p.y)}) scale(${f2(p.s * p.facing)} ${f2(p.s)})`} opacity={p.opacity}>
       <ellipse cx={gx} cy={0.4} rx={span} ry={span * 0.12} fill={p.shadow ?? "#3A2A18"} opacity={0.2} />
       {/* الخلف: الذراع والساق البعيدتان */}
-      {robe ? null : shoe(LF, "fshoe", o.shoes)}
       {robe ? null : trousers(LF, "fleg")}
+      {robe ? null : shoe(LF, "fshoe", o.shoes)}
       {sleeve(AF, "farm", robe ? o.top : o.top)}
       {hand(AF, "fhand", pose.farHand)}
       {robe ? <>{shoe(LF, "fshoe", o.shoes)}{shoe(LN, "nshoe", o.shoes)}</> : null}
-      {robe ? null : shoe(LN, "nshoe", o.shoes)}
       {robe ? null : trousers(LN, "nleg")}
+      {robe ? null : shoe(LN, "nshoe", o.shoes)}
       {P("neck", neck, SKIN, undefined, 1.2)}
       {robe
         ? P("robe", robePath(), o.top, robeFolds(o.top), 3.4)

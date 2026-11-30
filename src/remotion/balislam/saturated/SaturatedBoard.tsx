@@ -151,7 +151,6 @@ const Bush: React.FC<C & { x: number; y: number; k?: number; id: string }> = (c)
     <g transform={`translate(${x} ${y}) scale(${k})`}>
       {P(c, `${c.id}-pot`, `M-46 -70 H46 L36 0 H-36 Z`, w.copper, 6)}
       {P(c, `${c.id}-leaf`, smoothClosed([[-70, -76], [-60, -140], [-10, -176], [44, -160], [74, -110], [60, -74]], 1), { ...w.emerald, base: w.emerald.light, shade: w.emerald.base }, 10)}
-      <path d="M-30 -110 q20 -20 40 -4 M6 -140 q18 -10 30 6" stroke={w.emerald.shade} strokeWidth={5} fill="none" strokeLinecap="round" opacity={0.6} />
     </g>
   );
 };
@@ -199,7 +198,7 @@ const Window: React.FC<C & { x: number; y: number; w2: number; h2: number; id: s
       <path d={`M${x + 20} ${y + h2} L${x + w2 - 20} ${y + h2} L${x + w2 + 140} ${y + h2 + 330} L${x + 120} ${y + h2 + 330} Z`} fill="#FFFBEA" opacity={0.35} />
       {P(c, `${c.id}-frame`, rect(x - 20, y - 20, w2 + 40, h2 + 40, c.f === "a" ? 18 : 6), w.cream, 8)}
       <defs>
-        <linearGradient id={`${uid}-${c.id}-sky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={w.sky[0]} /><stop offset="1" stopColor={w.sky[1]} /></linearGradient>
+        <linearGradient id={`${uid}-${c.id}-sky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={w.turq.light} /><stop offset="1" stopColor={w.cream.base} /></linearGradient>
       </defs>
       <rect x={x} y={y} width={w2} height={h2} rx={c.f === "a" ? 10 : 2} fill={`url(#${uid}-${c.id}-sky)`} />
       <circle cx={x + w2 * 0.7} cy={y + h2 * 0.3} r={h2 * 0.11} fill={w.sun} />
@@ -256,7 +255,7 @@ const person = (c: C, g: number, s: number, q: Fig) => (
 const seatY = (g: number, s: number, role: RoleKey) => g - (hipHeight(role, LEGS.sit) - 5) * s;
 
 const SIT: Pose = { lean: 4, head: 4, near: [12, 46], far: [8, 50], legs: LEGS.sit };
-const RISE: Pose = { lean: 26, head: -10, near: [18, 24], far: [-8, 18], legs: LEGS.rise };
+const RISE: Pose = { lean: 18, head: -6, near: [18, 24], far: [-8, 18], legs: LEGS.rise };
 
 // ───────────────────────── المشهد ١: الخطاف ─────────────────────────
 const Terrace: React.FC<C & { g: number; minaretX: number; k?: number; horizon?: number }> = (c) => {
@@ -344,7 +343,6 @@ const Sofa: React.FC<C & { x: number; g: number; wd: number; id: string; s: numb
       {P(c, `${c.id}-armR`, rect(x + wd / 2 - 20, seat - 70, 70, 130, 30), w.turq, 8)}
       <rect x={x - wd / 2} y={seat + 60} width={16} height={g - seat - 60} fill={w.copper.shade} />
       <rect x={x + wd / 2 - 16} y={seat + 60} width={16} height={g - seat - 60} fill={w.copper.shade} />
-      {P(c, `${c.id}-cushion`, rect(x + wd / 2 - 150, seat - 120, 110, 100, 30), w.rose, 6)}
     </g>
   );
 };
@@ -379,8 +377,8 @@ const Scene2: React.FC<C> = (c) => {
         <circle cx={260} cy={140} r={300} fill={w.gold.light} opacity={0.35} />
         <circle cx={1700} cy={900} r={340} fill={w.turq.light} opacity={0.3} />
         {times.map(([hh, mm], i) => {
-          const px = 110 + i * 590, py = 170, pw = 520, ph = 640;
-          const g = py + ph - 50, s = 1.42;
+          const px = 110 + i * 590, py = 150, pw = 520, ph = 700;
+          const g = py + ph - 46, s = 1.95;
           const cid = `p${i}`;
           return (
             <g key={i}>
@@ -388,16 +386,16 @@ const Scene2: React.FC<C> = (c) => {
               <rect x={px + 10} y={py + 14} width={pw} height={ph} rx={28} fill={w.copper.shade} opacity={0.18} />
               <g clipPath={`url(#${c.uid}-${cid})`}>
                 <rect x={px} y={py} width={pw} height={ph} fill={w.sky[1]} />
-                <rect x={px} y={py + ph - 210} width={pw} height={210} fill={w.floor} />
-                <rect x={px} y={py + ph - 222} width={pw} height={14} fill={w.copper.base} />
-                <Chair {...c} id={`${cid}-c1`} x={px + 150} seatY={seatY(g, s, "young")} ground={g} facing={1} r={w.emerald} k={0.58} />
-                {person(c, g, s, { id: `${cid}-hero`, role: "young", o: hero, x: px + 150, facing: 1, pose: { ...SIT, near: [40, 60], lean: 2 + i * 3, head: 4 + i * 2 } })}
-                <Chair {...c} id={`${cid}-c2`} x={px + 380} seatY={seatY(g, s, "young")} ground={g} facing={-1} r={w.emerald} k={0.58} />
-                {person(c, g, s, { id: `${cid}-fr`, role: "young", o: fr[0], x: px + 380, facing: -1, pose: { ...SIT, near: [60, 30], nearHand: "open" } })}
-                <CafeTable {...c} id={`${cid}-t`} cx={px + 265} top={g - 66 * s} ground={g} rx={80} />
+                <rect x={px} y={py + ph - 250} width={pw} height={250} fill={w.floor} />
+                <rect x={px} y={py + ph - 262} width={pw} height={14} fill={w.copper.base} />
+                <Chair {...c} id={`${cid}-c1`} x={px + 110} seatY={seatY(g, s, "young")} ground={g} facing={1} r={w.emerald} k={0.8} />
+                {person(c, g, s, { id: `${cid}-hero`, role: "young", o: hero, x: px + 110, facing: 1, pose: { ...SIT, near: [40, 60], lean: 2 + i * 3, head: 4 + i * 2 } })}
+                <Chair {...c} id={`${cid}-c2`} x={px + 410} seatY={seatY(g, s, "young")} ground={g} facing={-1} r={w.emerald} k={0.8} />
+                {person(c, g, s, { id: `${cid}-fr`, role: "young", o: fr[0], x: px + 410, facing: -1, pose: { ...SIT, near: [60, 30], nearHand: "open" } })}
+                <CafeTable {...c} id={`${cid}-t`} cx={px + 260} top={g - 66 * s} ground={g} rx={95} />
               </g>
               {c.f === "c" ? <rect x={px} y={py} width={pw} height={ph} rx={28} fill="none" stroke={w.ink} strokeWidth={4} /> : null}
-              <Clock {...c} id={`${cid}-clk`} x={px + pw / 2} y={py + 110} r={70} h={hh} m={mm} />
+              <Clock {...c} id={`${cid}-clk`} x={px + pw / 2} y={py + 100} r={62} h={hh} m={mm} />
               {i < 2 ? <path d={`M${px + pw + 22} ${py + ph / 2 - 26} l26 26 l-26 26`} stroke={w.copper.base} strokeWidth={10} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
             </g>
           );
@@ -614,7 +612,7 @@ const Scene4: React.FC<C> = (c) => {
         <ShopWall {...c} g={g} />
         <Shelves {...c} x0={120} x1={1180} ys={[290, 470]} k={1.1} />
         {person(c, g, s, { id: "seller", role: "elder", o: seller, x: 700, facing: 1, pose: { lean: 8, head: 10, near: [74, 8], far: [16, 40], legs: LEGS.stand }, carry: "vial" })}
-        <Counter {...c} x0={320} x1={1060} top={g - 300} g={g} />
+        <Counter {...c} x0={320} x1={1060} top={g - 250} g={g + 14} />
         <Wisp d="M890 540 C960 470 1040 560 1110 500 S1200 460 1240 540" color={scent} w={12} />
         <Wisp d="M900 560 C980 610 1080 520 1190 580" color={scent2} w={9} o={0.65} />
         {person(c, g, s, { id: "hero", role: "young", o: hero, x: 1390, facing: -1, pose: { lean: 4, head: 6, near: [62, 18], nearHand: "open", far: [-2, 12], legs: LEGS.stand } })}
@@ -628,7 +626,7 @@ const Scene4: React.FC<C> = (c) => {
       <Shelves {...c} x0={130} x1={1130} ys={[300, 450]} />
       <DoorLight {...c} x={1500} g={g} wd={330} />
       {person(c, g, s, { id: "seller", role: "elder", o: seller, x: 600, facing: 1, pose: { lean: 6, head: 8, near: [-22, 144], far: [-4, 12], legs: LEGS.stand } })}
-      <Counter {...c} x0={260} x1={1040} top={g - 240} g={g} />
+      <Counter {...c} x0={260} x1={1040} top={g - 190} g={g + 14} />
       <Wisp d="M960 420 C1080 340 1130 500 1250 420 S1380 330 1460 430" color={scent} w={12} />
       <Wisp d="M900 470 C1040 520 1150 400 1280 470 S1420 500 1500 420" color={scent2} w={10} o={0.7} />
       {person(c, g, s, { id: "hero", role: "young", o: hero, x: 1420, facing: 1, pose: { lean: 4, head: -2, near: [-22, 12], far: [26, 16], legs: LEGS.walk } })}
@@ -653,7 +651,26 @@ const Forge: React.FC<C & { x: number; g: number }> = (c) => {
     </g>
   );
 };
-const Smoke: React.FC<{ d: string; color: string; o?: number }> = ({ d, color, o = 0.55 }) => <Wisp d={d} color={color} w={22} o={o} />;
+/** دخان: نفخات رمادية ناعمة على امتداد المسار (لا خطوط كالأسلاك) */
+const Smoke: React.FC<{ d: string; color: string; o?: number }> = ({ d, color, o = 0.55 }) => {
+  const nums = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+  const pts: [number, number][] = [];
+  for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i]!, nums[i + 1]!]);
+  const a = pts[0]!, b = pts[pts.length - 1]!;
+  const n = 9;
+  return (
+    <g opacity={o} filter="url(#sat-soft-lg)">
+      {Array.from({ length: n }, (_, i) => {
+        const t = i / (n - 1);
+        const k = pts[Math.min(pts.length - 1, Math.round(t * (pts.length - 1)))]!;
+        const x = k[0] * 0.5 + (a[0] + (b[0] - a[0]) * t) * 0.5;
+        const y = k[1] * 0.5 + (a[1] + (b[1] - a[1]) * t) * 0.5;
+        const r = 22 + 18 * Math.sin(t * Math.PI) + (i % 3) * 6;
+        return <circle key={i} cx={x} cy={y} r={r} fill={color} />;
+      })}
+    </g>
+  );
+};
 
 const Scene5: React.FC<C> = (c) => {
   const { f, w } = c;
@@ -697,6 +714,9 @@ const Scene5: React.FC<C> = (c) => {
       <Floor {...c} y={g} tiles={false} />
       <Forge {...c} x={120} g={g} />
       {P(c, "anvil", `M1120 ${g - 170} H1320 C1310 ${g - 140} 1270 ${g - 130} 1250 ${g - 120} V${g - 40} H1290 V${g} H1150 V${g - 40} H1190 V${g - 120} C1160 ${g - 130} 1130 ${g - 140} 1120 ${g - 170} Z`, { ...w.cream, base: "#7D868C", shade: "#5A6268", deep: "#3B4146", light: "#A9B2B8" }, 6)}
+      {P(c, "stand1", rect(520, g - 262, 14, 262, 4), w.copper, 3)}
+      {P(c, "stand2", rect(690, g - 262, 14, 262, 4), w.copper, 3)}
+      {P(c, "standbar", rect(505, g - 120, 215, 14, 4), w.copper, 3)}
       <Bellows {...c} id="kir" x={600} y={g - 250} k={1.1} flip />
       {person(c, g, s, { id: "smith", role: "young", o: smith, x: 900, facing: -1, apron: true, pose: { lean: 18, head: 6, near: [60, 16], far: [54, 24], legs: LEGS.wide } })}
       <Smoke d="M380 400 C520 330 700 420 900 360 S1200 380 1380 440" color={grey} o={0.45} />
@@ -725,7 +745,7 @@ const ROLE_POSES: Record<RoleKey, { pose: Pose; carry?: Carry; label: string }[]
     { label: "تمشي", pose: { lean: 3, head: 2, near: [-16, 16], far: [22, 20], legs: LEGS.walk } },
   ],
   child: [
-    { label: "مكسوف", pose: { lean: 4, head: 24, near: [-26, 18], far: [-22, 22], legs: LEGS.stand } },
+    { label: "مكسوف", pose: { lean: 4, head: 14, near: [-26, 18], far: [-22, 22], legs: LEGS.stand } },
     { label: "يجري", pose: { lean: 10, head: -6, near: [64, 70], nearHand: "open", far: [-44, 30], legs: LEGS.walk } },
     { label: "يسأل", pose: { lean: -2, head: -8, near: [168, 8], nearHand: "open", far: [-4, 14], legs: LEGS.stand } },
   ],
