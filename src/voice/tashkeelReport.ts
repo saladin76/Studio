@@ -50,8 +50,11 @@ export type TashkeelReport = {
   skipped?: { verseScenes: number; silentScenes: number; managedScenes: number };
 };
 
-/** required: نسخة tashkeel.md لازمة (منها يُعرف ما له أكثر من نطق)، إلا لنص مشكول كله. لا حد للتغطية (D258). */
-export const TASHKEEL = { required: true, ...((config as { tashkeel?: { required?: boolean } }).tashkeel ?? {}) };
+/**
+ * قرار المالك ٣٠ نوفمبر (D263): التشكيل لا يمنع التوليد أبدًا؛ النص بلا تشكيل يُولَّد عاديًا، والتقرير (الكلمات التي يُستحسن
+ * تشكيلها والتغطية) للعلم والاقتراح وحده. block=true يعيد منع D258 (لا يُستعمل إلا بقرار جديد من المالك).
+ */
+export const TASHKEEL = { required: true, block: false, ...((config as { tashkeel?: { required?: boolean; block?: boolean } }).tashkeel ?? {}) };
 
 /** حروف لا يلتبس نطقها، فلا تُحسب إن جاءت بلا تشكيل. */
 export const PLAIN_OK = new Set(["في", "الي", "عن", "يا", "او", "ثم", "قد", "هل", "لا", "و", "ف", "ب", "ل"]);
@@ -169,7 +172,7 @@ export const tashkeelReport = (scenes: { id: string; narration: string }[], idx:
   const coverage = words ? covered / words : 1;
   const file = Boolean(idx);
   // D258: المانع الوحيد كلمة يجب تشكيلها بلا تشكيل؛ وبلا tashkeel.md لا يُعرف ما له أكثر من نطق، فيلزم الملف إلا لنص مشكول كله
-  const ok = mustBare.length === 0 && (file || !TASHKEEL.required || covered === words);
+  const ok = !TASHKEEL.block || (mustBare.length === 0 && (file || !TASHKEEL.required || covered === words));
   const plain = Object.values(plainWords).reduce((a, b) => a + b, 0);
   return { file, words, covered, coverage, ok, gaps, must, mustBare, ambiguous: [...amb.values()],
     spoken, excluded: { plain, plainWords, nonArabic, nonArabicSamples } };

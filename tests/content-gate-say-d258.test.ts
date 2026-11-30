@@ -21,7 +21,8 @@ const GOOD = [
 const entry = (scene: string, say: string) => ({ scene, text: "جملة للتجربة.", say, at: "2026-11-30T00:00:00.000Z" });
 
 describe("بوابة المحتوى: «النطق» بالتشكيل الانتقائي كالاستوديو (D258)", () => {
-  it("المشكول انتقائيًا يمر؛ و«من» بلا تشكيل، وكلمة صحّحها المالك بلا تشكيل، والآية تُرفض؛ وبلا tashkeel.md يلزم التشكيل الكامل كالاستوديو", () => {
+  // D263 (قرار المالك ٣٠ نوفمبر): التشكيل لا يمنع؛ البوابة كالاستوديو تقبل النص بلا تشكيل، والآية وحدها تُرفض
+  it("D263: المشكول وغير المشكول يمرّان (ولو «من» بلا تشكيل أو كلمة صحّحها المالك أو بلا tashkeel.md)؛ والآية تُرفض", () => {
     const root = mkdtempSync(path.join(os.tmpdir(), "cg-say-"));
     try {
       const dir = path.join(root, path.dirname(rel));
@@ -42,14 +43,13 @@ describe("بوابة المحتوى: «النطق» بالتشكيل الانت�
       };
       const out = gate();
       expect(out).not.toMatch(/c1-s1|c1-s2|التشكيل كاملًا/);
-      expect(out).toMatch(/c1-s3 — .*من \(لها أكثر من نطق\)/);
-      expect(out).toMatch(/c1-s4 — .*الدرس \(صحّحها المالك\)/);
+      expect(out).not.toMatch(/c1-s3|c1-s4/);
       expect(out).toMatch(/c1-s5 — .*القرآن|c1-s5 — .*آية/);
 
-      // بلا tashkeel.md لا يُعرف ما له أكثر من نطق: الاستوديو نفسه يطلب التشكيل الكامل، فالبوابة كذلك (لا أشد ولا أرخى)
+      // بلا tashkeel.md: لا شرط تشكيل أيضًا (D263)
       rmSync(path.join(dir, "tashkeel.md"));
-      writeFileSync(path.join(root, rel), JSON.stringify({ version: 1, entries: [entry("c1-s1", GOOD[0]!)] }));
-      expect(gate()).toMatch(/c1-s1 — .*التشكيل كاملًا/);
+      writeFileSync(path.join(root, rel), JSON.stringify({ version: 1, entries: [entry("c1-s1", "فما زالت نفسه تجعل الجريمة هينة عليه.")] }));
+      expect(gate()).not.toMatch(/c1-s1/);
     } finally { rmSync(root, { recursive: true, force: true }); }
   }, 120_000);
 });

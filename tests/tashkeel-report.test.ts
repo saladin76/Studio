@@ -3,6 +3,11 @@ import { buildTashkeelIndex } from "../src/voice/tashkeel";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { bareWords, TASHKEEL, tashkeelBlockMessage, tashkeelReport } from "../src/voice/tashkeelReport";
+import { beforeAll as _tkBeforeAll, afterAll as _tkAfterAll } from "vitest";
+import { TASHKEEL as _TK } from "../src/voice/tashkeelReport";
+// D263: التشكيل لا يمنع افتراضيًا؛ هذه الاختبارات تفحص وضع المنع الاختياري (block) كما كان في D258
+_tkBeforeAll(() => { _TK.block = true; });
+_tkAfterAll(() => { _TK.block = false; });
 
 const idx = buildTashkeelIndex("هَلْ تَعْرِفُ الْحَقَّ؟ الْحَقُّ وَاضِحٌ. مَنْ طَلَبَ عِلْمٌ نَافِعٌ وَجَدَ مِنْ رَبِّهِ مَا عَلِمَ.");
 
