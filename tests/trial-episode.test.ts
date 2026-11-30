@@ -26,7 +26,7 @@ describe("حلقة التجارب", () => {
     expect(isTrialEpisode("999-tajarib")).toBe(true);
     expect(isTrialEpisode("/x/channels/balislam/episodes/999-tajarib/script.md")).toBe(true);
     for (const e of ["002", "099", "900-engine-lab", "/x/episodes/002-ibna-adam/script.md", "", null]) expect(isTrialEpisode(e)).toBe(false);
-    expect(withoutTrial(["001-a", "999-tajarib", "002-b"])).toEqual(["001-a", "002-b"]);
+    expect(withoutTrial(["001-a", "999-tajarib", "002-b"])).toEqual(["001-a", "002-b"]); // owner-pin-ok: بيانات مصطنعة
   });
 
   it("لا نشر ولا تسليم: رفض قبل قراءة أي ملف برسالة عربية", async () => {
@@ -40,7 +40,7 @@ describe("حلقة التجارب", () => {
       { id: "t", kind: "scene", channel: "dafatir-alzaman", episode: "999", createdAt: "2026-11-30T01:00:00Z" },
       { id: "b", kind: "scene", channel: "balislam", episode: "003", createdAt: "2026-11-30T05:00:00Z" },
     ];
-    expect(orderJobs(jobs, null, () => 0).map((j) => j.id)).toEqual(["b", "t"]);
+    expect(orderJobs(jobs, null, () => 0).map((j) => j.id)).toEqual(["b", "t"]); // owner-pin-ok: بيانات مصطنعة
     const s: RotationState = { version: 1, current: { channel: "balislam", episode: "003", since: "x" }, log: [] };
     expect(noteClaim(s, { channel: "dafatir-alzaman", episode: "999" }, new Date())).toBe(s);
   });
