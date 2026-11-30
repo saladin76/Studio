@@ -26,6 +26,7 @@ import { rivers as RIVERS } from "../../../geo/places";
 import { C, Caption, Tag, rng } from "../horizon/kit";
 import { DAFATIR_GLOBE } from "../geo/look";
 import { ERA_POSES, EraFigure, eraHand, type EraPose, type EraProp } from "../characters/EraFigure";
+import { Reveal, useHcAnim } from "./anim";
 import type { CostumeId } from "../characters/costumes";
 import { HC_BOARDS, HC_PLACES, HC_STYLE_NAME, HC_VARIANT_AR, hcScene, royalRoadDrawing, type HcPlace, type HcVariant } from "./boards";
 
@@ -312,8 +313,13 @@ const PlaceName: React.FC<{ uid: string; x: number; y: number; text: string; siz
  * سفينة حربية: البدن هو الغالب (عميق بمقدّمة الكبش ومؤخّرة مقوّسة)، وفتحات المجاديف نقاط على جانبه بلا مجاديف ممدودة
  * (فلا تُقرأ حشرة)، وبلا شراع (الأشرعة تُترك على البر قبل القتال). المقدّمة إلى +x.
  */
-const Galley: React.FC<{ x: number; y: number; k: number; tilt?: number; flip?: boolean; tone?: string; oarsUp?: boolean }> = ({ x, y, k, tilt = 0, flip, tone = K.hull }) => (
-  <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${flip ? -k : k} ${k})`}>
+const Galley: React.FC<{ x: number; y: number; k: number; tilt?: number; flip?: boolean; tone?: string; oarsUp?: boolean }> = ({ x, y, k, tilt = 0, flip, tone = K.hull }) => {
+  const a = useHcAnim();
+  // تتأرجح السفينة على الموج (في الحركة وحدها)
+  const bob = a.live ? Math.sin(a.t * 1.7 + x * 0.013) * 2.6 * Math.max(0.4, k) : 0;
+  const rock = a.live ? Math.sin(a.t * 1.3 + x * 0.021) * 1.8 : 0;
+  return (
+  <g transform={`translate(${x} ${y + bob}) rotate(${tilt + rock}) scale(${flip ? -k : k} ${k})`}>
     <ellipse cx={0} cy={14} rx={138} ry={10} fill="#000" opacity={0.2} />
     <path d="M-112 -14 C-124 -32 -122 -54 -104 -68 L-97 -62 C-108 -48 -106 -32 -93 -24 L94 -24 L114 -18 L140 -4 L114 2 L96 13 L-90 13 C-103 11 -110 2 -112 -14 Z" fill={tone} stroke={C.ink} strokeWidth={2.6} strokeLinejoin="round" />
     <path d="M-94 -16 H104" stroke={C.gold} strokeWidth={3} opacity={0.8} />
@@ -327,15 +333,18 @@ const Galley: React.FC<{ x: number; y: number; k: number; tilt?: number; flip?: 
     <path d="M-120 18 l-6 12 l10 -2 Z" fill={tone} stroke={C.ink} strokeWidth={1.4} />
     <path d="M-120 14 q 14 -5 28 0 t 28 0 M100 14 q 14 -5 28 0" stroke="#F7E6C8" strokeWidth={2} fill="none" opacity={0.45} />
   </g>
-);
+  );
+};
 const Ripples: React.FC<{ x0: number; x1: number; y0: number; rows: number; gap: number; seed: number; c: string; o?: number }> = ({ x0, x1, y0, rows, gap, seed, c, o = 0.5 }) => {
   const R = rng(seed);
+  const a = useHcAnim();
+  const drift = a.live ? (a.t * 16) % 140 : 0;
   return (
-    <g opacity={o}>
+    <g opacity={o} transform={drift ? `translate(${-drift} 0)` : undefined}>
       {Array.from({ length: rows }, (_, i) => {
         const y = y0 + i * gap * (1 + i * 0.12);
         const segs: string[] = [];
-        for (let x = x0 + R() * 60; x < x1 - 40; x += 80 + R() * 90 + i * 14) segs.push(`M${x.toFixed(0)} ${y.toFixed(0)} q ${12 + i * 3} ${-(3 + i)} ${24 + i * 6} 0`);
+        for (let x = x0 + R() * 60; x < x1 + (a.live ? 140 : -40); x += 80 + R() * 90 + i * 14) segs.push(`M${x.toFixed(0)} ${y.toFixed(0)} q ${12 + i * 3} ${-(3 + i)} ${24 + i * 6} 0`);
         return <path key={i} d={segs.join(" ")} stroke={c} strokeWidth={1.6 + i * 0.35} fill="none" strokeLinecap="round" />;
       })}
     </g>
@@ -359,14 +368,18 @@ const Desk: React.FC<{ x: number; top: number; ground: number; w: number; k?: nu
     <path d={`M${x - w * 0.32} ${top} L${x} ${top - 12 * k} L${x + w * 0.34} ${top} Z`} fill={C.page} stroke={C.ink} strokeWidth={2 * k} />
   </g>
 );
-const Hearth: React.FC<{ uid: string; x: number; y: number; k: number }> = ({ uid, x, y, k }) => (
+const Hearth: React.FC<{ uid: string; x: number; y: number; k: number }> = ({ uid, x, y, k }) => {
+  const a = useHcAnim();
+  const fl = a.live ? 1 + 0.07 * Math.sin(a.t * 9.3) + 0.04 * Math.sin(a.t * 17.1) : 1;
+  return (
   <g transform={`translate(${x} ${y}) scale(${k})`}>
-    <circle cx={0} cy={-20} r={170} fill={`url(#${uid}-fire)`} />
+    <circle cx={0} cy={-20} r={170 * fl} fill={`url(#${uid}-fire)`} />
     {Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2; return <ellipse key={i} cx={Math.cos(a) * 30} cy={Math.sin(a) * 10 + 4} rx={9} ry={6} fill={i < 4 ? "#3A2A2A" : "#6E4A3A"} />; })}
-    <path d="M0 -46 C10 -30 16 -16 12 -4 C9 4 -9 4 -12 -4 C-16 -16 -8 -28 0 -46 Z" fill={C.ember} />
+    <path d="M0 -46 C10 -30 16 -16 12 -4 C9 4 -9 4 -12 -4 C-16 -16 -8 -28 0 -46 Z" fill={C.ember} transform={`scale(1 ${fl.toFixed(3)})`} />
     <path d="M2 -28 C7 -18 8 -10 5 -4 C2 0 -4 0 -5 -4 C-7 -10 -3 -18 2 -28 Z" fill="#FFF1C9" opacity={0.9} />
   </g>
-);
+  );
+};
 const Lamp: React.FC<{ uid: string; x: number; y: number; k: number }> = ({ uid, x, y, k }) => (
   <g transform={`translate(${x} ${y}) scale(${k})`}>
     <circle cx={0} cy={-26} r={230} fill={`url(#${uid}-fire)`} opacity={0.85} />
@@ -376,7 +389,15 @@ const Lamp: React.FC<{ uid: string; x: number; y: number; k: number }> = ({ uid,
 );
 const Dust: React.FC<{ seed: number; n: number; y0: number; y1: number; o?: number; c?: string }> = ({ seed, n, y0, y1, o = 1, c = C.sand }) => {
   const r = rng(seed);
-  return <g>{Array.from({ length: n }, (_, i) => <circle key={i} cx={r() * W} cy={y0 + r() * (y1 - y0)} r={0.8 + r() * 2.2} fill={c} opacity={(0.15 + r() * 0.45) * o} />)}</g>;
+  const a = useHcAnim();
+  const span = Math.max(1, y1 - y0);
+  return <g>{Array.from({ length: n }, (_, i) => {
+    const x = r() * W, y = r() * span, rr = 0.8 + r() * 2.2, op = (0.15 + r() * 0.45) * o;
+    // غبار في الضوء يصعد ببطء وينجرف (في الحركة وحدها)
+    const yy = a.live ? y0 + ((((y - a.t * (8 + rr * 4)) % span) + span) % span) : y0 + y;
+    const xx = a.live ? x + Math.sin(a.t * 0.7 + i) * 6 : x;
+    return <circle key={i} cx={xx} cy={yy} r={rr} fill={c} opacity={op} />;
+  })}</g>;
 };
 /** أعمدة برسبوليس: عمود طويل محزز بقاعدة جرسية وتاج بثورين متدابرين (شكل عام بلا تفاصيل وجه) */
 const Column: React.FC<{ x: number; base: number; top: number; w: number; c: string; lit: string }> = ({ x, base, top, w, c, lit }) => (
@@ -413,7 +434,13 @@ const PO = ERA_POSES;
 const unit = (u: Use) => u.s * 14;
 const handOf = (u: Use, far = false): Pt => eraHand(u.id, u.turn ?? 1, u.pose, u.x, u.ground, unit(u), u.facing, far ? "far" : "near");
 /** الشخصية بنِسَب سبعة رؤوس وزيّ حضارتها في ضوء المشهد، وظلها على الأرض بعيدًا عن جهة الضوء */
-const Actor: React.FC<{ uid: string; u: Use; fid: string; focus?: "sharp" | "soft" | "far"; shadow?: 1 | -1 | 0 }> = ({ uid, u, fid, focus = "sharp", shadow = 1 }) => (
+const Actor: React.FC<{ uid: string; u: Use; fid: string; focus?: "sharp" | "soft" | "far"; shadow?: 1 | -1 | 0 }> = ({ uid, u: u0, fid, focus = "sharp", shadow = 1 }) => {
+  const a = useHcAnim();
+  // في الحركة: الماشي يتقدم وتتأرجح ذراعاه، والواقف يتنفس بميل رأس خفيف
+  const u: Use = !a.live ? u0 : u0.pose.legs === "stride"
+    ? { ...u0, x: u0.x + u0.facing * a.t * 20, pose: { ...u0.pose, near: [u0.pose.near[0] + Math.sin(a.t * 5) * 16, u0.pose.near[1]], far: [u0.pose.far[0] - Math.sin(a.t * 5) * 14, u0.pose.far[1]] } }
+    : { ...u0, pose: { ...u0.pose, head: (u0.pose.head ?? 0) + Math.sin(a.t * 1.4 + u0.x * 0.01) * 3 } };
+  return (
   <g>
     {shadow ? (
       <ellipse cx={u.x + shadow * u.s * 30} cy={u.ground + 2} rx={u.s * 36} ry={u.s * 3.2} fill="#000" opacity={0.34} filter={`url(#${uid}-soft)`} />
@@ -422,7 +449,8 @@ const Actor: React.FC<{ uid: string; u: Use; fid: string; focus?: "sharp" | "sof
       <EraFigure uid={uid} id={u.id} turn={u.turn ?? 1} pose={u.pose} prop={u.prop} x={u.x} ground={u.ground} u={unit(u)} facing={u.facing} fid={fid} />
     </g>
   </g>
-);
+  );
+};
 /** ورقة في اليد: حافتها عند اليد وتمتد إلى الأمام */
 const heldCard = (u: Use, text: string, k = 1) => { const h = handOf(u); return <PaperCard x={h[0] + u.facing * 100 * k} y={h[1] - 24 * k} text={text} k={k} />; };
 
@@ -569,12 +597,12 @@ const Scene1: React.FC<SceneProps> = ({ uid, v }) => {
     return (
       <g>
         <TerrainLayer uid={uid} spec={T1} g={g} />
-        {ships.map((ll, i) => { const q = g.at(ll); return <Galley key={i} x={q[0]} y={q[1]} k={0.3 * q[2]} tilt={i ? 4 : -3} flip={i === 1} />; })}
-        {(["salamis", "athens", "aegina"] as HcPlace[]).map((p) => { const q = g.at(HC_PLACES[p].at as LL); return <PlaceLabel key={p} uid={uid} x={q[0]} y={q[1]} text={HC_PLACES[p].ar} size={p === "salamis" ? 60 : 52} />; })}
+        <Reveal k="ships">{ships.map((ll, i) => { const q = g.at(ll); return <Galley key={i} x={q[0]} y={q[1]} k={0.3 * q[2]} tilt={i ? 4 : -3} flip={i === 1} />; })}</Reveal>
+        {(["salamis", "athens", "aegina"] as HcPlace[]).map((p) => { const q = g.at(HC_PLACES[p].at as LL); return <Reveal key={p} k={p}><PlaceLabel uid={uid} x={q[0]} y={q[1]} text={HC_PLACES[p].ar} size={p === "salamis" ? 60 : 52} /></Reveal>; })}
         <Ledge uid={uid} y={850} seed={11} />
-        {[elder, hist, youth].map((u, i) => <Actor key={i} uid={uid} u={u} fid={`f${i}`} shadow={1} />)}
-        {heldCard(elder, "إيجينا", 0.85)}
-        {heldCard(youth, "أثينا", 0.9)}
+        <Reveal k="historian"><Actor uid={uid} u={hist} fid="f1" shadow={1} /></Reveal>
+        <Reveal k="aegina"><Actor uid={uid} u={elder} fid="f0" shadow={1} />{heldCard(elder, "إيجينا", 0.85)}</Reveal>
+        <Reveal k="athens"><Actor uid={uid} u={youth} fid="f2" shadow={1} />{heldCard(youth, "أثينا", 0.9)}</Reveal>
       </g>
     );
   }
@@ -661,15 +689,16 @@ const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
       <g>
         <Landscape uid={uid} light="dusk" hz={hz} seed={22} ground={false} />
         <Headland x0={-60} x1={900} base={hz + 4} peak={hz - 170} seed={6} c="#3E2C4C" />
-        <PlaceName uid={uid} x={420} y={hz - 70} text="إيجينا" size={104} />
+        <Reveal k="aegina"><PlaceName uid={uid} x={420} y={hz - 70} text="إيجينا" size={104} /></Reveal>
         <Water uid={uid} light="dusk" y0={hz} y1={780} seed={23} />
         <path d={`M-40 ${H} L-40 780 Q700 760 1200 772 Q1600 782 1960 770 L1960 ${H} Z`} fill="#4A3530" />
-        <Galley x={1640} y={772} k={1.35} tilt={-5} oarsUp />
+        <Reveal k="ship"><Galley x={1640} y={772} k={1.35} tilt={-5} oarsUp /></Reveal>
         <Hearth uid={uid} x={980} y={900} k={0.9} />
         <Desk x={hh[0] - 20} top={hh[1] + 13} ground={900} w={160} />
-        {[elder, woman, hist].map((u, i) => <Actor key={i} uid={uid} u={u} fid={`f${i}`} shadow={u.x < 980 ? -1 : 1} />)}
+        <Reveal k="aegina"><Actor uid={uid} u={elder} fid="f0" shadow={-1} /><Actor uid={uid} u={woman} fid="f1" shadow={-1} /></Reveal>
+        <Reveal k="historian"><Actor uid={uid} u={hist} fid="f2" shadow={1} /></Reveal>
         <Dust seed={24} n={50} y0={600} y1={900} c={C.ember} />
-        <AeginaFrame y={130} x={900} k={0.85} />
+        <Reveal k="aegina"><AeginaFrame y={130} x={900} k={0.85} /></Reveal>
         <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
       </g>
     );
@@ -709,10 +738,13 @@ const shipsInStrait = (seed: number): LL[] => {
   return out;
 };
 const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
+  const anim = useHcAnim();
   if (v === "a") return <Scene3a uid={uid} />;
   const R = rng(303);
   if (v === "b") {
     const hz = 470;
+    // قبل «اضطراب» الصفوف مستقيمة تقريبًا، وبعدها تميل السفن وتتلخبط في أماكنها (لا مسار ولا سهم)
+    const chaos = 0.12 + 0.88 * anim.cue("disorder");
     const cmd: Use = { id: "greek-commander", pose: PO.command, x: 300, ground: 880, s: 4.2, facing: 1 };
     const rows = [
       { y: 540, k: 0.45, n: 9 }, { y: 600, k: 0.62, n: 7 }, { y: 680, k: 0.85, n: 5 },
@@ -721,16 +753,18 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
       <g>
         <Landscape uid={uid} light="dusk" hz={hz} seed={31} ground={false} />
         <Headland x0={760} x1={2000} base={hz + 8} peak={hz - 150} seed={7} c="#3B2A4E" />
-        <PlaceName uid={uid} x={1420} y={hz - 50} text="سالاميس" size={100} />
+        <Reveal k="salamis"><PlaceName uid={uid} x={1420} y={hz - 50} text="سالاميس" size={100} /></Reveal>
         <Water uid={uid} light="dusk" y0={hz} y1={H} seed={32} />
-        {rows.map((row, j) => Array.from({ length: row.n }, (_, i) => (
-          <Galley key={`${j}-${i}`} x={620 + (i + R() * 0.6) * (1300 / row.n)} y={row.y + (R() - 0.5) * 30} k={row.k} tilt={(R() - 0.5) * 26} flip={R() > 0.5} />
-        )))}
+        <Reveal k="ships">{rows.map((row, j) => Array.from({ length: row.n }, (_, i) => {
+          const x = 620 + (i + R() * 0.6) * (1300 / row.n), y = row.y + (R() - 0.5) * 30 * chaos, tilt = (R() - 0.5) * 26, flip = R() > 0.5;
+          const wob = anim.live ? Math.sin(anim.t * 2.2 + i + j) * 5 * chaos : 0;
+          return <Galley key={`${j}-${i}`} x={x} y={y} k={row.k} tilt={tilt * chaos + wob} flip={flip} />;
+        }))}</Reveal>
         <Dust seed={33} n={80} y0={500} y1={760} c="#F7E6C8" />
         {/* رأس ساحل أتيكا القريب والصخرة */}
         <path d={`M-40 ${H} L-40 520 Q120 480 260 560 Q420 640 560 760 Q640 860 700 ${H} Z`} fill="#2E2130" />
         <path d={`M120 ${H} Q150 900 260 880 Q400 862 520 900 Q560 980 580 ${H} Z`} fill={K.earth} />
-        <Actor uid={uid} u={cmd} fid="f0" shadow={1} />
+        <Reveal k="commander"><Actor uid={uid} u={cmd} fid="f0" shadow={1} /></Reveal>
         <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
       </g>
     );
@@ -779,8 +813,8 @@ const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
     const h = handOf(u), f = handOf(u, true);
     return (
       <g>
-        <PaperCard x={h[0] + 40 * k} y={h[1] - 120 * k} w={250} h={110} text="رواية الخبر" size={42} pin k={k} rot={-3} />
-        <PaperCard x={f[0] - 120 * k} y={f[1] - 20 * k} w={230} h={150} text="تصديقه" size={42} blank k={k} rot={4} />
+        <Reveal k="story"><PaperCard x={h[0] + 40 * k} y={h[1] - 120 * k} w={250} h={110} text="رواية الخبر" size={42} pin k={k} rot={-3} /></Reveal>
+        <Reveal k="belief"><PaperCard x={f[0] - 120 * k} y={f[1] - 20 * k} w={230} h={150} text="تصديقه" size={42} blank k={k} rot={4} /></Reveal>
       </g>
     );
   };
@@ -840,9 +874,9 @@ const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
       </g>
       <Desk x={hh[0] + 20} top={hh[1] + 22} ground={H + 40} w={420} k={1.8} />
       <Lamp uid={uid} x={hh[0] + 260} y={hh[1] + 20} k={1.6} />
-      <Actor uid={uid} u={hist} fid="f0" shadow={0} />
+      <Reveal k="writing"><Actor uid={uid} u={hist} fid="f0" shadow={0} /></Reveal>
       {cards(hist, 1.5)}
-      <MapLens uid={uid} cx={1680} cy={290} r={150} center={[22.75, 37.6]} scale={70000} detail pins={["argos"]} />
+      <Reveal k="argos" scale cx={1680} cy={290}><MapLens uid={uid} cx={1680} cy={290} r={150} center={[22.75, 37.6]} scale={70000} detail pins={["argos"]} /></Reveal>
       <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
     </g>
   );
@@ -904,11 +938,12 @@ const Scene5: React.FC<SceneProps> = ({ uid, v }) => {
         {[170, 420, 670, 1250, 1500, 1750].map((x, i) => <Column key={x} x={x} base={hz + 40} top={300 + (i % 2) * 6} w={18} c="#4A3448" lit={C.sand} />)}
         <path d={`M100 296 H760 M1180 296 H1840`} stroke="#4A3448" strokeWidth={22} />
         {/* الاسم على صخر الجبل فوق عوارض الأعمدة (لا يمر خلفها) */}
-        <PlaceName uid={uid} x={960} y={238} text="برسبوليس" size={96} outline />
+        <Reveal k="persepolis"><PlaceName uid={uid} x={960} y={238} text="برسبوليس" size={96} outline /></Reveal>
         <path d={`M-40 ${hz + 110} H${W + 40} V${H} H-40 Z`} fill="#3E2C2A" />
         <Jars xs={[200, 290]} ground={905} k={0.9} />
-        {[keeper, youth, scribe].map((u, i) => <Actor key={i} uid={uid} u={u} fid={`f${i}`} shadow={1} />)}
-        <Grain a={[a[0] + 52, a[1] + 32]} b={[b[0] - 6, b[1] + 8]} n={7} />
+        <Reveal k="tablets"><Actor uid={uid} u={scribe} fid="f2" shadow={1} /></Reveal>
+        <Reveal k="pour"><Actor uid={uid} u={keeper} fid="f0" shadow={1} /><Actor uid={uid} u={youth} fid="f1" shadow={1} /></Reveal>
+        <Reveal k="grain"><Grain a={[a[0] + 52, a[1] + 32]} b={[b[0] - 6, b[1] + 8]} n={7} /></Reveal>
         <Dust seed={53} n={60} y0={300} y1={800} />
         <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
       </g>
@@ -965,16 +1000,16 @@ const Scene6: React.FC<SceneProps> = ({ uid, v }) => {
     return (
       <g>
         <Landscape uid={uid} light="dawn" hz={hz} seed={63} n={6} spread={34} />
-        <PlaceName uid={uid} x={300} y={hz + 10} text="سارديس" size={82} outline />
-        <PlaceName uid={uid} x={1640} y={hz - 6} text="سوسة" size={68} outline />
+        <Reveal k="sardis"><PlaceName uid={uid} x={300} y={hz + 10} text="سارديس" size={82} outline /></Reveal>
+        <Reveal k="susa"><PlaceName uid={uid} x={1640} y={hz - 6} text="سوسة" size={68} outline /></Reveal>
         <path d="M-40 880 Q960 860 1960 884 L1960 930 Q960 906 -40 926 Z" fill="#7A5C4A" />
         <Dust seed={64} n={70} y0={420} y1={900} />
-        {[merchant, youth].map((u, i) => (
+        <Reveal k="road">{[merchant, youth].map((u, i) => (
           <g key={i}>
             <ellipse cx={u.x - u.s * 70} cy={u.ground + 4} rx={u.s * 64} ry={u.s * 3} fill="#000" opacity={0.3} filter={`url(#${uid}-soft)`} />
             <Actor uid={uid} u={u} fid={`f${i}`} shadow={0} />
           </g>
-        ))}
+        ))}</Reveal>
         <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
       </g>
     );
@@ -997,19 +1032,28 @@ const Scene6: React.FC<SceneProps> = ({ uid, v }) => {
 const SCENES: Record<number, React.FC<SceneProps>> = { 1: Scene1, 2: Scene2, 3: Scene3, 4: Scene4, 5: Scene5, 6: Scene6 };
 const LIGHT: Record<string, Light | "lamp"> = { "4b": "lamp", "4c": "lamp", "6b": "dawn", "6c": "dawn" };
 
+/** جسم اللوحة (بلا وسم المعاينة ولا الترجمة): تستعمله الصورة الثابتة، والمشهد المتحرك داخل الحلقة (HistoryCharsShot) */
+export const HistoryCharsBody: React.FC<{ scene: number; variant: HcVariant; uid: string }> = ({ scene, variant, uid }) => {
+  const Body = SCENES[scene]!;
+  return (
+    <>
+      <Defs uid={uid} light={LIGHT[`${scene}${variant}`] ?? "dusk"} />
+      <Body uid={uid} v={variant} />
+      <Signature />
+    </>
+  );
+};
+
 export type HistoryCharsBoardProps = { scene: number; variant: HcVariant };
 
 export const HistoryCharsBoard: React.FC<HistoryCharsBoardProps> = ({ scene, variant }) => {
   useBrandFonts();
   const def = hcScene(scene);
   const uid = `hc${scene}${variant}`;
-  const Body = SCENES[scene]!;
   return (
     <AbsoluteFill style={{ background: C.night }}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0 }}>
-        <Defs uid={uid} light={LIGHT[`${scene}${variant}`] ?? "dusk"} />
-        <Body uid={uid} v={variant} />
-        <Signature />
+        <HistoryCharsBody scene={scene} variant={variant} uid={uid} />
       </svg>
       <Tag text={`${HC_VARIANT_AR[variant]} · ${HC_STYLE_NAME[variant]} — مشهد ${scene} (024، المشهد ${def.episodeScene})`} corner="tl" />
       <Caption text={def.caption} opacity={1} />

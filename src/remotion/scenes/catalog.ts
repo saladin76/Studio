@@ -24,6 +24,7 @@ import { RahhalaDesk, rahhalaDeskSample, rahhalaDeskSampleEn, rahhalaDeskSeconds
 import { AlleyWorld, alleyWorldSample, alleyWorldSampleEn, alleyWorldSeconds } from "../balislam/world/AlleyWorld";
 import { JazariMachine, jazariMachineSample, jazariMachineSampleEn, jazariMachineSeconds } from "../zubdat/world/JazariMachine";
 import { ReaderNotebook, readerNotebookSample, readerNotebookSampleEn, readerNotebookSeconds } from "../zubdat/notebook/ReaderNotebook";
+import { HistoryCharsShot, historyCharsShotSample, historyCharsShotSampleEn, historyCharsShotSeconds } from "../dafatir/historyChars/HistoryCharsShot";
 import { InkMeaning, inkMeaningSample, inkMeaningSampleEn, inkMeaningSeconds } from "./InkMeaning";
 import { GlowStory, glowStorySample, glowStorySampleEn, glowStorySeconds } from "./GlowStory";
 import { Summary, summarySample, summarySampleEn, summarySeconds } from "./Summary";
@@ -62,6 +63,7 @@ export const sceneCatalog: Entry[] = [
   { id: "alley-world", component: AlleyWorld, sample: alleyWorldSample, sampleEn: alleyWorldSampleEn, seconds: alleyWorldSeconds },
   { id: "jazari-machine", component: JazariMachine, sample: jazariMachineSample, sampleEn: jazariMachineSampleEn, seconds: jazariMachineSeconds },
   { id: "reader-notebook", component: ReaderNotebook, sample: readerNotebookSample, sampleEn: readerNotebookSampleEn, seconds: readerNotebookSeconds },
+  { id: "dafatir-history-characters", component: HistoryCharsShot, sample: historyCharsShotSample, sampleEn: historyCharsShotSampleEn, seconds: historyCharsShotSeconds },
   { id: "ink-meaning", component: InkMeaning, sample: inkMeaningSample, sampleEn: inkMeaningSampleEn, seconds: inkMeaningSeconds },
   { id: "sketch-board", component: SketchBoard, sample: sketchBoardSample, sampleEn: sketchBoardSampleEn, seconds: sketchBoardSeconds },
   { id: "kinetic-text", component: KineticText, sample: kineticTextSample, sampleEn: kineticTextSampleEn, seconds: kineticTextSeconds },

@@ -342,6 +342,54 @@ export const submitVerticalTrialScenes = async (ep: string, share: string, o: { 
   return rec;
 };
 
+/**
+ * D228 «دقيقة متحركة قبل الحلقة كاملة» لـ«التاريخ بالشخصيات» من 024 (قرار المالك ٣٠ نوفمبر): خطة الدقيقة من الكود
+ * (`minutePlan` في src/remotion/dafatir/historyChars/shots.ts: أول جمل المشاهد الستة بنصها حرفًا، كل مشهد بالنموذج الذي
+ * اختاره المالك)، مهمة «trial» واحدة 1080p أفقية على الويندوز، بلا صوت (لا صوت للحلقة بعد، ولا توليد ولا مفاتيح)
+ * والترجمة على الشاشة بتوقيت مقدَّر. لا تُكتب الخطة في مجلد الحلقة، ولا تدخل الحزمة ولا السجل الموقّع ولا previews؛
+ * سجلها في outDir وحده (`worker-trial-collect --out` نفسه). البوابات كلها قبل الإرسال: المحرر (D234)، واعتماد القوالب
+ * (D228: القالب ولقطاته «معتمد من المالك»)، والآيات الصامتة، والشخصيات؛ ويعيد العامل فحصها في قلب الرندر.
+ */
+export const submitHistoryMinute = async (share: string, o: { tag: string; outDir: string; log?: (m: string) => void }) => {
+  const log = o.log ?? (() => {});
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(o.tag) || o.tag.length > 40) throw new Error("وسم التجربة: حروف لاتينية صغيرة وأرقام وشرطات.");
+  const { minutePlan } = await import("../../remotion/dafatir/historyChars/shots");
+  const { HC_EPISODE } = await import("../../remotion/dafatir/historyChars/boards");
+  if (loadChannel().id !== "dafatir-alzaman") throw new Error("الدقيقة التجريبية لـ«دفاتر الزمن»: npx bal -c dafatir-alzaman …");
+  const ep = HC_EPISODE.slice(0, 3);
+  const scriptPath = await resolveScriptPath(ep);
+  await assertEditorPassed(scriptPath);
+  const plan = minutePlan();
+  assertTemplatesApproved(plan);
+  assertNoSilentQuoteScenes(plan);
+  assertCharacterPolicy(plan);
+  const channel = loadChannel().id;
+  const episodeFolder = path.basename(path.dirname(scriptPath));
+  const commit = await assertCommitMatchesWorkingTree(projectRoot, channel, episodeFolder);
+  await mkdir(o.outDir, { recursive: true });
+  const rec: TrialRecord = existsSync(trialRecordFile(o.outDir)) ? JSON.parse(await readFile(trialRecordFile(o.outDir), "utf8"))
+    : { tag: o.tag, episode: episodeFolder, channel, commit, submittedAt: new Date().toISOString(), jobs: [], submitted: {} };
+  if (rec.tag !== o.tag || rec.episode !== episodeFolder || rec.channel !== channel) throw new Error(`مجلد التجربة ${o.outDir} لتجربة أخرى (${rec.channel} ${rec.episode} ${rec.tag}).`);
+  // لقطة وسائط الحلقة لهذه الخطة: بلا صوت ولا مؤثرات ولا تلاوة (لا يُولَّد شيء ولا يُنسخ صوت مدفوع)
+  const media = await prepareRenderMedia(ep, plan, { requireApprovedQuran: false });
+  if (Object.keys(media.voice).length) throw new Error("الدقيقة التجريبية صامتة: لقطة الوسائط فيها صوت غير متوقع.");
+  const mediaRel = await publishSnapshot(share, media);
+  const render: RenderSpec = { orientation: "landscape", quality: "preview", scope: { all: true }, scenePreview: false, timingMode: "estimated" };
+  const b: Base = { channel, episodeFolder, commit, purpose: "trial", trial: o.tag, createdAt: new Date().toISOString() };
+  const sha = planSha256(plan);
+  const job = validateJobV2({
+    ...baseFields(b), id: idFor(b, "trial", "minute", { c: commit, sha, base: media.base, render }), kind: "trial", media: mediaRel, render,
+    expected: { durationSec: secondsOf(plan, media), ...sizeFor("preview", "landscape") },
+    inputs: { planSha256: sha, plan, media, narrationGain: {} },
+  });
+  const fresh = await enqueue(share, job);
+  rec.submitted[job.id] = job;
+  if (!rec.jobs.some((j) => j.id === job.id)) rec.jobs.push({ id: job.id, kind: job.kind });
+  await writeFile(trialRecordFile(o.outDir), JSON.stringify(rec, null, 1) + "\n");
+  log(`${fresh ? "أُرسلت" : "موجودة من قبل"}: ${job.id} (${job.expected.durationSec} ث، 1920×1080، صامتة بترجمة على الشاشة)`);
+  return rec;
+};
+
 export type TrialRow = {
   id: string; kind: string; sceneId?: string; status: "queued" | "running" | "done" | "failed" | "missing"; progress?: JobProgress | null;
   error?: string; startedAt?: string; finishedAt?: string; wallSec?: number; bundleSec?: number; renderSec?: number; finalizeSec?: number;

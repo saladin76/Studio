@@ -1,6 +1,6 @@
 /**
  * ستوري بورد «التاريخ بالشخصيات» لحلقات التاريخ العام في «دفاتر الزمن» (D256، قاعدة D228):
- * - ٣ نماذج إخراج × ٦ مشاهد من 024 «فارس واليونان» بكلام الراوي حرفًا (من السكريبت نفسه)، «مقترح» فلا تصل إلى الإنتاج.
+ * - ٣ نماذج إخراج × ٦ مشاهد من 024 «فارس واليونان» بكلام الراوي حرفًا (من السكريبت نفسه)؛ وقالب الإنتاج بنماذج المالك وحدها.
  * - الشخصيات بأسلوب «أ» في النماذج الثلاثة (قرار المالك)، معلنة بإعلان D249 وتمر بـcharacterPolicyIssues، ولا ذكر لمن
  *   لا يُصوَّر في كلام المشاهد.
  * - مشاهد حقيقية لا صفحات دفتر: لا Page ولا Spine ولا PageStack في اللوحة.
@@ -23,6 +23,7 @@ const { characterPolicyIssues, characterSpecIssues, episodeSacredMentions } = aw
 const { assertTemplatesApproved, loadApprovals, PROPOSED } = await import("../src/plan/templateApproval");
 const { registryTemplateKeys } = await import("../src/plan/templateRegistryKeys");
 const { STORYBOARD_SETS, buildStillsJob, validateStillsJob } = await import("../src/render/worker/stillsProtocol");
+const { HC_SHOTS, hcShotVariantName } = await import("../src/remotion/dafatir/historyChars/shots");
 
 const root = path.resolve(__dirname, "..");
 const code = (f: string) => readFileSync(path.join(root, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
@@ -125,25 +126,30 @@ describe("«التاريخ بالشخصيات»: اللوحة", () => {
   });
 });
 
-describe("«التاريخ بالشخصيات»: لا تصل إلى الإنتاج", () => {
-  it("مسجَّلة «مقترح» بالنماذج نفسها، ولا اعتماد قبل اختيار المالك", () => {
+describe("«التاريخ بالشخصيات»: قالب الإنتاج بنماذج المالك وحدها", () => {
+  it("اللقطات نماذج المالك وحدها (١أ، ٢ب، ٣ب، ٤ج، ٥ب، ٦ب) مسجَّلة، والبوابة لا تمرر إلا ما ضغط المالك اعتماده", () => {
     const a = loadApprovals();
+    const picks = ["مشهد-1-نموذج-أ", "مشهد-2-نموذج-ب", "مشهد-3-نموذج-ب", "مشهد-4-نموذج-ج", "مشهد-5-نموذج-ب", "مشهد-6-نموذج-ب"];
+    expect(HC_SHOTS.map(hcShotVariantName)).toEqual(picks);
     const t = a.templates["dafatir-history-characters"];
-    expect(t?.status).toBe(PROPOSED);
     expect(t?.channel).toBe("dafatir-alzaman"); // owner-pin-ok: قناة الستوري بورد من الكود
     expect(t?.storyboard).toBe(HC_FOLDER);
-    expect(t?.approval).toBeUndefined();
+    expect(t?.variants).toEqual(picks);
+    const keys = registryTemplateKeys().filter((k) => k.startsWith("dafatir-history-characters"));
+    expect(keys).toEqual(["dafatir-history-characters", ...HC_SHOTS.map((x) => `dafatir-history-characters/${x.id}`)].sort());
+    for (const k of keys) {
+      const e = a.templates[k]!;
+      expect(e, k).toBeDefined();
+      // الاعتماد بزر المالك وحده (approveTemplate): «معتمد من المالك» بسجل كامل، أو «مقترح» بلا سجل
+      if (e.status === PROPOSED) expect(e.approval).toBeUndefined();
+      else expect(e.approval?.by).toBe("المالك");
+    }
     for (const scene of [1, 2, 3, 4, 5, 6]) {
       const e = a.templates[`storyboard:${HC_FOLDER}/مشهد-${scene}`];
-      expect(e?.status).toBe(PROPOSED);
       expect(e?.variants).toEqual(HC_BOARDS.filter((b) => b.scene === scene).map(hcVariantName));
-      expect(e?.approval).toBeUndefined();
+      if (e?.approval) expect(e.approval.variant).toBe(picks[scene - 1]);
     }
-    const p = { chapters: [{ scenes: [{ id: "s1", template: "dafatir-history-characters", props: {} }] }] } as never;
-    expect(() => assertTemplatesApproved(p)).toThrow(/dafatir-history-characters \(مقترح\)/);
-    expect(registryTemplateKeys().some((k) => /history-characters|historyChars/.test(k))).toBe(false);
-    expect(readFileSync(path.join(root, "src/remotion/scenes/catalog.ts"), "utf8")).not.toMatch(/HistoryCharsBoard|historyChars/);
-    expect(readFileSync(path.join(root, "src/plan/templates.ts"), "utf8")).not.toMatch(/history-characters|historyChars/);
+    expect(readFileSync(path.join(root, "src/remotion/scenes/catalog.ts"), "utf8")).toMatch(/id: "dafatir-history-characters", component: HistoryCharsShot/);
   });
 
   it("Root يسجّل كل لوحة صورةً ثابتة، ومهمة stills للمجموعة (١٨ صورة)", () => {

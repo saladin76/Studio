@@ -37,6 +37,8 @@ export const COMPOSITION_FIELDS: Record<string, CompositionFields> = {
   "jazari-machine": { shot: [], layout: ["shot"] },
   // دفتر القارئ: كل لقطة (نموذج من الستوري بورد) تكوين
   "reader-notebook": { shot: [], layout: ["shot"] },
+  // التاريخ بالشخصيات: كل لقطة (نموذج من الستوري بورد) تكوين
+  "dafatir-history-characters": { shot: [], layout: ["shot"] },
 };
 
 /**
