@@ -33,7 +33,7 @@ const Defs: React.FC<{ id: string }> = ({ id }) => (
   <defs>
     <filter id={`${id}-soft`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation={26} /></filter>
     <filter id={`${id}-dof`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation={3.2} /></filter>
-    <filter id={`${id}-far`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation={1.6} /></filter>
+    <filter id={`${id}-far`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation={2.6} /></filter>
     <filter id={`${id}-shadow`} x="-20%" y="-20%" width="140%" height="160%">
       <feDropShadow dx={0} dy={14} stdDeviation={14} floodColor="#2A1A0A" floodOpacity={0.38} />
     </filter>
@@ -229,8 +229,7 @@ const placeA = (s: RealScene, id: string): React.ReactNode => {
           <Rug cx={960} cy={760} w={300} h={210} k={0.72} />
           <Beams id={id} xs={[330, 650, 970, 1290]} y0={70} drop={720} />
           <Marked x={960} y={470} size={104} text={L.q!} mark={s.idea} />
-          <Txt x={420} y={520} size={34} fill={C.alert}>{L.stop!}</Txt>
-          <line x1={480} x2={640} y1={508} y2={480} stroke={C.alert} strokeWidth={4} strokeDasharray="10 10" />
+          <Txt x={960} y={350} size={40} fill={C.alert}>{L.stop!}</Txt>
         </g>
       );
     case 2: {
@@ -280,8 +279,8 @@ const placeA = (s: RealScene, id: string): React.ReactNode => {
           <Beams id={id} xs={[560, 760]} y0={0} drop={900} w={110} slant={-120} />
           <BookCard x={760} y={470} s={s} k={0.95} rot={-3} id={id} />
           {/* ثلاثة قناديل بأسماء المحطات، الأول مضاء */}
-          {[{ x: 300, lit: true, t: L.m1! }, { x: 520, lit: false, t: L.m2! }, { x: 1080, lit: false, t: L.m3! }].map((m, k) => (
-            <g key={k}><Lamp x={m.x} y={120} len={110 + (k % 2) * 40} lit={m.lit} id={id} /><Plaque x={m.x} y={340 + (k % 2) * 40} text={m.t} size={32} mark={k === 0} /></g>
+          {[{ x: 1090, lit: true, t: L.m1! }, { x: 520, lit: false, t: L.m2! }, { x: 300, lit: false, t: L.m3! }].map((m, k) => (
+            <g key={k}><Lamp x={m.x} y={120} len={110 + (k % 2) * 40} lit={m.lit} id={id} /><Plaque x={m.x} y={340 + (k % 2) * 40} text={m.t} size={32} /></g>
           ))}
           <Marked x={420} y={560} size={64} text={L.three!} mark={s.idea} />
           <Plaque x={1180} y={860} text={L.said!} size={28} />
@@ -533,12 +532,12 @@ const deskTop = (s: RealScene, id: string): React.ReactNode => {
   </>);
   if (s.scene === 3) return top(<>
     <BookCard x={1500} y={420} s={s} k={1.05} rot={6} id={id} />
-    <Marked x={760} y={190} size={70} text={L.three!} mark={s.idea} fill={C.paper} />
+    <Marked x={760} y={190} size={70} text={L.three!} mark={s.idea} />
     {[{ x: 1060, t: L.m1! }, { x: 760, t: L.m2! }, { x: 460, t: L.m3! }].map((m, k) => (
       <Sticky key={k} x={m.x} y={420} w={260} h={220} rot={[-3, 2, -1][k]} text={m.t} size={50} id={id} fill={k === 0 ? "#FFFFFF" : "#F4F4F1"} />
     ))}
     <g transform="translate(980 700) rotate(-2)"><rect x={-200} y={-46} width={400} height={84} rx={6} fill={C.ink} filter={`url(#${id}-shadow)`} /><Txt x={0} y={14} size={36} fill={C.paper}>{L.said!}</Txt></g>
-    <g transform="translate(520 710) rotate(2)"><rect x={-220} y={-46} width={440} height={84} rx={6} fill={C.hl} filter={`url(#${id}-shadow)`} /><Txt x={0} y={14} size={34}>{L.ours!}</Txt></g>
+    <g transform="translate(520 710) rotate(2)"><rect x={-220} y={-46} width={440} height={84} rx={6} fill={C.paper} stroke={C.hl} strokeWidth={8} filter={`url(#${id}-shadow)`} /><Txt x={0} y={14} size={34}>{L.ours!}</Txt></g>
   </>);
   // المشهد ٥: بطاقة الحديث على المكتب، ولا شيء متحرك قربها
   return top(<>
@@ -571,7 +570,18 @@ const deskThreeQuarter = (s: RealScene, id: string): React.ReactNode => {
       <rect x={0} y={back - 12} width={W} height={14} fill="#7C5A3A" />
       <polygon points={`0,${back} ${W},${back} ${W},${H} 0,${H}`} fill="#B98A5E" />
       {seams.map((X, k) => { const a = proj(X, 5), b = proj(X, 1.1); return <line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgba(92,56,26,0.28)" strokeWidth={2.5} />; })}
-      {[1.4, 1.9, 2.6, 3.6].map((z, k) => <line key={`g${k}`} x1={0} x2={W} y1={proj(0, z).y + 18} y2={proj(0, z).y + 24} stroke="rgba(92,56,26,0.12)" strokeWidth={2} />)}
+      {seams.map((X, k) => [0.3, 0.55, 0.8].map((f, j) => { const xx = X + 800 * f, a = proj(xx, 5), b = proj(xx + (j - 1) * 60, 1.1); return <path key={`w${k}-${j}`} d={`M${a.x} ${a.y} Q${(a.x + b.x) / 2 + (j - 1) * 14} ${(a.y + b.y) / 2} ${b.x} ${b.y}`} stroke="rgba(92,56,26,0.12)" strokeWidth={1.4} fill="none" />; }))}
+      {/* على الحافة الخلفية: كتب واقفة ومصباح مكتب (بعيدة، بعمق ميدان) */}
+      <g filter={`url(#${id}-far)`}>
+        <g transform={`translate(${proj(-2700, 4.6).x} ${proj(-2700, 4.6).y})`}>
+          {[0, 1, 2, 3, 4].map((k) => <rect key={k} x={k * 30} y={-130 + (k % 2) * 14} width={26} height={130 - (k % 2) * 14} fill={["#1A1A1A", "#D8D1C4", "#4A453E", "#F2EEE6", "#7A7268"][k]} />)}
+        </g>
+        <g transform={`translate(${proj(2400, 4.7).x} ${proj(2400, 4.7).y})`}>
+          <ellipse cx={0} cy={0} rx={50} ry={10} fill={C.ink} />
+          <path d="M0 0 L-30 -110 L30 -170" stroke={C.ink} strokeWidth={9} fill="none" strokeLinecap="round" />
+          <path d="M10 -190 L70 -150 L40 -120 Z" fill={C.ink} />
+        </g>
+      </g>
       <rect x={0} y={back} width={W} height={120} fill="#3A2410" opacity={0.18} />
     </g>
   );
@@ -602,31 +612,36 @@ const deskThreeQuarter = (s: RealScene, id: string): React.ReactNode => {
       <Txt x={proj(-700, 2.3).x} y={proj(-700, 2.3).y + 90} size={44} fill={C.paper}>{L.cross!}</Txt>
     </>;
   } else if (s.scene === 4) {
+    const letter = proj(0, 2.1), phone = proj(1500, 2.5), papers = proj(-1650, 2.7);
     items = <>
-      <OnDesk X={-1500} z={3.2} id={id} rot={8}>
+      <g transform="translate(560 150) rotate(-2)">
+        <rect x={-300} y={-62} width={600} height={124} fill={C.paper} filter={`url(#${id}-shadow)`} />
+        <circle cx={0} cy={-46} r={9} fill={C.alert} />
+        <Txt x={0} y={20} size={46}>{L.q!}</Txt>
+      </g>
+      <OnDesk X={-1650} z={2.7} id={id} rot={8}>
         {[0, 1, 2].map((k) => <rect key={k} x={-200 + k * 26} y={-140 + k * 18} width={400} height={280} fill={k === 2 ? C.paper : "#EEEAE2"} filter={`url(#${id}-shadow)`} />)}
         {[0, 1, 2, 3].map((k) => <line key={k} x1={-120} x2={180} y1={-60 + k * 40} y2={-60 + k * 40} stroke={C.grey} strokeWidth={6} />)}
       </OnDesk>
-      <OnDesk X={1450} z={2.6} id={id} rot={-12}>
+      <OnDesk X={1500} z={2.5} id={id} rot={-12}>
         <rect x={-90} y={-170} width={180} height={340} rx={26} fill={C.ink} filter={`url(#${id}-shadow)`} />
         <rect x={-74} y={-146} width={148} height={292} rx={14} fill="#F4F4F1" />
         <circle cx={0} cy={-40} r={30} fill={C.alert} opacity={0.9} />
       </OnDesk>
-      <OnDesk X={0} z={2.0} id={id} rot={-2}>
+      {[1, 2].map((k) => <path key={k} d={`M${phone.x - 70 - k * 18} ${phone.y - 70 - k * 14} q-14 30 0 60 M${phone.x + 70 + k * 18} ${phone.y - 70 - k * 14} q14 30 0 60`} stroke={C.ink} strokeWidth={4} fill="none" opacity={0.6} />)}
+      <OnDesk X={0} z={2.1} id={id} rot={-2}>
         <rect x={-300} y={-200} width={600} height={400} rx={6} fill={C.paper} filter={`url(#${id}-shadow)`} />
         {[0, 1, 2, 3, 4].map((k) => <line key={k} x1={-220} x2={220 - (k % 2) * 60} y1={-110 + k * 48} y2={-110 + k * 48} stroke="#BDB5A7" strokeWidth={8} strokeLinecap="round" />)}
         <circle cx={0} cy={150} r={46} fill="#7D2A20" /><circle cx={0} cy={150} r={30} fill="none" stroke="#5A1D16" strokeWidth={5} />
       </OnDesk>
-      <Txt x={proj(0, 2.0).x} y={proj(0, 2.0).y - 150} size={50} fill={C.ink}>{L.speaks!}</Txt>
-      <path d={`M${proj(220, 2.0).x} ${proj(0, 2.0).y - 40} C1350 ${proj(0, 2.0).y - 120} 1440 ${proj(0, 2.6).y - 160} ${proj(1450, 2.6).x - 40} ${proj(1450, 2.6).y - 110}`} stroke={C.ink} strokeWidth={5} fill="none" strokeDasharray="14 12" />
-      <path d={`M${proj(-220, 2.0).x} ${proj(0, 2.0).y - 40} C570 ${proj(0, 2.0).y - 120} 520 ${proj(0, 3.2).y - 120} ${proj(-1500, 3.2).x + 60} ${proj(-1500, 3.2).y - 70}`} stroke={C.ink} strokeWidth={5} fill="none" strokeDasharray="14 12" />
-      <Marked x={proj(1450, 2.6).x} y={proj(1450, 2.6).y - 180} size={54} text={L.right!} />
-      <Marked x={proj(-1500, 3.2).x + 40} y={proj(-1500, 3.2).y - 130} size={54} text={L.left!} />
-      <Marked x={960} y={proj(0, 2.0).y + 120} size={60} text={L.turn!} mark={s.idea} fill={C.paper} />
-      <g transform={`translate(1560 ${back + 60}) rotate(3)`}>
-        <rect x={-230} y={-60} width={460} height={120} fill={C.paper} filter={`url(#${id}-shadow)`} />
-        <Txt x={0} y={16} size={34}>{L.q!}</Txt>
-      </g>
+      <Txt x={letter.x} y={letter.y + 150} size={50}>{L.speaks!}</Txt>
+      <path d={`M${letter.x + 200} ${letter.y - 40} C${letter.x + 380} ${letter.y - 160} ${phone.x - 260} ${phone.y - 200} ${phone.x - 90} ${phone.y - 150}`} stroke={C.ink} strokeWidth={5} fill="none" strokeDasharray="14 12" />
+      <path d={`M${phone.x - 118} ${phone.y - 170} L${phone.x - 88} ${phone.y - 150} L${phone.x - 122} ${phone.y - 134}`} stroke={C.ink} strokeWidth={5} fill="none" strokeLinecap="round" />
+      <path d={`M${letter.x - 200} ${letter.y - 40} C${letter.x - 380} ${letter.y - 160} ${papers.x + 260} ${papers.y - 200} ${papers.x + 110} ${papers.y - 140}`} stroke={C.ink} strokeWidth={5} fill="none" strokeDasharray="14 12" />
+      <path d={`M${papers.x + 138} ${papers.y - 162} L${papers.x + 108} ${papers.y - 140} L${papers.x + 142} ${papers.y - 124}`} stroke={C.ink} strokeWidth={5} fill="none" strokeLinecap="round" />
+      <Marked x={phone.x} y={phone.y - 220} size={56} text={L.right!} />
+      <Marked x={papers.x + 40} y={papers.y - 200} size={56} text={L.left!} />
+      <Marked x={letter.x} y={letter.y - 230} size={72} text={L.turn!} mark={s.idea} />
     </>;
   } else {
     // المشهد ٦: الكتاب مفتوح، وكارت الحلقة الدائرية، والورقة اللاصقة «إنها حوار»
