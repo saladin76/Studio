@@ -21,6 +21,7 @@ import { INK_MODERN_BOARDS, inkBoardFileName, inkBoardVariantName } from "../../
 import { CHAR_BOARDS, CHAR_EPISODE, CHAR_FOLDER, charFileName, charVariantName } from "../../remotion/balislam/characters/boards";
 import { FL_BOARDS, FL_EPISODE, FL_FOLDER, flFileName, flVariantName } from "../../remotion/dafatir/characters/boards";
 import { HC_BOARDS, HC_EPISODE, HC_FOLDER, hcFileName, hcVariantName } from "../../remotion/dafatir/historyChars/boards";
+import { FP_BOARDS, FP_EPISODE, FP_FOLDER, fpFileName, fpVariantName } from "../../remotion/dafatir/figureSheet/boards";
 import { git, headCommit } from "./git";
 import { ensureQueue, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
 
@@ -118,6 +119,19 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: HC_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: hcFileName(b),
       scene: b.scene, variant: hcVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // لوحة النِّسَب والأزياء لشخصيات «دفاتر الزمن» (قرار المالك ٣٠ نوفمبر): ٣ صور (رجل يوناني، رجل فارسي، امرأة)
+  // تُعتمد قبل تغيير مشاهد «التاريخ بالشخصيات»
+  "dafatir-figure-proportions": {
+    channel: "dafatir-alzaman",
+    episode: FP_EPISODE,
+    folder: FP_FOLDER,
+    width: 1920,
+    height: 1080,
+    boards: FP_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: fpFileName(b),
+      scene: b.scene, variant: fpVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
 };

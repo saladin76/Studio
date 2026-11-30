@@ -96,7 +96,17 @@ describe("«التاريخ بالشخصيات»: اللوحة", () => {
       const names = def.places.filter((p) => html.includes(HC_PLACES[p].ar));
       expect(names.length, s.id).toBeGreaterThan(0);
       expect(html, s.id).not.toMatch(/NaN|Infinity/);
+      // لا اسم مكان لم يذكره الراوي في المشهد (مشهد ٢ بلا «أثينا»)
+      for (const p of Object.keys(HC_PLACES) as (keyof typeof HC_PLACES)[]) if (!def.narration.includes(HC_PLACES[p].ar)) expect(html, `${s.id} ${p}`).not.toContain(`>${HC_PLACES[p].ar}<`);
     }
+  });
+
+  it("الجبال كتل بضوء وظل لا قمم مسننة، والسفن بدن بلا مجاديف ممدودة، والأنهار رفيعة باهتة", () => {
+    const src = code(BOARD);
+    expect(src).not.toMatch(/buildPeaks|faces:/);
+    expect(src).toMatch(/buildMassifs/);
+    expect(src).not.toMatch(/Array\.from\(\{ length: 1[0-9] \}, \(_, i\) => \{ const ox/);
+    expect(src).toMatch(/strokeWidth=\{1\.6\} fill="none" strokeLinecap="round" opacity=\{0\.45\}/);
   });
 });
 
