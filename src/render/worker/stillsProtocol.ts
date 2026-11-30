@@ -310,10 +310,11 @@ export const stillsWorker = () => workerName();
 export const findStillsDone = async (share: string, setId: string, commit?: string): Promise<string | null> => {
   const done = queuePaths(share).done;
   if (!existsSync(done)) return null;
-  const prefix = `stills-${setId}-${commit ? commit.slice(0, 8) + "-" : ""}`;
+  // المعرّف بالضبط stills-<المجموعة>-<commit8>-<بصمة8>: «endings-balislam» لا تلتقط «endings-balislam-shorts» (D276)
+  const exact = new RegExp(`^stills-${setId}-${commit ? commit.slice(0, 8) : "[0-9a-f]{8}"}-[0-9a-f]{8}$`);
   const rows: { id: string; at: string }[] = [];
   for (const id of await readdir(done)) {
-    if (!id.startsWith(prefix)) continue;
+    if (!exact.test(id)) continue;
     try { rows.push({ id, at: (JSON.parse(await readFile(path.join(done, id, "result.json"), "utf8")) as StillsResult).finishedAt }); } catch { /* ناقصة */ }
   }
   rows.sort((a, b) => b.at.localeCompare(a.at));

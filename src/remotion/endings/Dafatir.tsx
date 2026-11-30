@@ -93,7 +93,7 @@ const Closing: React.FC<{ v: EndVariant }> = ({ v }) => {
     <AbsoluteFill style={{ background: C.dusk }}>
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
         <path d={pagesPath(70, 50, 1780, 990)} fill={C.parch} stroke={C.sand} strokeWidth={8} />
-        <Hourglass cx={960} y={70} h={940} w={60} />
+        <Hourglass cx={960} y={450} h={570} w={44} />
         <Ribbon x={1640} y={40} w={64} h={260} />
       </svg>
       <EndSlots variant="a" video={{ stroke: C.inkSoft, fill: C.page, fillOpacity: 1, radius: 4, width: 3, shadow: "drop-shadow(0 8px 14px rgba(43,30,20,0.25))" }} sub={{ stroke: C.inkSoft, fill: C.page, fillOpacity: 1, radius: 0, width: 3, shadow: "drop-shadow(0 8px 14px rgba(43,30,20,0.25))" }} />
@@ -163,7 +163,7 @@ const Reminder: React.FC<{ v: EndVariant }> = ({ v }) => (
               <circle cx={56} cy={56} r={52} fill={C.page} stroke={C.brown} strokeWidth={5} />
               <g transform="translate(16 16)"><Logo size={80} /></g>
             </svg>
-            <div style={{ marginRight: -10, padding: "0 30px", height: 70, borderRadius: "0 35px 35px 0", background: C.brown, color: C.parch, fontFamily: A, fontWeight: 700, fontSize: 44, display: "flex", alignItems: "center" }}>{SUBSCRIBE_WORD}</div>
+            <div style={{ marginRight: -10, padding: "0 30px", height: 70, borderRadius: "35px 0 0 35px", background: C.brown, color: C.parch, fontFamily: A, fontWeight: 700, fontSize: 44, display: "flex", alignItems: "center" }}>{SUBSCRIBE_WORD}</div>
           </div>
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: 16, background: C.dusk, borderRadius: 56, padding: "8px 30px 8px 22px", ...RTL }}>
@@ -188,7 +188,7 @@ const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
     ) : v === "b" ? (
       <>
         <circle cx={75} cy={66} r={62} fill={C.dusk} />
-        <g transform="translate(25 14)"><LogoMark size={100} colors={logo} mark={MARK} tile={false} /></g>
+        <g transform="translate(35 26)"><LogoMark size={80} colors={logo} mark={MARK} tile={false} /></g>
         <rect x={14} y={108} width={122} height={38} rx={6} fill={C.red} />
         <text x={75} y={136} textAnchor="middle" fontFamily={A} fontWeight={700} fontSize={28} fill={C.light}>{SUBSCRIBE_WORD}</text>
       </>
@@ -196,7 +196,7 @@ const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
       <>
         <path d="M38 40 H112 V146 L75 122 L38 146 Z" fill={C.red} />
         <circle cx={75} cy={40} r={36} fill={C.dusk} />
-        <g transform="translate(47 12)"><LogoMark size={56} colors={logo} mark={MARK} tile={false} /></g>
+        <g transform="translate(53 18)"><LogoMark size={44} colors={logo} mark={MARK} tile={false} /></g>
         <text x={75} y={108} textAnchor="middle" fontFamily={A} fontWeight={700} fontSize={26} fill={C.light}>{SUBSCRIBE_WORD}</text>
       </>
     )}

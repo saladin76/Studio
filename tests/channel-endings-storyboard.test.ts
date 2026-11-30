@@ -15,7 +15,7 @@ import { CLOSING_TEXT } from "../src/remotion/endings/kit";
 import { findTraces } from "../src/package/traces";
 import { assertTemplatesApproved, loadApprovals, PROPOSED } from "../src/plan/templateApproval";
 import { registryTemplateKeys } from "../src/plan/templateRegistryKeys";
-import { STILLS_MAX, STORYBOARD_SETS, buildStillsJob, collectStills, completeStillsJob } from "../src/render/worker/stillsProtocol";
+import { STILLS_MAX, STORYBOARD_SETS, buildStillsJob, collectStills, completeStillsJob, findStillsDone } from "../src/render/worker/stillsProtocol";
 import { queuePaths, validateEnvelope } from "../src/render/worker/protocol";
 import { listStoryboards } from "../src/studio/storyboards";
 
@@ -137,6 +137,8 @@ describe("D276: لوحات «نهايات القنوات»", () => {
       await completeStillsJob(share, job, rendered, { commit: COMMIT, worker: "test", startedAt: "x", finishedAt: "2026-12-01T01:00:00Z", logTail: "" });
       await collectStills(share, job.id, out);
     }
+    // «endings-balislam» لا يلتقط نتيجة «endings-balislam-shorts» أو «-mark» الأحدث منه
+    for (const e of [1, 2, 4] as const) expect(await findStillsDone(share, endSetId("balislam", e))).toBe(buildStillsJob(endSetId("balislam", e), COMMIT).id);
     const m = JSON.parse(readFileSync(path.join(out, "storyboard.json"), "utf8"));
     expect(m.elements).toBe(true);
     expect(m.variants.map((v: { variant: string }) => v.variant)).toEqual(

@@ -32,8 +32,8 @@ const ShortCard: React.FC<{ v: EndVariant }> = ({ v }) => {
   if (v === "a") return (
     <AbsoluteFill style={{ background: C.paper }}>
       <svg width={1080} height={1920} style={{ position: "absolute", inset: 0 }}>
-        <path d={archPath(150, 330, 720, 1000)} fill={C.cream} stroke={C.copper} strokeWidth={10} />
-        <path d={archPath(200, 390, 620, 940)} fill="none" stroke={C.gold} strokeWidth={4} opacity={0.8} />
+        <path d={archPath(150, 330, 720, 1620)} fill={C.cream} stroke={C.copper} strokeWidth={10} />
+        <path d={archPath(200, 390, 620, 1560)} fill="none" stroke={C.gold} strokeWidth={4} opacity={0.8} />
       </svg>
       <ShortSafe gap={70}>
         <div style={{ marginTop: 120 }}><LogoMark size={220} colors={warmLogo} /></div>
@@ -109,6 +109,7 @@ const Closing: React.FC<{ v: EndVariant }> = ({ v }) => {
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
         <defs><radialGradient id="bal-door" cx="0.5" cy="0.55" r="0.6"><stop offset="0" stopColor={C.gold} stopOpacity={0.35} /><stop offset="1" stopColor={C.gold} stopOpacity={0} /></radialGradient></defs>
         <path d={archPath(470, 60, 804, 590)} fill="url(#bal-door)" stroke={C.copper} strokeWidth={8} />
+        <path d="M400 650 H1344" stroke={C.copper} strokeWidth={6} strokeLinecap="round" />
       </svg>
       <EndSlots variant="c" video={{ stroke: C.copper, fill: C.cream, fillOpacity: 1, radius: 16, width: 4 }} sub={{ stroke: C.copper, fill: C.cream, fillOpacity: 1, radius: 0, width: 4 }} />
       <Box {...t} gap={26}>
@@ -137,7 +138,7 @@ const Reminder: React.FC<{ v: EndVariant }> = ({ v }) => (
       {v === "a" ? (
         <div style={{ display: "flex", alignItems: "center", ...RTL }}>
           <LogoMark size={104} colors={warmLogo} />
-          <div style={{ marginRight: -18, paddingRight: 34, paddingLeft: 30, height: 76, borderRadius: "0 38px 38px 0", background: C.copper, color: C.cream, fontFamily: H, fontWeight: 700, fontSize: 46, display: "flex", alignItems: "center", boxShadow: "0 8px 22px rgba(46,58,42,0.18)" }}>{SUBSCRIBE_WORD}</div>
+          <div style={{ marginRight: -18, paddingRight: 34, paddingLeft: 30, height: 76, borderRadius: "38px 0 0 38px", background: C.copper, color: C.cream, fontFamily: H, fontWeight: 700, fontSize: 46, display: "flex", alignItems: "center", boxShadow: "0 8px 22px rgba(46,58,42,0.18)" }}>{SUBSCRIBE_WORD}</div>
         </div>
       ) : v === "b" ? (
         <div style={{ display: "flex", alignItems: "center", gap: 18, ...RTL }}>
@@ -150,7 +151,7 @@ const Reminder: React.FC<{ v: EndVariant }> = ({ v }) => (
         </div>
       ) : (
         <svg width={300} height={112} viewBox="0 0 300 112">
-          <path d="M30 108 V60 A120 52 0 0 1 270 60 V108" fill={C.cream} fillOpacity={0.9} stroke={C.copper} strokeWidth={5} />
+          <path d="M30 106 V60 A120 52 0 0 1 270 60 V106 Z" fill={C.cream} fillOpacity={0.9} stroke={C.copper} strokeWidth={5} strokeLinejoin="round" />
           <text x={150} y={94} textAnchor="middle" fontFamily={H} fontWeight={700} fontSize={46} fill={C.ink}>{SUBSCRIBE_WORD}</text>
           <polygon points="143,14 143,34 160,24" fill={C.gold} />
         </svg>

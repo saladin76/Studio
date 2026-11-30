@@ -151,8 +151,8 @@ const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
   <svg width={150} height={150} viewBox="0 0 150 150">
     {v === "a" ? (
       <>
-        <rect x={5} y={5} width={122} height={122} rx={28} fill={C.white} stroke={C.ink} strokeWidth={5} />
-        <g transform="translate(6 6)"><Logo size={120} tile={false} /></g>
+        <g transform="translate(5 5)"><Logo size={122} /></g>
+        <rect x={5} y={5} width={122} height={122} rx={28} fill="none" stroke={C.ink} strokeWidth={5} />
         <PlusBadge cx={118} cy={118} r={26} fill={C.ink} ink={C.white} ring={C.white} />
       </>
     ) : v === "b" ? (
