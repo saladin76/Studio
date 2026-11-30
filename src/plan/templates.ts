@@ -1,4 +1,5 @@
 import { lightingHelp } from "./lighting";
+import { HC_SHOTS, hcShotVariantName } from "../remotion/dafatir/historyChars/shots";
 import { INK_SHOTS } from "../remotion/zubdat/shots";
 import { HZ_META } from "../remotion/dafatir/horizon/meta";
 import { SHOTS } from "../remotion/illus/shots";
@@ -525,6 +526,23 @@ export const templateDefs: TemplateDef[] = [
       ...[...new Set(Object.values(NOTEBOOK_SHOTS).flatMap((s) => s.fields))].map((key): FieldDef => /Word$/.test(key)
         ? { key, label: NOTEBOOK_FIELD_LABELS[key] ?? key, type: "text", ui: "anchor", match: "prefix", slot: NOTEBOOK_FIELD_LABELS[key] ?? key }
         : { key, label: NOTEBOOK_FIELD_LABELS[key] ?? key, type: "text", ...(/Words$/.test(key) || ["items", "notes", "path", "work", "steps", "question", "book"].includes(key) ? { help: "مفصولة بـ |، وكل كلمة منطوقة في جملة المشهد («كلمة#2» للورود الثاني)" } : {}) }),
+    ],
+  },
+  {
+    // «التاريخ بالشخصيات» (D256/D259) بقاعدة D228: لقطة لكل نموذج اعتمده المالك من ستوري بورد «دفاتر-التاريخ-بالشخصيات»
+    // (templates/approvals.json: dafatir-history-characters/<اللقطة>)؛ الأرض الحقيقية والضوء والعمق والشخصيات بلا ملامح
+    // بسبعة رؤوس وأزياء عصرها، وكل عنصر يظهر لحظة نطق كلمته. لحلقات التاريخ العام وحدها (لا نبي ولا صحابي…، D249/D253).
+    id: "dafatir-history-characters",
+    nameAr: "التاريخ بالشخصيات",
+    useAr: "دفاتر الزمن (التاريخ العام): مشهد حقيقي في مكانه — الأرض بمنظور مائل أو المكان بالضوء والعمق أو لقطة قريبة بعدسة خريطة — والشخصيات بلا ملامح بأزياء عصرها؛ الأسماء والأماكن والأشياء تظهر لحظة نطقها",
+    summaryAr: "التاريخ بالشخصيات: المكان الحقيقي والناس بأزياء عصرهم، وكل شيء عند كلمته.",
+    shots: Object.fromEntries(HC_SHOTS.map((x) => [x.id, { title: `مشهد ${x.scene} ${hcShotVariantName(x).split("-").slice(2).join(" ")}`, fields: [] }])),
+    shotFields: [],
+    implemented: true,
+    baseSeconds: 8,
+    minSeconds: 4,
+    fields: [
+      { key: "shot", label: "اللقطة", type: "select", ui: "shot", options: HC_SHOTS.map((x) => ({ value: x.id, label: hcShotVariantName(x) })) },
     ],
   },
   {

@@ -22,6 +22,7 @@ import { RahhalaDesk } from "../dafatir/world/RahhalaDesk";
 import { AlleyWorld } from "../balislam/world/AlleyWorld";
 import { JazariMachine } from "../zubdat/world/JazariMachine";
 import { ReaderNotebook } from "../zubdat/notebook/ReaderNotebook";
+import { HistoryCharsShot } from "../dafatir/historyChars/HistoryCharsShot";
 import { InkMeaning } from "./InkMeaning";
 import { SketchBoard } from "./SketchBoard";
 import { BoardStory } from "./BoardStory";
@@ -159,6 +160,8 @@ const SceneTemplate: React.FC<{ scene: PlanScene } & Common> = ({ scene, themeId
       return <JazariMachine {...base} {...p} />;
     case "reader-notebook":
       return <ReaderNotebook {...base} {...p} />;
+    case "dafatir-history-characters":
+      return <HistoryCharsShot {...base} shot={p.shot} />;
     case "ink-meaning":
       return <InkMeaning {...base} {...p} />;
     case "sketch-board":

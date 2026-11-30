@@ -7,6 +7,11 @@
  */
 export const channelSamples: Record<string, Record<string, Record<string, unknown>>> = {
   "dafatir-alzaman": {
+    // «التاريخ بالشخصيات» (D256/D259، بنماذج المالك D228): خليج سالاميس الحقيقي والروايتان، بمحتوى القناة نفسها (024)
+    "dafatir-history-characters": {
+      shot: "s1-a",
+      narration: "حين أراد هيرودوت أن يحكي كيف بدأ القتال في سالاميس، وجد للضربة الأولى روايتين.",
+    },
     // «مكتب الرحّالة» (D194): الطريق من الكوفة إلى بغداد على خريطة رقّ، بمحتوى القناة نفسها
     "rahhala-desk": {
       shot: "map",

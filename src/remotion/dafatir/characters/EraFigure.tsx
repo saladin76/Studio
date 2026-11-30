@@ -139,7 +139,9 @@ export const EraFigure: React.FC<{ id: CostumeId; turn?: number; pose?: EraPose;
   })();
 
   // ── الذراعان (العضد والساعد منفصلان، لتغطي لفّة المرأة العضد ويخرج الساعد أمامها) ──
-  const arms = { near: armPts(shoulderOf(g, up, "near"), pose.near), far: armPts(shoulderOf(g, up, "far"), pose.far) };
+  // في الثلاثة أرباع: الذراع البعيدة المتدلية تنزوي خلف الجذع (لا تتدلى خارجه كأن الجسد أمامي)
+  const farA: readonly [number, number] = t > 0 && Math.abs(pose.far[0]) < 20 ? [pose.far[0] + 16 * t, pose.far[1]] : pose.far;
+  const arms = { near: armPts(shoulderOf(g, up, "near"), pose.near), far: armPts(shoulderOf(g, up, "far"), farA) };
   const long = c.tunic.sleeves === "long";
   const armColor = (far: boolean) => (far ? dark(tunic, 0.12) : tunic);
   const upperArm = (which: "near" | "far") => {
@@ -210,10 +212,14 @@ export const EraFigure: React.FC<{ id: CostumeId; turn?: number; pose?: EraPose;
   })();
   const kandys = c.mantle?.kind === "kandys" ? (() => {
     const bottom = sit ? -2.4 : -1.95;
+    // أمامي: على الكتفين بعرضهما. ثلاثة أرباع: يلتف مع الجسد، فطرفه القريب يختفي خلف الكتف القريب، والبعيد يبرز خلف الظهر
+    const nearTop = nw(S) + 0.16 - 0.3 * t, nearBot = nw(S) + 0.48 - 0.62 * t;
+    const farTop = fw(S) - 0.22 - 0.12 * t, farBot = fw(S) - 0.6 - 0.3 * t;
     return (
       <g>
-        <path d={`M${f(fw(S) - 0.22)} ${SHY + 0.02 + up} L${f(nw(S) + 0.16)} ${SHY + 0.02 + up} C${f(nw(S) + 0.32)} ${-4 + up} ${f(nw(S) + 0.42)} -3 ${f(nw(S) + 0.48)} ${bottom} L${f(fw(S) - 0.6)} ${bottom} C${f(fw(S) - 0.55)} -3 ${f(fw(S) - 0.42)} ${-4 + up} ${f(fw(S) - 0.22)} ${SHY + 0.02 + up} Z`} fill={col(c.mantle.color)} {...ink} />
-        <path d={`M${f(fw(S) - 0.6)} ${bottom} L${f(nw(S) + 0.48)} ${bottom}`} stroke={col(c.mantle.trim)} strokeWidth={0.07} />
+        <path d={`M${f(farTop)} ${SHY + 0.02 + up} L${f(nearTop)} ${SHY + 0.02 + up} C${f(nearTop + 0.16)} ${-4 + up} ${f(nearBot - 0.06)} -3 ${f(nearBot)} ${bottom} L${f(farBot)} ${bottom} C${f(farBot + 0.05)} -3 ${f(farTop - 0.2)} ${-4 + up} ${f(farTop)} ${SHY + 0.02 + up} Z`} fill={col(c.mantle.color)} {...ink} />
+        <path d={`M${f(farBot)} ${bottom} L${f(nearBot)} ${bottom}`} stroke={col(c.mantle.trim)} strokeWidth={0.07} />
+        {t > 0 ? <path d={`M${f(farTop - 0.05)} ${SHY + 0.2 + up} C${f(farTop - 0.25)} ${-4 + up} ${f(farBot + 0.1)} -3 ${f(farBot + 0.12)} ${bottom + 0.05}`} stroke={dark(col(c.mantle.color), 0.3)} strokeWidth={0.03} fill="none" /> : null}
       </g>
     );
   })() : null;
@@ -253,9 +259,10 @@ export const EraFigure: React.FC<{ id: CostumeId; turn?: number; pose?: EraPose;
       case "felt-cap": return (
         <g>
           {/* قلنسوة لبّاد لينة تغطي الرأس والأذنين والرقبة؛ في الثلاثة أرباع تبرز خلف الرأس وتميل قمتها للأمام */}
-          <path d={`M${f(hx - 0.5 - 0.12 * t)} -5.72 C${f(hx - 0.6 - 0.14 * t)} -6.6 ${f(hx - 0.48 - 0.06 * t)} -7.22 ${f(hx + 0.04 + 0.14 * t)} -7.34 C${f(hx + 0.38)} -7.28 ${f(hx + 0.52)} -6.9 ${f(hx + 0.48)} -5.72 Z`} fill={hc} {...ink} />
+          <path d={`M${f(hx - 0.5 - 0.22 * t)} -5.72 C${f(hx - 0.62 - 0.26 * t)} -6.6 ${f(hx - 0.48 - 0.16 * t)} -7.22 ${f(hx + 0.04 + 0.2 * t)} -7.34 C${f(hx + 0.38 + 0.06 * t)} -7.28 ${f(hx + 0.52 - 0.04 * t)} -6.9 ${f(hx + 0.48 - 0.06 * t)} -5.72 Z`} fill={hc} {...ink} />
+          {t > 0 ? <path d={`M${f(hx - 0.3)} -7.1 C${f(hx - 0.62)} -6.8 ${f(hx - 0.66)} -6.2 ${f(hx - 0.58)} -5.8`} stroke={dark(hc, 0.3)} strokeWidth={0.03} fill="none" /> : null}
           <path d={`M${f(hx - 0.3)} -7.0 Q${f(hx)} -7.12 ${f(hx + 0.3)} -7.0`} stroke={dark(hc, 0.3)} strokeWidth={0.03} fill="none" />
-          {face(0.27 * (1 - 0.15 * t), 0.36, -6.42, 0.05 * t)}
+          {face(0.27 * (1 - 0.22 * t), 0.36, -6.42, 0.1 * t)}
           {beard}
         </g>
       );

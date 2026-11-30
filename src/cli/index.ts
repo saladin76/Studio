@@ -1207,6 +1207,18 @@ program
   });
 
 program
+  .command("worker-trial-history-minute")
+  .description("D228: الدقيقة التجريبية لـ«التاريخ بالشخصيات» من 024 على الويندوز (صامتة بترجمة على الشاشة)؛ لا تدخل الحزمة ولا السجل، والماك لا يرندر")
+  .requiredOption("--share <path>", "المجلد المشترك على الماك، مثل /Volumes/bal-share")
+  .requiredOption("--tag <tag>", "وسم التجربة، مثل dafatir-024-minute")
+  .requiredOption("--out <dir>", "مجلد التجربة على الماك (سجلها ونسخة المراجعة)")
+  .action(async (opts: { share: string; tag: string; out: string }) => {
+    const { submitHistoryMinute } = await import("../render/worker/macJobs");
+    const r = await submitHistoryMinute(path.resolve(opts.share), { tag: opts.tag, outDir: path.resolve(opts.out), log: (m) => console.log(m) });
+    console.log(`الدقيقة ${r.tag}: ${r.jobs.length} مهمة بالـcommit ${r.commit.slice(0, 8)}. للقراءة: bal worker-trial-collect --share ${opts.share} --out ${opts.out}`);
+  });
+
+program
   .command("worker-trial-collect")
   .description("D232: نتائج التجربة وأوقاتها بعد التحقق (البصمة والصيغة والأبعاد والمدة والأثر)؛ ينسخ نسخ المراجعة 1080p وحدها")
   .requiredOption("--share <path>", "المجلد المشترك على الماك")
