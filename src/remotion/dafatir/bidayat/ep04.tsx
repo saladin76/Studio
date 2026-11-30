@@ -276,10 +276,11 @@ const FiveSlots = reverent((q) => {
   const shine = S === 1 ? bounce(t, k.at("القرآن"), k.at("القرآن") + 1.0) : S === 2 ? bounce(t, k.at("القرآن"), k.at("القرآن") + 1.2) : 0;
   const label = k.on(0, "قوم");
   const qm = k.on(2, "كيف");
-  const arrow = k.draw(2, "أثر", 1.0);
-  const tab = k.on(2, "إسناده", 0.6);
-  const halt = k.on(2, "فنقف", 0.6);
-  const cam = k.cam(NEUTRAL, [[0, "خمسة", { cx: 1365, cy: 520, s: 1.25 }, 1.0], [2, "كيف", { cx: 1365, cy: 460, s: 1.2 }, 1.0], [2, "فنقف", NEUTRAL, 1.2]]);
+  // رد المحرر ٣٠ نوفمبر (تمديد c1-s18): «وأما كيف نشأت… في إسناد الأثر الوارد فيه. ولهذا نقف…» — الكلمات نفسها بلفظها الجديد
+  const arrow = k.draw(2, "الأثر", 1.0);
+  const tab = k.on(2, "إسناد", 0.6);
+  const halt = k.on(2, "نقف", 0.6);
+  const cam = k.cam(NEUTRAL, [[0, "خمسة", { cx: 1365, cy: 520, s: 1.25 }, 1.0], [2, "كيف", { cx: 1365, cy: 460, s: 1.2 }, 1.0], [2, "نقف", NEUTRAL, 1.2]]);
   return (
     <Leaf q={q} id="b4fs" cam={cam}
       R={<g>
