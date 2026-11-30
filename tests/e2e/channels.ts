@@ -4,6 +4,8 @@
  * verse as a silent written citation (D68/D100, and in every channel since D237 cancelled the D35 recitation gate:
  * no recitation asked or accepted, the verse scene is approved like any other); «دفاتر الزمن» has its own tone map per
  * scene. The `"recitation"` mode stays for a channel that opts back into `verse.recitation: "required"` (none today).
+ * «بالإسلام»'s fixture names `style: kinetic` (النص الحركي, approved): the channel's first style «alley» (حكايات الحارة) is
+ * rejected for it since D267, and the render gate (D228, `assertTemplatesApproved`) refuses it — the fixture follows the gate.
  */
 export type ChannelCase = {
   channel: string;
