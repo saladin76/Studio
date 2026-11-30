@@ -1230,13 +1230,38 @@ program
 
 program
   .command("worker-trial-history-minute")
-  .description("D228: الدقيقة التجريبية لـ«التاريخ بالشخصيات» من 024 على الويندوز (صامتة بترجمة على الشاشة)؛ لا تدخل الحزمة ولا السجل، والماك لا يرندر")
+  .description("D228: الدقيقة التجريبية لـ«التاريخ بالشخصيات» من 024 على الويندوز (صامتة بترجمة، أو بصوت الراوي للتجربة بـ --voice، D271)؛ لا تدخل الحزمة ولا السجل ولا مخزن الجمل، والماك لا يرندر")
   .requiredOption("--share <path>", "المجلد المشترك على الماك، مثل /Volumes/bal-share")
   .requiredOption("--tag <tag>", "وسم التجربة، مثل dafatir-024-minute")
   .requiredOption("--out <dir>", "مجلد التجربة على الماك (سجلها ونسخة المراجعة)")
-  .action(async (opts: { share: string; tag: string; out: string }) => {
+  .option("--voice", "D271: بصوت الراوي لجمل الدقيقة وحدها (تجربة مرة واحدة بإذن المالك؛ لا تدخل الحلقة ولا مخزن الجمل). بلا --confirm-credits يطبع التكلفة فقط")
+  .option("--confirm-credits <n>", "D271: تأكيد رصيد التوليد حرفًا كما طبعه التقدير (بدونه لا طلب صوت واحد)")
+  .action(async (opts: { share: string; tag: string; out: string; voice?: boolean; confirmCredits?: string }) => {
     const { submitHistoryMinute } = await import("../render/worker/macJobs");
-    const r = await submitHistoryMinute(path.resolve(opts.share), { tag: opts.tag, outDir: path.resolve(opts.out), log: (m) => console.log(m) });
+    if (opts.voice) {
+      const V = await import("../render/worker/historyMinuteVoice");
+      const { minutePlan } = await import("../remotion/dafatir/historyChars/shots");
+      const { HC_EPISODE } = await import("../remotion/dafatir/historyChars/boards");
+      const { resolveScriptPath } = await import("../script/episodes");
+      const { assertEditorPassed } = await import("../studio/scriptPipelineStore");
+      const scriptPath = await resolveScriptPath(HC_EPISODE.slice(0, 3));
+      await assertEditorPassed(scriptPath);
+      const out = path.resolve(opts.out);
+      V.assertTrialOutside(out, path.dirname(scriptPath));
+      const plan = minutePlan();
+      const est = V.estimateMinuteVoice(plan, await V.loadSendCtx(scriptPath), (await V.readMinuteVoice(out))?.takes ?? {});
+      console.log(`صوت الدقيقة (${est.model}، نبرة ${est.tone}): ${est.rows.length} جملة، الناقص ${est.pending.length} — ${est.chars} حرفًا ≈ ${est.credits} رصيد.`);
+      for (const r of est.pending) console.log(`  ${r.key} (${r.chars}): ${r.body}`);
+      if (est.pending.length) {
+        if (opts.confirmCredits === undefined) { console.log(`لم يُرسل شيء. للتوليد ثم الإرسال: أعد الأمر نفسه مع --confirm-credits ${est.credits}`); return; }
+        const { elevenLabsFromEnv } = await import("../voice/elevenlabs");
+        const client = elevenLabsFromEnv();
+        if (!client) throw new Error("مفاتيح ElevenLabs غير موجودة في .env (ELEVENLABS_API_KEY وصوت الراوي).");
+        await V.generateMinuteVoice(plan, { outDir: out, episodeDir: path.dirname(scriptPath), ctx: await V.loadSendCtx(scriptPath), client,
+          confirmCredits: Number(opts.confirmCredits), log: (m) => console.log(m) });
+      }
+    }
+    const r = await submitHistoryMinute(path.resolve(opts.share), { tag: opts.tag, outDir: path.resolve(opts.out), voice: opts.voice, log: (m) => console.log(m) });
     console.log(`الدقيقة ${r.tag}: ${r.jobs.length} مهمة بالـcommit ${r.commit.slice(0, 8)}. للقراءة: bal worker-trial-collect --share ${opts.share} --out ${opts.out}`);
   });
 

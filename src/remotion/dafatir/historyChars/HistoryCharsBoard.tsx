@@ -428,18 +428,41 @@ const Tablet: React.FC<{ x: number; y: number; k: number; rot?: number }> = ({ x
 };
 
 // ───────────────────────── الشخصيات ─────────────────────────
-/** الشخصية في المشهد: زيّ حضارتها، ووضعيتها، ومقياسها (s ≈ ارتفاع الشخصية ÷ ١٠٠ بكسل؛ الرأس = s × ١٤) */
-type Use = { id: CostumeId; pose: EraPose; prop?: EraProp; x: number; ground: number; s: number; facing: 1 | -1; turn?: number };
+/**
+ * الشخصية في المشهد: زيّ حضارتها، ووضعيتها، ومقياسها (s ≈ ارتفاع الشخصية ÷ ١٠٠ بكسل؛ الرأس = s × ١٤).
+ * gest: كلمة الإيماءة (مفتاح cue): الشخصية حاضرة من أول إطار بذراعين مسترخيتين (rest، وإلا متدليتان)، وعند كلمتها
+ * تنتقل ذراعاها بنعومة إلى الوضعية (رفع الورقة، الإشارة، الصب) — فلا ثانية فارغة، ولا إيماءة قبل كلمتها.
+ */
+type Use = { id: CostumeId; pose: EraPose; prop?: EraProp; x: number; ground: number; s: number; facing: 1 | -1; turn?: number; rest?: EraPose; gest?: string;
+  /** كلمة الكتابة: بعدها تتحرك اليد الكاتبة حركة كتابة قصيرة متصلة */ writes?: string };
 const PO = ERA_POSES;
 const unit = (u: Use) => u.s * 14;
 const handOf = (u: Use, far = false): Pt => eraHand(u.id, u.turn ?? 1, u.pose, u.x, u.ground, unit(u), u.facing, far ? "far" : "near");
+const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+const smoothStep = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+/** الوضعية الحية: الإيماءة عند كلمتها، وتأرجح خفيف دائم للذراعين والرأس (تنفس)، والماشي يتقدم وتتأرجح ذراعاه */
+const liveUse = (u0: Use, a: ReturnType<typeof useHcAnim>): Use => {
+  if (!a.live) return u0;
+  const target = u0.pose;
+  const rest: EraPose = u0.rest ?? { ...target, near: [8, 6], far: [-6, 6], head: 0 };
+  const g = u0.gest ? smoothStep(a.cue(u0.gest)) : 1;
+  const mix = (r: readonly [number, number], q: readonly [number, number]): [number, number] => [lerp(r[0], q[0], g), lerp(r[1], q[1], g)];
+  const ph = u0.x * 0.013;
+  let near = mix(rest.near, target.near), far = mix(rest.far, target.far);
+  const head = lerp(rest.head ?? 0, target.head ?? 0, g);
+  if (target.legs === "stride") {
+    near = [near[0] + Math.sin(a.t * 5) * 16, near[1] + 6 + Math.sin(a.t * 5 + 0.6) * 6];
+    far = [far[0] - Math.sin(a.t * 5) * 14, far[1] + 6 - Math.sin(a.t * 5 + 0.6) * 6];
+    return { ...u0, x: u0.x + u0.facing * a.t * 20, pose: { ...target, near, far, head } };
+  }
+  near = [near[0] + Math.sin(a.t * 1.15 + ph) * 3, near[1] + Math.sin(a.t * 1.6 + ph) * 4];
+  if (u0.writes) { const w = a.cue(u0.writes); near = [near[0] + w * Math.sin(a.t * 7.5) * 4, near[1] + w * Math.sin(a.t * 3.7) * 5]; }
+  far = [far[0] + Math.sin(a.t * 1.05 + ph + 1.3) * 2.5, far[1] + Math.sin(a.t * 1.45 + ph + 0.7) * 3.5];
+  return { ...u0, pose: { ...target, near, far, head: head + Math.sin(a.t * 1.4 + u0.x * 0.01) * 3 } };
+};
 /** الشخصية بنِسَب سبعة رؤوس وزيّ حضارتها في ضوء المشهد، وظلها على الأرض بعيدًا عن جهة الضوء */
 const Actor: React.FC<{ uid: string; u: Use; fid: string; focus?: "sharp" | "soft" | "far"; shadow?: 1 | -1 | 0 }> = ({ uid, u: u0, fid, focus = "sharp", shadow = 1 }) => {
-  const a = useHcAnim();
-  // في الحركة: الماشي يتقدم وتتأرجح ذراعاه، والواقف يتنفس بميل رأس خفيف
-  const u: Use = !a.live ? u0 : u0.pose.legs === "stride"
-    ? { ...u0, x: u0.x + u0.facing * a.t * 20, pose: { ...u0.pose, near: [u0.pose.near[0] + Math.sin(a.t * 5) * 16, u0.pose.near[1]], far: [u0.pose.far[0] - Math.sin(a.t * 5) * 14, u0.pose.far[1]] } }
-    : { ...u0, pose: { ...u0.pose, head: (u0.pose.head ?? 0) + Math.sin(a.t * 1.4 + u0.x * 0.01) * 3 } };
+  const u = liveUse(u0, useHcAnim());
   return (
   <g>
     {shadow ? (
@@ -451,8 +474,48 @@ const Actor: React.FC<{ uid: string; u: Use; fid: string; focus?: "sharp" | "sof
   </g>
   );
 };
-/** ورقة في اليد: حافتها عند اليد وتمتد إلى الأمام */
-const heldCard = (u: Use, text: string, k = 1) => { const h = handOf(u); return <PaperCard x={h[0] + u.facing * 100 * k} y={h[1] - 24 * k} text={text} k={k} />; };
+/** ورقة في اليد: حافتها عند اليد وتمتد إلى الأمام، ترتفع مع اليد عند كلمتها وتبقى داخل الإطار */
+const HeldCard: React.FC<{ u: Use; text: string; k?: number; above?: boolean }> = ({ u: u0, text, k = 1, above }) => {
+  const a = useHcAnim();
+  const u = liveUse(u0, a);
+  const h = handOf(u);
+  const p = u0.gest ? smoothStep(a.cue(u0.gest) * 1.25 - 0.25) : 1;
+  if (p <= 0) return null;
+  const w = 220 * k, hh = 110 * k;
+  // above: الورقة فوق اليد المرفوعة مائلة إلى الخارج (لا تغطي أسماء الأماكن في وسط الأرض)
+  const x0 = above ? h[0] - u.facing * 40 * k : h[0] + u.facing * 100 * k, y0 = above ? h[1] - 82 * k : h[1] - 24 * k;
+  const x = Math.min(W - w / 2 - 30, Math.max(w / 2 + 30, x0)), y = Math.max(hh / 2 + 30, y0);
+  return <g opacity={p}><PaperCard x={x} y={y} text={text} k={k} /></g>;
+};
+const heldCard = (u: Use, text: string, k = 1, above = false) => <HeldCard u={u} text={text} k={k} above={above} />;
+/** الماشي بظله الطويل أمامه (ضوء الفجر من خلفه)، يتقدم من أول إطار */
+const Walker: React.FC<{ uid: string; u: Use; fid: string }> = ({ uid, u: u0, fid }) => {
+  const u = liveUse(u0, useHcAnim());
+  return (
+    <g>
+      <ellipse cx={u.x - u.s * 70} cy={u.ground + 4} rx={u.s * 64} ry={u.s * 3} fill="#000" opacity={0.3} filter={`url(#${uid}-soft)`} />
+      <Actor uid={uid} u={u0} fid={fid} shadow={0} />
+    </g>
+  );
+};
+/** المشهد ٤: «رواية الخبر» عند اليد الكاتبة، و«تصديقه» فوق الكف المفتوحة — كل منهما عند كلمته، وداخل الإطار كله دائمًا
+ *  (بهامش يتسع لاقتراب الكاميرا ٦٪)، ويتبعان اليدين الحيتين */
+const SAFE_X = 110, SAFE_TOP = 70, SAFE_BOTTOM = H * (1 - 0.22) - 20;
+const inFrame = (x: number, y: number, w: number, h: number): Pt =>
+  [Math.min(W - SAFE_X - w / 2, Math.max(SAFE_X + w / 2, x)), Math.min(SAFE_BOTTOM - h / 2, Math.max(SAFE_TOP + h / 2, y))];
+const ArgosCards: React.FC<{ u: Use; k: number }> = ({ u: u0, k }) => {
+  const u = liveUse(u0, useHcAnim());
+  const h = handOf(u), f = handOf(u, true);
+  const story = inFrame(h[0] + 40 * k, h[1] - 120 * k, 250 * k, 110 * k);
+  // فوق الكف المفتوحة (لا إلى جانبها، فلا تخرج من يسار الإطار في اللقطة القريبة)
+  const belief = inFrame(f[0] + 10 * k, f[1] - 120 * k, 230 * k, 150 * k);
+  return (
+    <g>
+      <Reveal k="story"><PaperCard x={story[0]} y={story[1]} w={250} h={110} text="رواية الخبر" size={42} pin k={k} rot={-3} /></Reveal>
+      <Reveal k="belief"><PaperCard x={belief[0]} y={belief[1]} w={230} h={150} text="تصديقه" size={42} blank k={k} rot={4} /></Reveal>
+    </g>
+  );
+};
 
 /** طرف الأرض القريب الذي تقف عليه الشخصيات (صخر أو تراب) */
 const Ledge: React.FC<{ uid: string; y: number; seed: number; x0?: number; x1?: number; tone?: string }> = ({ uid, y, seed, x0 = -40, x1 = W + 40, tone = K.earth }) => {
@@ -590,9 +653,10 @@ const T1: TerrainSpec = {
 const Scene1: React.FC<SceneProps> = ({ uid, v }) => {
   const g = useTerrain(T1, 101);
   if (v === "a") {
-    const elder: Use = { id: "greek-elder", pose: PO.raise, x: 170, ground: 930, s: 3.6, facing: 1 };
-    const hist: Use = { id: "greek-historian", pose: PO.holdScroll, prop: "scroll", x: 960, ground: 930, s: 3.4, facing: 1 };
-    const youth: Use = { id: "greek-youth", pose: PO.raise, x: 1720, ground: 930, s: 3.6, facing: -1 };
+    // أكبر لتُقرأ على الجوال (طلب المالك ٣٠ نوفمبر)، وحاضرون من أول إطار؛ كل ورقة ترتفع مع يد صاحبها عند اسم مدينته
+    const elder: Use = { id: "greek-elder", pose: PO.raise, x: 210, ground: 940, s: 5.2, facing: 1, gest: "aegina" };
+    const hist: Use = { id: "greek-historian", pose: PO.holdScroll, prop: "scroll", x: 960, ground: 940, s: 5, facing: 1 };
+    const youth: Use = { id: "greek-youth", pose: PO.raise, x: 1710, ground: 940, s: 5.2, facing: -1, gest: "athens" };
     const ships: LL[] = [[23.572, 37.946], [23.586, 37.938]];
     return (
       <g>
@@ -600,9 +664,9 @@ const Scene1: React.FC<SceneProps> = ({ uid, v }) => {
         <Reveal k="ships">{ships.map((ll, i) => { const q = g.at(ll); return <Galley key={i} x={q[0]} y={q[1]} k={0.3 * q[2]} tilt={i ? 4 : -3} flip={i === 1} />; })}</Reveal>
         {(["salamis", "athens", "aegina"] as HcPlace[]).map((p) => { const q = g.at(HC_PLACES[p].at as LL); return <Reveal key={p} k={p}><PlaceLabel uid={uid} x={q[0]} y={q[1]} text={HC_PLACES[p].ar} size={p === "salamis" ? 60 : 52} /></Reveal>; })}
         <Ledge uid={uid} y={850} seed={11} />
-        <Reveal k="historian"><Actor uid={uid} u={hist} fid="f1" shadow={1} /></Reveal>
-        <Reveal k="aegina"><Actor uid={uid} u={elder} fid="f0" shadow={1} />{heldCard(elder, "إيجينا", 0.85)}</Reveal>
-        <Reveal k="athens"><Actor uid={uid} u={youth} fid="f2" shadow={1} />{heldCard(youth, "أثينا", 0.9)}</Reveal>
+        <Actor uid={uid} u={hist} fid="f1" shadow={1} />
+        <Actor uid={uid} u={elder} fid="f0" shadow={1} />{heldCard(elder, "إيجينا", 1, true)}
+        <Actor uid={uid} u={youth} fid="f2" shadow={1} />{heldCard(youth, "أثينا", 1, true)}
       </g>
     );
   }
@@ -681,9 +745,10 @@ const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
   }
   if (v === "b") {
     const hz = 540;
-    const elder: Use = { id: "greek-elder", pose: PO.point, x: 470, ground: 900, s: 4, facing: 1 };
-    const woman: Use = { id: "greek-woman", pose: PO.gesture, x: 760, ground: 900, s: 4, facing: 1 };
-    const hist: Use = { id: "greek-historian", pose: PO.write, x: 1240, ground: 900, s: 4, facing: -1 };
+    // حاضرون من أول إطار: المرأة تشرح بيدها عند «إيجينا»، والكبير يشير عند «سفينة»، والمؤرخ يكتب عند «فينقل»
+    const elder: Use = { id: "greek-elder", pose: PO.point, x: 470, ground: 900, s: 4, facing: 1, gest: "ship" };
+    const woman: Use = { id: "greek-woman", pose: PO.gesture, x: 760, ground: 900, s: 4, facing: 1, gest: "aegina" };
+    const hist: Use = { id: "greek-historian", pose: PO.write, x: 1240, ground: 900, s: 4, facing: -1, writes: "historian" };
     const hh = handOf(hist);
     return (
       <g>
@@ -695,8 +760,8 @@ const Scene2: React.FC<SceneProps> = ({ uid, v }) => {
         <Reveal k="ship"><Galley x={1640} y={772} k={1.35} tilt={-5} oarsUp /></Reveal>
         <Hearth uid={uid} x={980} y={900} k={0.9} />
         <Desk x={hh[0] - 20} top={hh[1] + 13} ground={900} w={160} />
-        <Reveal k="aegina"><Actor uid={uid} u={elder} fid="f0" shadow={-1} /><Actor uid={uid} u={woman} fid="f1" shadow={-1} /></Reveal>
-        <Reveal k="historian"><Actor uid={uid} u={hist} fid="f2" shadow={1} /></Reveal>
+        <Actor uid={uid} u={elder} fid="f0" shadow={-1} /><Actor uid={uid} u={woman} fid="f1" shadow={-1} />
+        <Actor uid={uid} u={hist} fid="f2" shadow={1} />
         <Dust seed={24} n={50} y0={600} y1={900} c={C.ember} />
         <Reveal k="aegina"><AeginaFrame y={130} x={900} k={0.85} /></Reveal>
         <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
@@ -737,6 +802,38 @@ const shipsInStrait = (seed: number): LL[] => {
   }
   return out;
 };
+/**
+ * سفن المضيق (٣ب): قبل «اضطراب» صفوف شبه منتظمة تتأرجح على الموج؛ ومعه فوضى حقيقية (طلب المالك ٣٠ نوفمبر): كل سفينة
+ * تميل بزاوية مختلفة، وبعضها يستدير حول نفسه (يضيق بدنها ثم ينقلب اتجاهها)، وتتزاحم نحو وسط الماء الضيق فتتراكب، وتتأرجح
+ * أشد — بلا سهم ولا مسار. ترتيب الرسم بالعمق في كل إطار (الأقرب فوق).
+ */
+const StraitShips: React.FC<{ rows: { y: number; k: number; n: number }[]; chaos: number }> = ({ rows, chaos }) => {
+  const a = useHcAnim();
+  const R = rng(303);
+  const ships = rows.flatMap((row, j) => Array.from({ length: row.n }, (_, i) => {
+    const x0 = 620 + (i + 0.3 + R() * 0.4) * (1300 / row.n), y0 = row.y + (R() - 0.5) * 10;
+    const tiltT = (R() - 0.5) * 64, flip = R() > 0.5, turns = R() < 0.45, turnBy = 0.6 + R() * 0.9, ph = R() * 6.28, crowd = 0.35 + R() * 0.35;
+    return { j, i, x0, y0, k0: row.k, tiltT, flip, turns, turnBy, ph, crowd };
+  }));
+  const t = a.live ? a.t : 0;
+  const c = Math.max(0, Math.min(1, (chaos - 0.12) / 0.88));
+  const placed = ships.map((sh) => {
+    // التزاحم نحو وسط المضيق الضيق، وانجراف يتسع مع الاضطراب
+    const cx = 1220, cy = 620;
+    const x = sh.x0 + (cx - sh.x0) * sh.crowd * c + Math.sin(t * 0.9 + sh.ph) * (6 + 34 * c);
+    const y = sh.y0 + (cy - sh.y0) * sh.crowd * 0.6 * c + Math.sin(t * 1.3 + sh.ph * 1.7) * (3 + 16 * c);
+    const k = sh.k0 * (1 + (y - sh.y0) / 420);
+    const tilt = sh.tiltT * c + Math.sin(t * 2.1 + sh.ph) * (2 + 9 * c);
+    // الاستدارة: البدن يضيق (cos) ثم ينقلب اتجاهه، بإيقاع خاص بكل سفينة
+    const yaw = sh.turns ? Math.cos(c * Math.PI * sh.turnBy + (c > 0 ? Math.sin(t * 0.7 + sh.ph) * 0.5 * c : 0)) : 1;
+    return { ...sh, x, y, k, tilt, yaw };
+  }).sort((p, q) => p.y - q.y);
+  return <g>{placed.map((p) => (
+    <g key={`${p.j}-${p.i}`} transform={`translate(${p.x.toFixed(1)} 0) scale(${(Math.sign(p.yaw) || 1) * Math.max(0.18, Math.abs(p.yaw))} 1) translate(${(-p.x).toFixed(1)} 0)`}>
+      <Galley x={p.x} y={p.y} k={p.k} tilt={p.tilt} flip={p.flip} />
+    </g>
+  ))}</g>;
+};
 const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
   const anim = useHcAnim();
   if (v === "a") return <Scene3a uid={uid} />;
@@ -745,7 +842,8 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
     const hz = 470;
     // قبل «اضطراب» الصفوف مستقيمة تقريبًا، وبعدها تميل السفن وتتلخبط في أماكنها (لا مسار ولا سهم)
     const chaos = 0.12 + 0.88 * anim.cue("disorder");
-    const cmd: Use = { id: "persian-commander", pose: PO.command, x: 300, ground: 880, s: 4.2, facing: 1 };
+    // حاضر من أول إطار؛ يمد ذراعه نحو السفن عند «اضطراب»
+    const cmd: Use = { id: "persian-commander", pose: PO.command, rest: { ...PO.command, near: [34, 26] }, gest: "disorder", x: 300, ground: 880, s: 4.2, facing: 1 };
     const rows = [
       { y: 540, k: 0.45, n: 9 }, { y: 600, k: 0.62, n: 7 }, { y: 680, k: 0.85, n: 5 },
     ];
@@ -755,16 +853,12 @@ const Scene3: React.FC<SceneProps> = ({ uid, v }) => {
         <Headland x0={760} x1={2000} base={hz + 8} peak={hz - 150} seed={7} c="#3B2A4E" />
         <Reveal k="salamis"><PlaceName uid={uid} x={1420} y={hz - 50} text="سالاميس" size={100} /></Reveal>
         <Water uid={uid} light="dusk" y0={hz} y1={H} seed={32} />
-        <Reveal k="ships">{rows.map((row, j) => Array.from({ length: row.n }, (_, i) => {
-          const x = 620 + (i + R() * 0.6) * (1300 / row.n), y = row.y + (R() - 0.5) * 30 * chaos, tilt = (R() - 0.5) * 26, flip = R() > 0.5;
-          const wob = anim.live ? Math.sin(anim.t * 2.2 + i + j) * 5 * chaos : 0;
-          return <Galley key={`${j}-${i}`} x={x} y={y} k={row.k} tilt={tilt * chaos + wob} flip={flip} />;
-        }))}</Reveal>
+        <Reveal k="ships"><StraitShips rows={rows} chaos={chaos} /></Reveal>
         <Dust seed={33} n={80} y0={500} y1={760} c="#F7E6C8" />
         {/* رأس ساحل أتيكا القريب والصخرة */}
         <path d={`M-40 ${H} L-40 520 Q120 480 260 560 Q420 640 560 760 Q640 860 700 ${H} Z`} fill="#2E2130" />
         <path d={`M120 ${H} Q150 900 260 880 Q400 862 520 900 Q560 980 580 ${H} Z`} fill={K.earth} />
-        <Reveal k="commander"><Actor uid={uid} u={cmd} fid="f0" shadow={1} /></Reveal>
+        <Actor uid={uid} u={cmd} fid="f0" shadow={1} />
         <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
       </g>
     );
@@ -809,15 +903,7 @@ const T4: TerrainSpec = {
 };
 const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
   const g = useTerrain(T4, 404);
-  const cards = (u: Use, k: number) => {
-    const h = handOf(u), f = handOf(u, true);
-    return (
-      <g>
-        <Reveal k="story"><PaperCard x={h[0] + 40 * k} y={h[1] - 120 * k} w={250} h={110} text="رواية الخبر" size={42} pin k={k} rot={-3} /></Reveal>
-        <Reveal k="belief"><PaperCard x={f[0] - 120 * k} y={f[1] - 20 * k} w={230} h={150} text="تصديقه" size={42} blank k={k} rot={4} /></Reveal>
-      </g>
-    );
-  };
+  const cards = (u: Use, k: number) => <ArgosCards u={u} k={k} />;
   if (v === "a") {
     const hist: Use = { id: "greek-historian", pose: PO.withhold, x: 520, ground: 930, s: 4.6, facing: 1 };
     const hh = handOf(hist);
@@ -863,7 +949,8 @@ const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
       </g>
     );
   }
-  const hist: Use = { id: "greek-historian", pose: PO.withhold, x: 640, ground: 1230, s: 8.6, facing: 1 };
+  // حاضر من أول إطار يكتب بيديه، وعند «تصديقه» ترتفع يده الأخرى كفًّا مفتوحًا (يمسك التصديق)
+  const hist: Use = { id: "greek-historian", pose: PO.withhold, rest: PO.write, gest: "belief", writes: "writing", x: 640, ground: 1230, s: 8.6, facing: 1 };
   const hh = handOf(hist);
   return (
     <g>
@@ -874,7 +961,7 @@ const Scene4: React.FC<SceneProps> = ({ uid, v }) => {
       </g>
       <Desk x={hh[0] + 20} top={hh[1] + 22} ground={H + 40} w={420} k={1.8} />
       <Lamp uid={uid} x={hh[0] + 260} y={hh[1] + 20} k={1.6} />
-      <Reveal k="writing"><Actor uid={uid} u={hist} fid="f0" shadow={0} /></Reveal>
+      <Actor uid={uid} u={hist} fid="f0" shadow={0} />
       {cards(hist, 1.5)}
       <Reveal k="argos" scale cx={1680} cy={290}><MapLens uid={uid} cx={1680} cy={290} r={150} center={[22.75, 37.6]} scale={70000} detail pins={["argos"]} /></Reveal>
       <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
@@ -901,10 +988,11 @@ const Jars: React.FC<{ xs: number[]; ground: number; k: number }> = ({ xs, groun
 );
 const Scene5: React.FC<SceneProps> = ({ uid, v }) => {
   const g = useTerrain(T5, 505);
+  // حاضرون من أول إطار: الجرة تميل والكيس يُمدّ عند «توزيع»، والكاتب يدوّن عند «ألواح»
   const trio = (ground: number, s: number, x: [number, number, number]) => {
-    const keeper: Use = { id: "persian-man", pose: PO.pour, prop: "jar", x: x[0], ground, s, facing: 1 };
-    const youth: Use = { id: "persian-youth", pose: PO.receive, prop: "sack", x: x[1], ground, s, facing: -1 };
-    const scribe: Use = { id: "persian-scribe", pose: PO.scribe, prop: "tablet", x: x[2], ground, s, facing: -1 };
+    const keeper: Use = { id: "persian-man", pose: PO.pour, rest: { ...PO.pour, near: [30, 40], far: [20, 44], head: 4 }, gest: "pour", prop: "jar", x: x[0], ground, s, facing: 1 };
+    const youth: Use = { id: "persian-youth", pose: PO.receive, rest: { ...PO.receive, near: [14, 20] }, gest: "pour", prop: "sack", x: x[1], ground, s, facing: -1 };
+    const scribe: Use = { id: "persian-scribe", pose: PO.scribe, writes: "tablets", prop: "tablet", x: x[2], ground, s, facing: -1 };
     return { keeper, youth, scribe };
   };
   if (v === "a") {
@@ -941,8 +1029,8 @@ const Scene5: React.FC<SceneProps> = ({ uid, v }) => {
         <Reveal k="persepolis"><PlaceName uid={uid} x={960} y={238} text="برسبوليس" size={96} outline /></Reveal>
         <path d={`M-40 ${hz + 110} H${W + 40} V${H} H-40 Z`} fill="#3E2C2A" />
         <Jars xs={[200, 290]} ground={905} k={0.9} />
-        <Reveal k="tablets"><Actor uid={uid} u={scribe} fid="f2" shadow={1} /></Reveal>
-        <Reveal k="pour"><Actor uid={uid} u={keeper} fid="f0" shadow={1} /><Actor uid={uid} u={youth} fid="f1" shadow={1} /></Reveal>
+        <Actor uid={uid} u={scribe} fid="f2" shadow={1} />
+        <Actor uid={uid} u={keeper} fid="f0" shadow={1} /><Actor uid={uid} u={youth} fid="f1" shadow={1} />
         <Reveal k="grain"><Grain a={[a[0] + 52, a[1] + 32]} b={[b[0] - 6, b[1] + 8]} n={7} /></Reveal>
         <Dust seed={53} n={60} y0={300} y1={800} />
         <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
@@ -1004,12 +1092,8 @@ const Scene6: React.FC<SceneProps> = ({ uid, v }) => {
         <Reveal k="susa"><PlaceName uid={uid} x={1640} y={hz - 6} text="سوسة" size={68} outline /></Reveal>
         <path d="M-40 880 Q960 860 1960 884 L1960 930 Q960 906 -40 926 Z" fill="#7A5C4A" />
         <Dust seed={64} n={70} y0={420} y1={900} />
-        <Reveal k="road">{[merchant, youth].map((u, i) => (
-          <g key={i}>
-            <ellipse cx={u.x - u.s * 70} cy={u.ground + 4} rx={u.s * 64} ry={u.s * 3} fill="#000" opacity={0.3} filter={`url(#${uid}-soft)`} />
-            <Actor uid={uid} u={u} fid={`f${i}`} shadow={0} />
-          </g>
-        ))}</Reveal>
+        {/* يمشيان من أول إطار (لا أرض فارغة)؛ الاسمان وحدهما عند كلمتيهما */}
+        {[merchant, youth].map((u, i) => <Walker key={i} uid={uid} u={u} fid={`f${i}`} />)}
         <rect width={W} height={H} fill={`url(#${uid}-vig)`} />
       </g>
     );

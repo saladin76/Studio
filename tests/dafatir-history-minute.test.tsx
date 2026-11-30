@@ -57,10 +57,12 @@ describe("الدقيقة التجريبية من 024", () => {
     for (const s of minutePlan().chapters[0]!.scenes) {
       FRAMES = Math.round(s.durationSec! * 30);
       const at = (f: number) => { FRAME = f; return renderToStaticMarkup(<HistoryCharsShot themeId="warm" orientation="landscape" narration={s.narration} shot={s.props.shot} />); };
-      const a = at(8), b = at(Math.round(FRAMES * 0.5)), c = at(FRAMES - 2);
+      const a = at(8), b = at(Math.round(FRAMES * 0.5)), c = at(FRAMES - 14);
       expect(a).not.toMatch(/NaN|Infinity/);
       expect(a !== b && b !== c, s.id).toBe(true);
-      expect(c).toContain(sentencesOf(s.narration).at(-1)!.split(" ")[0]);
+      // D271: شريط ترجمة «دفاتر الزمن» 001 نفسه (CaptionBar)، وآخر كلمة في آخر المشهد
+      expect(c).toContain('data-caption-box="landscape"');
+      expect(c).toContain(s.narration.split(" ").at(-1)!.replace(/[.،]/g, ""));
     }
     // سالاميس في اللقطة ١: لا تظهر قبل كلمتها، وتظهر بعدها
     const s1 = minutePlan().chapters[0]!.scenes[0]!;
@@ -83,5 +85,50 @@ describe("الدقيقة التجريبية من 024", () => {
     for (const gate of ["assertEditorPassed(scriptPath)", "assertTemplatesApproved(plan)", "assertNoSilentQuoteScenes(plan)", "assertCharacterPolicy(plan)", 'purpose: "trial"', 'kind: "trial"'])
       expect(fn, gate).toContain(gate);
     expect(fn).not.toMatch(/writeFile\([^)]*plan\.json|out\/package|previews|ledger|recordEditorPass|generateVoice|elevenlabs/i);
+  });
+
+  it("D271: كل عنصر عند كلمته بالزمن الفعّال: ورقة «إيجينا» مع «أهل إيجينا» لا مع «أثينا»، و«للضربة» ليست ذكرًا", async () => {
+    const { isFalseSacred, hcStillWindows, hcCueStarts } = await import("../src/remotion/dafatir/historyChars/HistoryCharsShot");
+    expect(isFalseSacred("للضربة")).toBe(true);
+    for (const w of ["ربه", "وربك", "ربنا", "الله", "سالاميس"]) expect(isFalseSacred(w), w).toBe(false);
+    const s1 = minutePlan().chapters[0]!.scenes[0]!;
+    FRAMES = Math.round(s1.durationSec! * 30);
+    const words = sceneWords(s1.narration, undefined, 30, FRAMES);
+    expect(hcStillWindows(s1.narration, words)).toEqual([]);
+    const starts = hcCueStarts(HC_SHOTS[0]!.cues, words, []);
+    expect(starts.aegina).toBeCloseTo(anchorAt(words, "إيجينا")!, 5);
+    expect(starts.athens).toBeCloseTo(anchorAt(words, "أثينا")!, 5);
+    // ومع نافذة سكون قبل الكلمة: البداية بالزمن الفعّال نفسه الذي يتحرك به الرسم
+    expect(hcCueStarts({ x: "إيجينا" }, words, [[1, 2]]).x).toBeCloseTo(anchorAt(words, "إيجينا")! - 1, 5);
+    const at = (t: number) => { FRAME = Math.round(t * 30); return renderToStaticMarkup(<HistoryCharsShot themeId="warm" orientation="landscape" narration={s1.narration} shot="s1-a" captions={false} />); };
+    const card = /<text[^>]*>إيجينا<\/text>/g;
+    const athens = anchorAt(words, "أثينا")!, aegina = anchorAt(words, "إيجينا")!;
+    expect(at(athens + 0.8).match(card) ?? []).toHaveLength(0);
+    expect(at(aegina - 0.1).match(card) ?? []).toHaveLength(0);
+    expect((at(aegina + 0.8).match(card) ?? []).length).toBeGreaterThanOrEqual(2); // اسم الجزيرة وورقة الرجل
+  });
+
+  it("D271: لا ثانية فارغة — شخصيات كل مشهد حاضرة من أول إطار، و«تصديقه» داخل الإطار", async () => {
+    const { hcScene } = await import("../src/remotion/dafatir/historyChars/boards");
+    for (const s of minutePlan().chapters[0]!.scenes) {
+      const shot = HC_SHOTS.find((x) => x.id === s.props.shot)!;
+      FRAMES = Math.round(s.durationSec! * 30);
+      FRAME = 1;
+      const m = renderToStaticMarkup(<HistoryCharsShot themeId="warm" orientation="landscape" narration={s.narration} shot={shot.id} captions={false} />);
+      for (const c of hcScene(shot.scene).costumes) expect(m, `${shot.id}: ${c}`).toContain(`-${c}-`);
+    }
+    const s4 = minutePlan().chapters[0]!.scenes[3]!;
+    FRAMES = Math.round(s4.durationSec! * 30);
+    FRAME = FRAMES - 3;
+    const m = renderToStaticMarkup(<HistoryCharsShot themeId="warm" orientation="landscape" narration={s4.narration} shot="s4-c" captions={false} />);
+    const g = /<g transform="translate\(([-\d.]+) ([-\d.]+)\) rotate\(4\) scale\(1\.5\)">(?:(?!<\/g>).)*تصديقه/s.exec(m);
+    expect(g).not.toBeNull();
+    const x = Number(g![1]), y = Number(g![2]), hw = (230 * 1.5) / 2, hh = (150 * 1.5) / 2;
+    // داخل الإطار بهامش يتسع لاقتراب الكاميرا ٦٪، وفوق شريط الترجمة
+    const zx = (v: number) => 960 + (v - 960) * 1.06;
+    expect(zx(x - hw)).toBeGreaterThan(20);
+    expect(zx(x + hw)).toBeLessThan(1900);
+    expect(y - hh).toBeGreaterThan(30);
+    expect(y + hh).toBeLessThan(1080 * 0.78);
   });
 });
