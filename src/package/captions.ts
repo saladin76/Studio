@@ -3,6 +3,7 @@ import type { Identity } from "../../brand/identity/index";
 import { sceneSeconds } from "../plan/duration";
 import { sceneAdvanceFrames } from "../plan/seams";
 import { estimateTimings } from "../remotion/scenes/timing";
+import { weakLineEnd } from "../remotion/captionBreak";
 import type { EpisodeMedia } from "../plan/media";
 import type { Plan, PlanScene } from "../plan/types";
 
@@ -38,8 +39,12 @@ export const buildSrt = (plan: Plan, scenes: PlanScene[], media: EpisodeMedia, i
           ? estimateTimings(scene.narration, 6, Math.round(dur * fps) - 12).map((w) => ({ word: w.word, start: w.start / fps, end: w.end / fps }))
           : [];
     const base = startOf?.(scene) ?? offset;
-    for (let i = 0; i < words.length; i += per) {
-      const chunk = words.slice(i, i + per);
+    for (let i = 0; i < words.length; ) {
+      // ٣٠ نوفمبر: لا ينتهي سطر بحرف جر أو أداة تتعلق بما بعدها (src/remotion/captionBreak.ts): تنتقل إلى السطر التالي
+      let len = Math.min(per, words.length - i);
+      while (i + len < words.length && len > 1 && weakLineEnd(words[i + len - 1]!.word)) len--;
+      const chunk = words.slice(i, i + len);
+      i += len;
       const start = Math.max(0, base + chunk[0]!.start);
       cues.push({ start, end: Math.max(start + 0.05, base + chunk[chunk.length - 1]!.end + 0.15), text: chunk.map((w) => w.word).join(" ") });
     }

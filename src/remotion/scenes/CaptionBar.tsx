@@ -7,6 +7,7 @@ import { useSize } from "../../../brand/identity/index";
 import { useChannel } from "../../channel/context";
 import { stripTashkeel } from "../../voice/tashkeel";
 import { PORTRAIT_TEXT } from "../safeArea";
+import { balancedBreaks } from "../captionBreak";
 
 /** إملاء المشهد للترجمة (PlanScene.captionSpell)؛ يوفّره Episode لكل مشهد */
 export const CaptionSpellContext = React.createContext<Record<string, string> | undefined>(undefined);
@@ -88,15 +89,20 @@ export const CAPTION_MAX_WORDS = { landscape: 10, portrait: 6 } as const;
 const FADE_FRAMES = 4;
 const STOP = /[،.؟?!:؛]$/;
 
-/** أسطر الترجمة (فهارس الكلمات): تُقطع بعد علامة الوقف أو عند الحد، ولا يُترك آخر سطر في الجملة كلمة أو كلمتين وحدهما */
+/**
+ * أسطر الترجمة (فهارس الكلمات): تُقطع بعد علامة الوقف أو عند الحد، بأسطر متقاربة الطول (لا يُترك آخر سطر في الجملة
+ * كلمة أو كلمتين وحدهما)، ولا ينتهي سطر بحرف جر أو أداة تتعلق بما بعدها (src/remotion/captionBreak.ts، ٣٠ نوفمبر)
+ */
 export const captionLines = (words: string[], max: number): number[][] => {
   const out: number[][] = [];
   let sentence: number[] = [];
   const flush = () => {
     if (!sentence.length) return;
-    const n = Math.ceil(sentence.length / max);
-    const per = Math.ceil(sentence.length / n); // أسطر متقاربة الطول بدل سطر طويل وآخر قصير
-    for (let k = 0; k < sentence.length; k += per) out.push(sentence.slice(k, k + per));
+    let k = 0;
+    for (const len of balancedBreaks(sentence.map((i) => words[i]!), max)) {
+      out.push(sentence.slice(k, k + len));
+      k += len;
+    }
     sentence = [];
   };
   words.forEach((w, i) => { sentence.push(i); if (STOP.test(w.trim())) flush(); });

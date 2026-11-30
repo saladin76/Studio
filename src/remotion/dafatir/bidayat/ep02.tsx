@@ -537,31 +537,45 @@ const CrowShot = reverent((q) => {
 });
 
 // ─── c1-s46: ثلاثة أختام في صف ───
+/**
+ * تصحيح ٣٠ نوفمبر (رندر الويندوز): كان الصف مرسومًا على الصفحتين بإحداثيات تعبر الكعب، فوقع عمود «لا تصح نسبته» على الكعب
+ * وقُص سطره، وكان على الورقة اليسرى فانقلب معها في الخروج. الآن الأعمدة الثلاثة على الصفحة اليمنى وحدها بعرض متساوٍ
+ * (بعيدة عن الكعب ٧٠ بكسل على الأقل)، والقلب يتأخر حتى يُقرأ ختم «لا يصح» ثانية كاملة على الأقل قبل أن يغطيه ظهر الورقة.
+ */
+export const THREE_SEALS_COL = 235;
+export const THREE_SEALS_ROW = [[1600, "ثابت", "خبر يثبت"], [1365, "رواية", "خبر يُروى"], [1130, "لا يصح", "لا تصح نسبته"]] as const;
+/** مدة ظهور الختم الأخير، وأقل زمن يبقى فيه مقروءًا كاملًا قبل بداية القلب */
+const LAST_SEAL_D = 0.5;
+export const LAST_SEAL_READ = 1.0;
 const ThreeSeals = reverent((q) => {
   const k = cueKit(q, ["الفرق"]);
   const head = k.draw(0, "الفرق", 0.9);
-  const s = [k.on(0, "يثبت", 0.5), k.on(0, "يروى", 0.5), k.on(0, "نسبته", 0.5)];
+  const s = [k.on(0, "يثبت", 0.5), k.on(0, "يروى", 0.5), k.on(0, "نسبته", LAST_SEAL_D)];
   // D242 (الحركة ٨٩٪ في رندر الويندوز، الحد ٩٥٪): أحداث على كلماتها في فجوات الجملة — «يظهر»: ثلاث خانات فارغة متقطعة تنتظر
   // أختامها، «بين»: فاصلان بالحبر بين الخانات، وكل «خبر» يكتب سطر خانته قبل أن يُختم بكلمته (يثبت / يُروى / نسبته)
   const slots = k.on(0, "يظهر", 0.6);
   const split = k.draw(0, "بين", 0.7);
   const lab = [k.on(0, "خبر", 0.45), k.on(0, "وخبر#1", 0.45), k.on(0, "وخبر#2", 0.45)];
-  const cam = k.cam(NEUTRAL, [[0, "يثبت", { cx: 1200, cy: 520, s: 1.1 }, 1.2]]);
-  const ROW = [[1560, "ثابت", "خبر يثبت"], [1200, "رواية", "خبر يُروى"], [820, "لا يصح", "لا تصح نسبته"]] as const;
+  // الكادر على الصفحة اليمنى كلها (الأعمدة الثلاثة والعنوان) من «يثبت»
+  const cam = k.cam(NEUTRAL, [[0, "يثبت", { cx: 1365, cy: 470, s: 1.2 }, 1.2]]);
+  // القلب بعد أن يستقر الختم الأخير ويُقرأ LAST_SEAL_READ (لا قبل الموعد المعتاد بعد آخر كلمة، ولا بعد ما يتسع له المشهد)
+  const landed = k.at("نسبته", LAST_SEAL_D) - 0.05 + LAST_SEAL_D;
+  const turnAt = Math.max(0, Math.min(q.dur - 0.95, Math.max(k.last + 0.3, landed + LAST_SEAL_READ)));
+  const half = THREE_SEALS_COL / 2;
   const row = (
     <g>
-      {ROW.map(([x, kind, label], i) => (
+      {THREE_SEALS_ROW.map(([x, kind, label], i) => (
         <g key={i}>
           <rect x={x - 95} y={470} width={190} height={100} rx={14} fill="none" stroke={C.inkSoft} strokeWidth={3} strokeDasharray="10 9" opacity={slots * (1 - s[i]!)} />
-          <Seal x={x} y={520} q={s[i]!} kind={kind} s={0.7} />
-          <Txt x={x} y={640} size={38} q={Math.max(lab[i]!, s[i]!)} color={C.inkSoft}>{label}</Txt>
+          <Seal x={x} y={520} q={s[i]!} kind={kind} s={0.6} />
+          <Txt x={x} y={636} size={34} q={Math.max(lab[i]!, s[i]!)} color={C.inkSoft}>{label}</Txt>
         </g>
       ))}
-      <Ink d="M1380 450 V600" w={3} p={split} c={C.inkSoft} />
-      <Ink d="M1010 450 V600" w={3} p={split} c={C.inkSoft} />
+      <Ink d={`M${1600 - half} 450 V600`} w={3} p={split} c={C.inkSoft} />
+      <Ink d={`M${1365 - half} 450 V600`} w={3} p={split} c={C.inkSoft} />
     </g>
   );
-  return <Leaf q={q} id="b2ts" cam={cam} L={row} R={<g>{row}<Write id="b2ts-h" x={1365} y={220} size={54} p={head} label="الفرق" color={C.inkSoft} /></g>} />;
+  return <Leaf q={q} id="b2ts" cam={cam} turnAt={q.exit === "turn" ? turnAt : undefined} R={<g>{row}<Write id="b2ts-h" x={1365} y={220} size={54} p={head} label="الفرق" color={C.inkSoft} /></g>} />;
 });
 
 // ─── c1-s47 / c1-s53 / c1-s54 (جملة الوصل، دفعة المحرر ١، ٢٧ نوفمبر): العقدة الثانية تُشد، ثم حلقة الثالثة فارغة (تظهر معقودة في الجزء الثاني من c2-s17؛ حُذفت bd03-thread-night مع جملتها c2-s4 في التحرير النهائي للمحرر) ───
