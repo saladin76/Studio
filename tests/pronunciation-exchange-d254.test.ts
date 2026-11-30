@@ -4,6 +4,7 @@ import path from "node:path";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { buildRequest, checkReply, exchangeRows, importReply, parseReply, parseSharedLexicon, serializeSharedLexicon } from "../src/voice/pronunciationExchange";
 import type { Plan } from "../src/plan/types";
+import { isOwnerContentPath } from "../scripts/contentPaths.mjs";
 
 /** D254: طلب النطق ورده: بلا آيات، والمعرّفات ثابتة، والفحوص قبل القبول، والقاموس الثابت */
 const plan = {
@@ -52,5 +53,12 @@ describe("D254 الطلب", () => {
   it("القاموس الثابت يُقرأ ويُكتب بلا كلمة من آية", () => {
     const md = serializeSharedLexicon([{ word: "نوح", say: "نُوح", at: "" }]) + "| ﴿الفلك﴾ | x | |\n";
     expect(parseSharedLexicon(md).map((e) => e.word)).toEqual(["نوح"]);
+  });
+});
+
+describe("D254 القاموس الثابت في الحفظ الآلي", () => {
+  it("قاموس-النطق.md محتوى مالك يحفظه الاستوديو، ولا غيره في المجلد", () => {
+    expect(isOwnerContentPath("pronunciation/قاموس-النطق.md")).toBe(true);
+    expect(isOwnerContentPath("pronunciation/other.md")).toBe(false);
   });
 });
