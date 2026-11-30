@@ -62,7 +62,7 @@ describe("voices config", () => {
   it("dafatir ships empty and balislam ships the owner's four voices (30 Nov); an empty file refuses every character line", () => {
     expect(loadCharacterVoices("dafatir-alzaman").voices).toEqual([]);
     const b = loadCharacterVoices("balislam");
-    expect(b.voices.map((v) => v.role).sort()).toEqual(["child", "older-man", "woman", "young-man"]);
+    expect(b.voices.map((v) => v.role).sort()).toEqual(["child", "older-man", "woman", "young-man"]); // owner-pin-ok: أدوار D250 الأربعة لا الأصوات المختارة
     expect(characterVoicesConfigIssues("balislam", b, NARRATOR)).toEqual([]);
     expect(issues("[قول: شاب | تفضل يا أخي]", "balislam", { version: 1, voices: [] })).toMatch(/لم يُعتمد صوت بعد/);
   });
