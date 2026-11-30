@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanGitEnv } from "../scripts/git-env.mjs";
 import { contentOnlyFiles, isOwnerContentPath } from "../scripts/contentPaths.mjs";
 import { freePort, portFree } from "../scripts/studioInstance.mjs";
-import { commitMessage, contentSyncEnabled, createContentSync, normalizeLockDrift, pendingContent, pushContentOnce } from "../app/server/contentSync";
+import { commitMessage, contentSyncEnabled, createContentSync, gateRejectedFiles, normalizeLockDrift, pendingContent, pushContentOnce } from "../app/server/contentSync";
 
 /**
  * D101: «كل الأماكن نسخة واحدة». مستودع «GitHub» مجرد (bare)، وجهاز المالك (mac)، ونسخة مطور تدفع التحديثات.
@@ -187,6 +187,52 @@ describe("D101: الحفظ الآلي في main", { timeout: 120_000 }, () => {
     expect(s.state.message).toContain("رفضت البوابة");
     expect(g(r.mac, "rev-parse", "HEAD")).toBe(head);
     expect(read(r.mac, PLAN)).toBe(lines(5, " (owner)"));
+  });
+
+  it("D272: ملف ترفضه البوابة لا يمنع حفظ الباقي؛ يبقى معلَّقًا بسببه ويُعاد حين يتغير", async () => {
+    const r = setup({ [PLAN]: lines(5), [PLAN_B]: lines(5) });
+    write(r.mac, PLAN, lines(5, " (owner)"));
+    write(r.mac, PLAN_B, lines(5, " (bad)"));
+    mkdirSync(path.join(r.mac, ".git", "hooks"), { recursive: true });
+    // بوابة محتوى مصغّرة: ترفض الدفع إن كان فيه PLAN_B بنص «bad»، وتسمّي الملف كما تفعل scripts/contentGate.mts
+    writeFileSync(path.join(r.mac, ".git", "hooks", "pre-push"), `#!/bin/sh
+while read lref lsha rref rsha; do
+  if git show "$lsha:${PLAN_B}" 2>/dev/null | grep -q "(bad)"; then
+    echo '✗ بوابة المحتوى رفضت الدفع:' >&2
+    echo '  • ${PLAN_B}: خطأ جديد في الخطة — c1-s1: لوحة وثائقية بلا صورة' >&2
+    exit 1
+  fi
+done
+exit 0
+`, { mode: 0o755 });
+    const s = sync(r.mac);
+    await s.tick(true);
+    // الملف السليم حُفظ، والمرفوض باقٍ على الجهاز معلَّقًا بسببه
+    expect(r.remoteFile(PLAN)).toBe(lines(5, " (owner)"));
+    expect(r.remoteFile(PLAN_B)).toBe(lines(5));
+    expect(read(r.mac, PLAN_B)).toBe(lines(5, " (bad)"));
+    expect(s.state.state).toBe("pending");
+    expect(s.state.pending).toEqual([PLAN_B]);
+    expect(s.state.rejected).toEqual([{ file: PLAN_B, reason: "خطأ جديد في الخطة — c1-s1: لوحة وثائقية بلا صورة" }]);
+    expect(s.state.message).toContain("حُفظ الباقي");
+    expect(s.state.message).toContain("لوحة وثائقية بلا صورة");
+    // تعديل جديد لملف آخر يُحفظ رغم بقاء المرفوض
+    write(r.mac, PLAN, lines(6, " (owner)"));
+    await s.tick(true);
+    expect(r.remoteFile(PLAN)).toBe(lines(6, " (owner)"));
+    expect(s.state.pending).toEqual([PLAN_B]);
+    // إصلاح المرفوض: يُعاد إرساله ويُحفظ
+    write(r.mac, PLAN_B, lines(5, " (fixed)"));
+    await s.tick(true);
+    expect(r.remoteFile(PLAN_B)).toBe(lines(5, " (fixed)"));
+    expect(s.state.state).toBe("synced");
+    expect(s.state.rejected).toBeUndefined();
+  });
+
+  it("D272: رفض بلا ملف مسمّى يبقى رفضًا للدفعة كلها كما كان", () => {
+    expect(gateRejectedFiles("  • plan.json: x\n✗ فشل اختبارات قواعد القنوات", [PLAN])).toEqual([]);
+    expect(gateRejectedFiles(`\x1b[31m  • ${PLAN}: a\n  • ${PLAN}: b\n  • ${PLAN_B}: c`, [PLAN, PLAN_B]))
+      .toEqual([{ file: PLAN, reason: "a؛ b" }, { file: PLAN_B, reason: "c" }]);
   });
 
   it("package-lock.json الذي أعاد npm كتابته يُرجع إلى main بعد نسخة احتياطية", async () => {

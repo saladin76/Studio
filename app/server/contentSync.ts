@@ -38,6 +38,11 @@ export type SyncState = {
   pending: string[];
   /** ما لا يُرسل آليًا (حذف ملف، ملف كبير جدًا) */
   skipped: string[];
+  /**
+   * D272: ملفات رفضتها البوابة بسببها؛ تبقى «تنتظر الحفظ» ولا تمنع حفظ غيرها. تُعاد محاولتها حين تتغير على الجهاز
+   * أو بعد عشر دقائق (قد يُصلَح سببها في main).
+   */
+  rejected?: { file: string; reason: string }[];
   conflicts: number;
   lastSavedAt?: string;
   lastCommit?: string;
@@ -100,7 +105,7 @@ export const commitMessage = (files: string[]) => {
   return `حفظ الاستوديو: ${head}\n\nحفظ آلي من استوديو المالك (D101)؛ ملفات محتوى فقط.\n\n${files.join("\n")}\n`;
 };
 
-type Pending = { files: string[]; skipped: string[]; newestMtime: number; signature: string };
+type Pending = { files: string[]; skipped: string[]; newestMtime: number; signature: string; sigs: Record<string, string> };
 /** ملفات المحتوى المعدّلة أو الجديدة (لا المحذوفة)، وأحدث وقت كتابة بينها. */
 export const pendingContent = async (root: string): Promise<Pending | null> => {
   const changes = await localChanges(root);
@@ -109,6 +114,7 @@ export const pendingContent = async (root: string): Promise<Pending | null> => {
   const files: string[] = [], skipped: string[] = [];
   let newestMtime = 0;
   const sig: string[] = [];
+  const sigs: Record<string, string> = {};
   for (const c of changes) {
     if (!isOwnerContentPath(c.file)) continue;
     if (conflicted.has(c.file)) { skipped.push(`${c.file} (ينتظر قرارك: أبقِ نسختي / خذ الجديد)`); continue; }
@@ -121,8 +127,9 @@ export const pendingContent = async (root: string): Promise<Pending | null> => {
     newestMtime = Math.max(newestMtime, st.mtimeMs);
     files.push(c.file);
     sig.push(`${c.file}:${st.size}:${st.mtimeMs}`);
+    sigs[c.file] = `${st.size}:${st.mtimeMs}`;
   }
-  return { files: files.sort(), skipped, newestMtime, signature: sig.sort().join("|") };
+  return { files: files.sort(), skipped, newestMtime, signature: sig.sort().join("|"), sigs };
 };
 
 /**
@@ -149,7 +156,28 @@ const identityEnv = async (root: string): Promise<Record<string, string>> => {
 
 export type SaveResult =
   | { ok: true; commit: string | null; files: string[] }
-  | { ok: false; reason: "offline" | "rejected" | "gate" | "busy" | "error"; message: string; files: string[] };
+  | { ok: false; reason: "offline" | "rejected" | "gate" | "busy" | "error"; message: string; files: string[];
+      /** D272: الملفات التي سمّتها البوابة بسبب رفضها (سطر «• <الملف>: …» في بوابة المحتوى) */
+      rejectedFiles?: { file: string; reason: string }[] };
+
+/**
+ * D272: أي الملفات المدفوعة سمّتها بوابة المحتوى (scripts/contentGate.mts يكتب «• <الملف>: السبب» لكل رفض)، وسبب كل منها.
+ * سطر لا يبدأ بملف من المدفوع (فشل اختبارات القنوات مثلًا) لا يُنسب لملف، فيبقى الرفض للدفعة كلها.
+ */
+export const gateRejectedFiles = (text: string, files: string[]): { file: string; reason: string }[] => {
+  const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
+  const known = [...files].sort((a, b) => b.length - a.length);
+  const out = new Map<string, string[]>();
+  for (const raw of plain.split("\n")) {
+    const line = raw.replace(/^remote:\s*/, "");
+    const m = /^\s*•\s+(.*)$/.exec(line);
+    if (!m) continue;
+    const file = known.find((f) => m[1]!.startsWith(`${f}:`));
+    if (!file) continue;
+    out.set(file, [...(out.get(file) ?? []), m[1]!.slice(file.length + 1).trim()]);
+  }
+  return [...out].map(([file, reasons]) => ({ file, reason: reasons.join("؛ ") }));
+};
 
 /**
  * محاولة حفظ واحدة: commit فوق origin/main (المجلوب للتو) فيه ملفات المحتوى المعطاة كما هي على القرص، ثم دفع.
@@ -196,7 +224,8 @@ export const pushContentOnce = async (root: string, files: string[], remote = "o
       if (/rejected|non-fast-forward|fetch first|stale info/i.test(text) && !/بوابة|hook declined|pre-push/i.test(text))
         return { ok: false, reason: "rejected", message: "سبقه تحديث آخر على GitHub.", files };
       if (/بوابة|hook declined|pre-push|failed to push some refs/i.test(text) && !/Could not resolve host|unable to access|Connection|timed out/i.test(text)) {
-        return { ok: false, reason: "gate", message: gateFailureSummary(text), files };
+        const rejectedFiles = gateRejectedFiles(text, files);
+        return { ok: false, reason: "gate", message: gateFailureSummary(text), files, ...(rejectedFiles.length ? { rejectedFiles } : {}) };
       }
       return { ok: false, reason: "offline", message: "تعذّر الوصول إلى GitHub.", files };
     }
@@ -243,6 +272,18 @@ export const createContentSync = (root: string, opts: {
   let lastReceive = 0;
   let lastFailedSig = "";
   let retryAt = 0;
+  /** D272: ملفات رفضتها البوابة بعينها: لا تُرسل ثانية بالبصمة نفسها قبل until، ولا تمنع غيرها */
+  const held = new Map<string, { sig: string; reason: string; until: number }>();
+  const HELD_RETRY_MS = 10 * 60_000;
+  const sendable = (p: Pending, now = Date.now()) => p.files.filter((f) => {
+    const h = held.get(f);
+    return !h || h.sig !== p.sigs[f] || now >= h.until;
+  });
+  const syncHeld = (p: Pending | null) => {
+    if (p) for (const f of [...held.keys()]) if (!p.files.includes(f) || held.get(f)!.sig !== p.sigs[f]) held.delete(f);
+    state.rejected = held.size ? [...held].map(([file, h]) => ({ file, reason: h.reason })) : undefined;
+  };
+  const heldMessage = () => [...held].map(([file, h]) => `• ${file} — ${h.reason}`).join("\n");
 
   const scheduleRestart = () => {
     if (!state.restartNeeded || state.restartPending || !supervised || !(opts.canRestart?.() ?? true)) return;
@@ -283,6 +324,7 @@ export const createContentSync = (root: string, opts: {
     state.conflicts = (await readConflicts(root)).length;
     const p = await pendingContent(root);
     if (p) { state.pending = p.files; state.skipped = p.skipped; }
+    syncHeld(p);
     return p;
   };
 
@@ -310,7 +352,8 @@ export const createContentSync = (root: string, opts: {
       if (!p) { state.state = "error"; state.message = "تعذّر فحص الملفات بـ Git."; return; }
       const now = Date.now();
       const quiet = now - p.newestMtime >= quietMs;
-      const wantSave = p.files.length > 0 && quiet && (force || p.signature !== lastFailedSig || now >= retryAt);
+      // D272: ملف رفضته البوابة بعينه لا يحرّك الحفظ وحده (ولا يمنع غيره) حتى يتغير أو تمر مهلته
+      const wantSave = sendable(p, now).length > 0 && quiet && (force || p.signature !== lastFailedSig || now >= retryAt);
       const wantReceive = force || now - lastReceive >= receiveMs || wantSave;
       // لا تحديث تحت يد المالك وهو يكتب: الاستقبال بعد هدوء الكتابة أيضًا
       if (wantReceive && quiet) {
@@ -321,10 +364,17 @@ export const createContentSync = (root: string, opts: {
       if (!wantSave) { settle(); return; }
       state.state = "saving"; state.message = "يحفظ…";
       let result: SaveResult = { ok: false, reason: "error", message: "", files: p.files };
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < 6; attempt++) {
         const fresh = await pendingContent(root);
-        if (!fresh?.files.length) { result = { ok: true, commit: null, files: [] }; break; }
-        result = await pushContentOnce(root, fresh.files, opts.remote);
+        const files = fresh ? sendable(fresh) : [];
+        if (!files.length) { result = { ok: true, commit: null, files: [] }; break; }
+        result = await pushContentOnce(root, files, opts.remote);
+        // D272: رفض البوابة لملفات بعينها لا يمنع حفظ الباقي: تُمسك المرفوضة بسببها ويُعاد الدفع بغيرها
+        if (!result.ok && result.reason === "gate" && result.rejectedFiles?.length && fresh) {
+          for (const r of result.rejectedFiles) held.set(r.file, { sig: fresh.sigs[r.file] ?? "", reason: r.reason, until: Date.now() + HELD_RETRY_MS });
+          if (files.some((f) => !held.has(f))) continue;
+          break;
+        }
         if (result.ok || result.reason !== "rejected") break;
         await run(root, ["fetch", "--quiet", opts.remote ?? "origin", "main"], { timeout: 60_000 });
         await receive();
@@ -333,13 +383,17 @@ export const createContentSync = (root: string, opts: {
       if (result.ok) {
         lastFailedSig = "";
         if (result.commit) { state.lastSavedAt = new Date().toISOString(); state.lastCommit = result.commit; log(`saved ${result.files.length} content file(s) to main: ${result.commit.slice(0, 8)}`); }
-        settle();
+        if (held.size) {
+          state.state = "pending";
+          state.message = `${result.commit ? "حُفظ الباقي في المستودع" : "لا جديد يُحفظ"}؛ ${held.size === 1 ? "ملف واحد لم يُحفظ لأن البوابة رفضته" : `${held.size} ملفات لم تُحفظ لأن البوابة رفضتها`} (يبقى على جهازك ويُعاد حين تعدّله):\n${heldMessage()}`;
+          log(`content save: held ${held.size} rejected file(s)`);
+        } else settle();
       } else {
         lastFailedSig = p.signature;
         retryAt = Date.now() + (result.reason === "gate" ? 10 * 60_000 : 60_000);
         state.state = "pending";
         state.message = (result.reason === "gate"
-          ? `لم يُحفظ في المستودع: رفضت البوابة التعديل.\n${result.message}`
+          ? `لم يُحفظ في المستودع: رفضت البوابة التعديل.\n${held.size ? heldMessage() : result.message}`
           : "لم يُحفظ في المستودع بعد — سيُعاد تلقائيًا") +
           // D148: a failed receive is said here too (offline fails both ways)
           (state.receiveError ? `\nولم تصل التحديثات إلى هذا الجهاز: ${state.receiveError}` : "");

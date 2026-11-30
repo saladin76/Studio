@@ -28,7 +28,8 @@ export type StoryboardMotion = { at: string; percent: number; orientation: "land
 export const storyboardMotionFile = async (episode: string) => path.join(await outDirFor(episode), "storyboard-motion.json");
 
 export const loadStoryboardMotion = async (episode: string): Promise<StoryboardMotion | null> => {
-  const f = await storyboardMotionFile(episode);
+  // D272: القراءة لا تنشئ مجلد out/ (outDirFor ينشئه للكتابة وحدها)
+  const f = path.join(path.dirname(await resolveScriptPath(episode)), "out", "storyboard-motion.json");
   if (!existsSync(f)) return null;
   try {
     return JSON.parse(await readFile(f, "utf8")) as StoryboardMotion;
