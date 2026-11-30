@@ -1,16 +1,39 @@
 /**
- * شخصية «دفاتر الزمن» بلا ملامح بأزياء الحضارات (costumes.ts)، بنِسَب النموذج «ب» (قرابة سبعة رؤوس: جسد أطول ورأس أصغر)
- * مرسومة بأسلوب «أ» المبسّط (خط حبر وغسل لوني مسطّح). منظران: أمامي، وثلاثة أرباع.
+ * شخصية «دفاتر الزمن» بلا ملامح بأزياء الحضارات (costumes.ts)، بنِسَب النموذج «ب» (سبعة رؤوس: جسد أطول ورأس أصغر)
+ * مرسومة بأسلوب «أ» المبسّط (خط حبر وغسل لوني مسطّح) — اعتمدها المالك ٣٠ نوفمبر بأربعة تعديلات طُبّقت هنا:
+ * لحى طبيعية مستديرة، ودوران حقيقي في الثلاثة أرباع (الجسد والكتفان والرأس)، ولفّة مميزة لنساء كل حضارة، وطيات
+ * هيماتيون مقوّسة لينة.
  *
  * ضوابط D249 في الرسم نفسه: الرأس بيضاوي سادة **بلا عينين ولا أنف ولا فم من الأصل**؛ تبقى اللحية كتلة واحدة وغطاء الرأس
- * والشعر والثياب. المرأة بثوب واسع مستقيم إلى الكعبين بلا حزام ولا خصر، وغطاء رأس ساتر إلى ما تحت الصدر.
- * الوحدة: ارتفاع الرأس = 1، والأرض y=0 والأعلى سالب؛ والجهة القريبة في الثلاثة أرباع +x.
+ * والشعر والثياب. المرأة بثوب واسع مستقيم إلى الكعبين بلا حزام ولا خصر، وساتر إلى ما تحت الصدر.
+ *
+ * الوحدة: ارتفاع الرأس = 1، والأرض y=0 والأعلى سالب، والجهة القريبة (جهة الالتفات) +x. `turn` من 0 (أمامي) إلى 1 (ثلاثة
+ * أرباع): يضيق الجسد ويميل خط منتصفه نحو الجهة القريبة، ويختفي الكتف البعيد خلفه، ويلتفت الرأس ويظهر الشعر أو القلنسوة
+ * من خلفه. الوضعية: زاويتا الذراعين (من الأسفل نحو +x، ثم ثني المرفق)، والساقان (وقوف، خطوة، مشي، جلوس).
  */
 import React from "react";
 import { C } from "../horizon/kit";
-import { COSTUMES, HEADS_TALL, type Costume, type CostumeId } from "./costumes";
+import { COSTUMES, type Costume, type CostumeId } from "./costumes";
 
-export type EraView = "front" | "three-quarter";
+export type EraLegs = "stand" | "step" | "stride" | "sit";
+export type EraPose = { near: [number, number]; far: [number, number]; legs: EraLegs; head?: number };
+export type EraProp = "scroll" | "tablet" | "jar" | "sack" | "staff" | "satchel";
+
+export const ERA_POSES = {
+  stand: { near: [8, 6], far: [-6, 6], legs: "stand" },
+  raise: { near: [125, -10], far: [-6, 8], legs: "step", head: -6 },
+  holdScroll: { near: [38, 72], far: [28, 80], legs: "stand", head: 10 },
+  gesture: { near: [62, 38], far: [44, 44], legs: "step", head: 4 },
+  point: { near: [100, -6], far: [-6, 8], legs: "step", head: 2 },
+  write: { near: [52, 58], far: [36, 70], legs: "sit", head: 16 },
+  withhold: { near: [52, 58], far: [-148, 40], legs: "sit", head: 12 },
+  command: { near: [88, 0], far: [-12, 74], legs: "step", head: 4 },
+  pour: { near: [64, 44], far: [50, 50], legs: "step", head: 12 },
+  receive: { near: [44, 28], far: [-6, 10], legs: "step", head: 6 },
+  scribe: { near: [48, 60], far: [34, 72], legs: "sit", head: 14 },
+  walkStaff: { near: [26, 28], far: [-20, 12], legs: "stride", head: 2 },
+  walk: { near: [-22, 16], far: [24, 12], legs: "stride" },
+} as const satisfies Record<string, EraPose>;
 
 const mixHex = (a: string, b: string, t: number) => {
   const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -21,76 +44,93 @@ const col = (h: string) => mixHex(h, C.page, 0.1);
 const dark = (h: string, t = 0.18) => mixHex(h, "#2B1E14", t);
 type Pt = [number, number];
 const P = (...p: Pt[]) => p.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(3)} ${q[1].toFixed(3)}`).join(" ");
+const f = (n: number) => n.toFixed(3);
 
-/** مواضع ثابتة بوحدة الرأس */
-export const ERA_Y = { headTop: -HEADS_TALL, head: -6.5, neck: -5.98, shoulder: -5.72, waist: -4.25, wrist: -3.2 } as const;
+const SHY = -5.72, WY = -4.25, L1 = 1.35, L2 = 1.2, SIT_DROP = 1.4, HIP_SIT = -2.15;
 
-export const EraFigure: React.FC<{ id: CostumeId; view: EraView; x: number; ground: number; u: number; facing?: 1 | -1; uid: string }> = ({ id, view, x, ground, u, facing = 1, uid }) => {
-  const c: Costume = COSTUMES[id];
-  const t = view === "three-quarter";
+/** هندسة الالتفات: عرض الجهة القريبة والبعيدة حول خط منتصف مائل */
+const geom = (c: Costume, t: number) => {
   const woman = c.sex === "woman";
   const S = woman ? 0.8 : 0.92;
-  const kx = t ? 0.84 : 1;
-  const N = (b: number) => b * kx * (t ? 1.07 : 1);
-  const F = (b: number) => -b * kx * (t ? 0.9 : 1);
-  const hd = t ? 0.14 : 0;
+  const cx = 0.22 * t;
+  const nw = (b: number) => cx + b * (1 - 0.06 * t);
+  const fw = (b: number) => cx - b * (1 - 0.45 * t);
+  return { woman, S, cx, nw, fw, hx: 0.3 * t };
+};
+const shoulderOf = (g: ReturnType<typeof geom>, up: number, which: "near" | "far"): Pt =>
+  which === "near" ? [g.nw(g.S) - 0.1, SHY + 0.14 + up] : [g.fw(g.S) + 0.1, SHY + 0.14 + up + 0.04];
+const armPts = (sh: Pt, a: readonly [number, number]): [Pt, Pt, Pt, Pt] => {
+  const r = Math.PI / 180;
+  const e: Pt = [sh[0] + L1 * Math.sin(a[0] * r), sh[1] + L1 * Math.cos(a[0] * r)];
+  const dx = Math.sin((a[0] + a[1]) * r), dy = Math.cos((a[0] + a[1]) * r);
+  const w: Pt = [e[0] + L2 * dx, e[1] + L2 * dy];
+  return [sh, e, w, [w[0] + 0.13 * dx, w[1] + 0.13 * dy]];
+};
+
+/** موضع اليد على الشاشة (لوضع ورقة أو مكتب عندها) */
+export const eraHand = (id: CostumeId, turn: number, pose: EraPose, x: number, ground: number, u: number, facing: 1 | -1, which: "near" | "far" = "near"): Pt => {
+  const g = geom(COSTUMES[id], turn);
+  const up = pose.legs === "sit" ? SIT_DROP : 0;
+  const h = armPts(shoulderOf(g, up, which), pose[which])[3];
+  return [x + facing * u * h[0], ground + u * h[1]];
+};
+/** أعلى الرأس على الشاشة */
+export const eraTop = (pose: EraPose, ground: number, u: number) => ground - u * (7 - (pose.legs === "sit" ? SIT_DROP : 0));
+
+export const EraFigure: React.FC<{ id: CostumeId; turn?: number; pose?: EraPose; prop?: EraProp; x: number; ground: number; u: number; facing?: 1 | -1; uid: string; fid?: string }> = ({
+  id, turn = 0, pose = ERA_POSES.stand as EraPose, prop, x, ground, u, facing = 1, uid, fid = "e",
+}) => {
+  const c: Costume = COSTUMES[id];
+  const t = Math.max(0, Math.min(1, turn));
+  const g = geom(c, t);
+  const { woman, S, cx, nw, fw, hx } = g;
+  const sit = pose.legs === "sit";
+  const up = sit ? SIT_DROP : 0;
   const ink = { stroke: C.ink, strokeWidth: 0.035, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
-  const { shoulder: shY, waist: wY } = ERA_Y;
   const hem = -c.tunic.hem;
   const knee = c.tunic.hem > 1;
   const hw = knee ? 0.95 : woman ? 1.2 : 1.05;
+  const sk = pose.legs === "stride" ? 0.3 : pose.legs === "step" ? 0.14 : 0;
   const skin = col(c.skin);
   const tunic = col(c.tunic.color);
-  const clip = `${uid}-${id}-${view}-t`;
+  const trim = col(c.tunic.trim);
+  const clipId = `${uid}-${fid}-${id}-${t ? "q" : "f"}-t`;
+  const hc = col(c.headColor);
 
+  // ── الثوب ──
   const tunicPath = woman || !knee
-    ? `M${F(S)} ${shY} Q${hd * 0.3} ${shY - 0.08} ${N(S)} ${shY} C${N(S) + 0.12} -4 ${N(hw)} -1.8 ${N(hw)} ${hem} Q${hd * 0.3} ${hem + 0.06} ${F(hw)} ${hem} C${F(hw)} -1.8 ${F(S) - 0.12} -4 ${F(S)} ${shY} Z`
-    : `M${F(S)} ${shY} Q${hd * 0.3} ${shY - 0.08} ${N(S)} ${shY} L${N(0.74)} ${wY} L${N(hw)} ${hem} Q${hd * 0.3} ${hem + 0.05} ${F(hw)} ${hem} L${F(0.74)} ${wY} Z`;
+    ? `M${f(fw(S))} ${SHY} Q${f(cx)} ${SHY - 0.08} ${f(nw(S))} ${SHY} C${f(nw(S) + 0.12)} -4 ${f(nw(hw) + sk)} -1.8 ${f(nw(hw) + sk)} ${f(hem)} Q${f(cx + sk * 0.6)} ${f(hem + 0.06)} ${f(fw(hw) + sk * 0.4)} ${f(hem)} C${f(fw(hw))} -1.8 ${f(fw(S) - 0.12)} -4 ${f(fw(S))} ${SHY} Z`
+    : `M${f(fw(S))} ${SHY} Q${f(cx)} ${SHY - 0.08} ${f(nw(S))} ${SHY} L${f(nw(0.74))} ${WY} L${f(nw(hw) + sk)} ${f(hem)} Q${f(cx + sk * 0.6)} ${f(hem + 0.05)} ${f(fw(hw) + sk * 0.4)} ${f(hem)} L${f(fw(0.74))} ${WY} Z`;
+  // الجلوس: الجذع إلى الورك، والحِجر فوق الفخذين حتى الركبة ثم إلى الطرف
+  const hemS = knee ? -1.3 : -0.25;
+  const upperTorso = `M${f(fw(S))} ${SHY} Q${f(cx)} ${SHY - 0.08} ${f(nw(S))} ${SHY} L${f(nw(0.74))} ${WY} L${f(nw(0.8))} -3.45 L${f(fw(0.82))} -3.45 L${f(fw(0.74))} ${WY} Z`;
+  const lap = `M${f(fw(0.82))} ${HIP_SIT - 0.35} L${f(nw(0.8))} ${HIP_SIT - 0.35} L1.42 ${HIP_SIT - 0.3} Q1.72 ${HIP_SIT - 0.2} 1.56 ${HIP_SIT + 0.25} L1.6 ${hemS} Q1.3 ${hemS + 0.05} 1.0 ${hemS} L0.95 ${HIP_SIT + 0.3} L${f(fw(0.82))} ${HIP_SIT + 0.3} Z`;
 
-  // الذراعان: من الكتف إلى المرفق إلى الرسغ (القريبة تنثني قليلًا)
-  const arm = (near: boolean): Pt[] => {
-    const sx = near ? N(S - 0.06) : F(S - 0.06);
-    const ex = near ? N(S + 0.12) : F(S + 0.1);
-    const wx = near ? N(S + 0.02) + (t ? 0.08 : 0) : F(S + 0.06);
-    return [[sx, shY + 0.14], [ex, -4.4], [wx, ERA_Y.wrist]];
-  };
-  const wrapped = c.mantle?.kind === "himation" || c.mantle?.kind === "fringed-shawl";
-  const drawArm = (near: boolean) => {
-    const a = arm(near);
-    const sleeve = c.tunic.sleeves === "long";
-    const tone = near ? tunic : dark(tunic, 0.12);
-    return (
-      <g key={near ? "n" : "f"}>
-        <path d={P(...a)} stroke={C.ink} strokeWidth={0.34} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        <path d={P(...a)} stroke={sleeve ? tone : near ? skin : dark(skin, 0.1)} strokeWidth={0.27} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        {sleeve ? <path d={P([a[2]![0], a[2]![1] - 0.14], [a[2]![0], a[2]![1] - 0.04])} stroke={col(c.tunic.trim)} strokeWidth={0.3} /> : (
-          <path d={P(a[0]!, [a[0]![0] + (a[1]![0] - a[0]![0]) * 0.45, a[0]![1] + (a[1]![1] - a[0]![1]) * 0.45])} stroke={tone} strokeWidth={0.31} strokeLinecap="round" />
-        )}
-        <circle cx={a[2]![0]} cy={a[2]![1] + 0.12} r={0.13} fill={near ? skin : dark(skin, 0.1)} {...ink} />
-      </g>
-    );
-  };
-
-  // الساقان والقدمان
+  // ── الساقان والقدمان ──
   const legs = (() => {
-    const fx = t ? 0.1 : 0;
+    const fx = 0.1 * t;
+    const nf = sit ? 1.42 : nw(0.3) + fx + (pose.legs === "stride" ? 0.5 : pose.legs === "step" ? 0.28 : 0);
+    const ff = sit ? 1.2 : fw(0.3) + fx + (pose.legs === "stride" ? -0.35 : 0);
+    const top = sit ? hemS + 0.05 : hem + 0.05;
     const feet = (
       <g>
-        <ellipse cx={F(0.3) + fx} cy={-0.06} rx={0.24} ry={0.09} fill={col("#4A3426")} {...ink} />
-        <ellipse cx={N(0.3) + fx + 0.04} cy={-0.06} rx={0.26} ry={0.1} fill={col("#5A3E2A")} {...ink} />
+        <ellipse cx={ff} cy={-0.06} rx={0.24} ry={0.09} fill={col("#4A3426")} {...ink} />
+        <ellipse cx={nf + 0.04} cy={-0.06} rx={0.26} ry={0.1} fill={col("#5A3E2A")} {...ink} />
       </g>
     );
-    if (c.legs === "covered") return feet;
+    if (c.legs === "covered" && !sit) return feet;
     const trousers = c.legs === "trousers";
+    const bare = c.legs === "bare-sandal";
     const lw = trousers ? 0.3 : 0.22;
-    const lc = trousers ? col(c.trousers ?? "#4E6A5A") : skin;
+    const lc = trousers ? col(c.trousers ?? "#4E6A5A") : bare ? skin : col("#4A3426");
+    const startX = (foot: number) => (sit ? foot - 0.12 : (foot + cx) / 2);
     return (
       <g>
-        {[F(0.28) + fx * 0.5, N(0.28) + fx * 0.5].map((lx, i) => (
+        {[ff, nf].map((lx, i) => (
           <g key={i}>
-            <path d={P([lx, hem + 0.05], [lx + (t ? 0.04 : 0), -0.12])} stroke={C.ink} strokeWidth={lw + 0.07} strokeLinecap="round" />
-            <path d={P([lx, hem + 0.05], [lx + (t ? 0.04 : 0), -0.12])} stroke={i ? lc : dark(lc, 0.12)} strokeWidth={lw} strokeLinecap="round" />
-            {!trousers ? [0.18, 0.36].map((yy) => <path key={yy} d={P([lx - 0.11, -yy], [lx + 0.11, -yy - 0.05])} stroke={col("#6B4A2A")} strokeWidth={0.04} />) : null}
+            <path d={P([startX(lx), top], [lx - 0.02, -0.12])} stroke={C.ink} strokeWidth={lw + 0.07} strokeLinecap="round" />
+            <path d={P([startX(lx), top], [lx - 0.02, -0.12])} stroke={i ? lc : dark(lc, 0.12)} strokeWidth={lw} strokeLinecap="round" />
+            {bare ? [0.18, 0.36].map((yy) => <path key={yy} d={P([lx - 0.13, -yy], [lx + 0.09, -yy - 0.05])} stroke={col("#6B4A2A")} strokeWidth={0.04} />) : null}
           </g>
         ))}
         {feet}
@@ -98,126 +138,312 @@ export const EraFigure: React.FC<{ id: CostumeId; view: EraView; x: number; grou
     );
   })();
 
-  // الرداء الخارجي
-  const mantle = (() => {
+  // ── الذراعان (العضد والساعد منفصلان، لتغطي لفّة المرأة العضد ويخرج الساعد أمامها) ──
+  const arms = { near: armPts(shoulderOf(g, up, "near"), pose.near), far: armPts(shoulderOf(g, up, "far"), pose.far) };
+  const long = c.tunic.sleeves === "long";
+  const armColor = (far: boolean) => (far ? dark(tunic, 0.12) : tunic);
+  const upperArm = (which: "near" | "far") => {
+    const a = arms[which], far = which === "far";
+    return (
+      <g key={`u${which}`}>
+        <path d={P(a[0], a[1])} stroke={C.ink} strokeWidth={0.36} strokeLinecap="round" />
+        <path d={P(a[0], a[1])} stroke={long ? armColor(far) : far ? dark(skin, 0.1) : skin} strokeWidth={0.29} strokeLinecap="round" />
+        {!long ? <path d={P(a[0], [a[0][0] + (a[1][0] - a[0][0]) * 0.5, a[0][1] + (a[1][1] - a[0][1]) * 0.5])} stroke={armColor(far)} strokeWidth={0.33} strokeLinecap="round" /> : null}
+      </g>
+    );
+  };
+  const foreArm = (which: "near" | "far") => {
+    const a = arms[which], far = which === "far";
+    const sc = long ? armColor(far) : far ? dark(skin, 0.1) : skin;
+    return (
+      <g key={`f${which}`}>
+        <path d={P(a[1], a[2])} stroke={C.ink} strokeWidth={0.33} strokeLinecap="round" />
+        <path d={P(a[1], a[2])} stroke={sc} strokeWidth={0.26} strokeLinecap="round" />
+        {long ? <circle cx={a[2][0]} cy={a[2][1]} r={0.15} fill={trim} /> : null}
+        <circle cx={a[3][0]} cy={a[3][1]} r={0.13} fill={far ? dark(skin, 0.1) : skin} {...ink} />
+      </g>
+    );
+  };
+  const farInFront = arms.far[3][0] > cx + 0.15;
+
+  // ── الرداء الخارجي للرجال ──
+  const himation = (() => {
     const m = c.mantle;
-    if (!m || m.kind === "veil-mantle" || m.kind === "kandys") return null;
-    const mc = col(m.color);
+    if (!m || m.kind === "kandys") return null;
+    const mc = col(m.color), fold = dark(mc, 0.32), mt = col(m.trim);
     const full = m.kind === "fringed-shawl";
+    if (sit) {
+      return (
+        <g>
+          <path d={`M${f(fw(S) - 0.1)} ${SHY - 0.12 + up} C${f(fw(S) + 0.25)} ${SHY - 0.3 + up} ${f(fw(S) + 0.55)} ${SHY - 0.2 + up} ${f(fw(S) + 0.6)} ${SHY - 0.05 + up} C${f(cx + 0.1)} ${-4.9 + up} ${f(nw(0.55))} ${-4.0 + up} ${f(nw(0.8))} ${-3.45 + up} L${f(fw(0.82))} ${-3.45 + up} C${f(fw(S) - 0.25)} ${-4.2 + up} ${f(fw(S) - 0.25)} ${-5.0 + up} ${f(fw(S) - 0.1)} ${SHY - 0.12 + up} Z`} fill={mc} {...ink} />
+          <path d={`M${f(fw(0.82))} ${HIP_SIT - 0.4} C0.4 ${HIP_SIT - 0.55} 1.3 ${HIP_SIT - 0.5} 1.5 ${HIP_SIT - 0.25} C1.7 ${HIP_SIT + 0.3} 1.7 -1.2 1.62 -0.95 C1.3 -0.85 1.1 -1.05 0.98 -1.0 C0.9 -1.5 0.6 ${HIP_SIT + 0.35} ${f(fw(0.82))} ${HIP_SIT + 0.3} Z`} fill={mc} {...ink} />
+          {[0.3, 0.6].map((o) => <path key={o} d={`M${f(fw(S) + 0.4 - o * 0.2)} ${SHY + 0.35 + o * 0.5 + up} Q${f(cx + 0.1)} ${-4.6 + o * 0.5 + up} ${f(nw(0.7) - o * 0.1)} ${-3.6 + up}`} stroke={fold} strokeWidth={0.03} fill="none" />)}
+          {[0.2, 0.55].map((o) => <path key={`l${o}`} d={`M${f(0.2 + o)} ${HIP_SIT - 0.38} Q${f(0.7 + o)} ${HIP_SIT} ${f(1.0 + o * 0.6)} -1.1`} stroke={fold} strokeWidth={0.03} fill="none" />)}
+        </g>
+      );
+    }
     const bottom = full ? hem - 0.02 : -0.95;
-    const d = `M${F(S) - 0.12} ${shY - 0.1} L${F(S) + 0.42} ${shY - 0.14} C${0.1 + hd} -4.9 ${N(0.6)} -4 ${N(0.78)} -3.65 L${N(full ? 1.02 : 1.04)} ${-3.2} L${N(full ? 1.08 : 1.08)} ${bottom} Q${hd * 0.3} ${bottom + 0.06} ${F(full ? 1.1 : 1.12)} ${bottom} L${F(S) - 0.22} -3.6 Z`;
-    const edge: Pt[] = [[F(S) + 0.42, shY - 0.14], [N(0.78), -3.65]];
+    const d = `M${f(fw(S) - 0.1)} ${SHY - 0.12} C${f(fw(S) + 0.22)} ${SHY - 0.32} ${f(fw(S) + 0.55)} ${SHY - 0.22} ${f(fw(S) + 0.62)} ${SHY - 0.05}`
+      + ` C${f(cx + 0.12)} -4.9 ${f(nw(0.6))} -4.05 ${f(nw(0.84))} -3.6`
+      + ` C${f(nw(1.08) + sk * 0.4)} -3.2 ${f(nw(1.16) + sk)} -1.9 ${f(nw(1.06) + sk)} ${f(bottom)}`
+      + ` C${f(cx + 0.45 + sk)} ${f(bottom + 0.2)} ${f(cx - 0.3)} ${f(bottom - 0.12)} ${f(fw(1.12))} ${f(bottom + 0.05)}`
+      + ` C${f(fw(1.22))} -2.2 ${f(fw(S) - 0.32)} -3.8 ${f(fw(S) - 0.1)} ${SHY - 0.12} Z`;
     return (
       <g>
         <path d={d} fill={mc} {...ink} />
-        {/* طيات */}
-        {[0.35, 0.7, 1.05].map((o) => <path key={o} d={`M${F(S) + 0.3 - o * 0.25} ${shY + 0.3 + o * 0.5} Q${hd} ${-4.6 + o * 0.6} ${N(0.75) - o * 0.05} ${-3.2 + o * 0.45}`} stroke={dark(mc, 0.35)} strokeWidth={0.03} fill="none" opacity={0.7} />)}
-        {[-0.5, 0, 0.5].map((o) => <path key={`v${o}`} d={P([N(0.5) * 0 + o + hd * 0.3, -2.7], [o * 1.1 + hd * 0.3, bottom + 0.15])} stroke={dark(mc, 0.3)} strokeWidth={0.03} opacity={0.6} />)}
-        <path d={P(...edge)} stroke={col(m.trim)} strokeWidth={0.07} />
+        {/* طيات مقوّسة لينة: تنحدر من الكتف البعيد نحو الورك القريب، ثم تتدلى بانحناء */}
+        {[0.25, 0.5, 0.78, 1.05].map((o) => (
+          <path key={o} d={`M${f(fw(S) + 0.45 - o * 0.28)} ${f(SHY + 0.25 + o * 0.45)} C${f(cx - 0.1 - o * 0.1)} ${f(-4.7 + o * 0.5)} ${f(nw(0.4))} ${f(-3.9 + o * 0.45)} ${f(nw(0.86) - o * 0.08 + sk * 0.3)} ${f(-3.3 + o * 0.5)}`} stroke={fold} strokeWidth={0.032} fill="none" opacity={0.85} />
+        ))}
+        {[-0.55, -0.1, 0.35, 0.75].map((o, i) => (
+          <path key={`v${o}`} d={`M${f(cx + o + sk * 0.3)} ${-2.7 + i * 0.12} C${f(cx + o + 0.12)} -2.0 ${f(cx + o - 0.1)} -1.5 ${f(cx + o * 1.08 + sk * 0.5)} ${f(bottom + 0.1)}`} stroke={fold} strokeWidth={0.03} fill="none" opacity={0.7} />
+        ))}
+        <path d={`M${f(fw(S) + 0.62)} ${SHY - 0.05} C${f(cx + 0.12)} -4.9 ${f(nw(0.6))} -4.05 ${f(nw(0.84))} -3.6`} stroke={mt} strokeWidth={0.07} fill="none" />
         {full ? (
           <g>
-            {Array.from({ length: 16 }, (_, i) => {
-              const k = i / 15; const ex = edge[0]![0] + (edge[1]![0] - edge[0]![0]) * k, ey = edge[0]![1] + (edge[1]![1] - edge[0]![1]) * k;
-              return <path key={i} d={P([ex, ey], [ex + 0.06, ey + 0.13])} stroke={col(m.trim)} strokeWidth={0.035} />;
-            })}
-            {Array.from({ length: 18 }, (_, i) => { const xx = F(1.1) + (N(1.08) - F(1.1)) * (i / 17); return <path key={`h${i}`} d={P([xx, bottom], [xx, bottom + 0.14])} stroke={col(m.trim)} strokeWidth={0.035} />; })}
+            {Array.from({ length: 16 }, (_, i) => { const k = i / 15; const ex = fw(S) + 0.62 + (nw(0.84) - fw(S) - 0.62) * k, ey = SHY - 0.05 + (-3.6 - SHY + 0.05) * k; return <path key={i} d={P([ex, ey], [ex + 0.06, ey + 0.13])} stroke={mt} strokeWidth={0.035} />; })}
+            {Array.from({ length: 18 }, (_, i) => { const xx = fw(1.12) + (nw(1.06) - fw(1.12)) * (i / 17); return <path key={`h${i}`} d={P([xx, bottom], [xx, bottom + 0.14])} stroke={mt} strokeWidth={0.035} />; })}
           </g>
-        ) : <path d={`M${F(1.12)} ${bottom} Q${hd * 0.3} ${bottom + 0.06} ${N(1.08)} ${bottom}`} stroke={col(m.trim)} strokeWidth={0.06} fill="none" />}
-        {/* اليد البعيدة تمسك طرف الرداء */}
-        <circle cx={F(0.3)} cy={-4.05} r={0.13} fill={dark(skin, 0.08)} {...ink} />
+        ) : null}
       </g>
     );
   })();
-
-  const kandys = c.mantle?.kind === "kandys" ? (
-    <g>
-      <path d={`M${F(S) - 0.2} ${shY + 0.02} L${N(S) + 0.2} ${shY + 0.02} L${N(S) + 0.5} -1.95 L${F(S) - 0.5} -1.95 Z`} fill={col(c.mantle.color)} {...ink} />
-      <path d={`M${F(S) - 0.5} -1.95 L${N(S) + 0.5} -1.95`} stroke={col(c.mantle.trim)} strokeWidth={0.07} />
-    </g>
-  ) : null;
-
-  // الرأس والرقبة
-  const face = (rx: number, ry: number, cy: number = ERA_Y.head) => <ellipse cx={hd} cy={cy} rx={rx * (t ? 0.92 : 1)} ry={ry} fill={skin} {...ink} />;
-  const hc = col(c.headColor);
-  const neck = <path d={P([hd * 0.6, -6.1], [hd * 0.4, -5.66])} stroke={dark(skin, 0.06)} strokeWidth={0.27} strokeLinecap="round" />;
-  const beard = c.beard ? (() => {
-    const long = c.civ === "persian" ? -5.82 : c.civ === "mesopotamian" ? -5.55 : -6.02;
-    const sq = c.civ !== "greek";
-    return <path d={sq
-      ? `M${hd - 0.3} -6.42 L${hd - 0.29} ${long + 0.08} Q${hd} ${long - 0.04} ${hd + 0.29} ${long + 0.08} L${hd + 0.3} -6.42 Q${hd} -6.28 ${hd - 0.3} -6.42 Z`
-      : `M${hd - 0.33} -6.45 Q${hd - 0.3} ${long} ${hd} ${long - 0.04} Q${hd + 0.3} ${long} ${hd + 0.33} -6.45 Q${hd} -6.3 ${hd - 0.33} -6.45 Z`} fill={col(c.beard)} {...ink} />;
+  const kandys = c.mantle?.kind === "kandys" ? (() => {
+    const bottom = sit ? -2.4 : -1.95;
+    return (
+      <g>
+        <path d={`M${f(fw(S) - 0.22)} ${SHY + 0.02 + up} L${f(nw(S) + 0.16)} ${SHY + 0.02 + up} C${f(nw(S) + 0.32)} ${-4 + up} ${f(nw(S) + 0.42)} -3 ${f(nw(S) + 0.48)} ${bottom} L${f(fw(S) - 0.6)} ${bottom} C${f(fw(S) - 0.55)} -3 ${f(fw(S) - 0.42)} ${-4 + up} ${f(fw(S) - 0.22)} ${SHY + 0.02 + up} Z`} fill={col(c.mantle.color)} {...ink} />
+        <path d={`M${f(fw(S) - 0.6)} ${bottom} L${f(nw(S) + 0.48)} ${bottom}`} stroke={col(c.mantle.trim)} strokeWidth={0.07} />
+      </g>
+    );
   })() : null;
+
+  // ── الرأس ──
+  const headCy = -6.5;
+  const faceRx = 0.36 * (1 - 0.18 * t);
+  const face = (rx = faceRx, ry = 0.48, cy = headCy, dx = 0) => <ellipse cx={hx + dx} cy={cy} rx={rx} ry={ry} fill={skin} {...ink} />;
+  const beard = c.beard ? (() => {
+    const b = c.beard;
+    const bx = hx + 0.04 * t;
+    const L = b.kind === "short" ? -5.92 : b.kind === "long-round" ? -5.66 : -5.5;
+    const bc = col(b.color), bd = dark(bc, 0.35);
+    const wn = 0.34 * (1 - 0.1 * t), wf = 0.34 * (1 - 0.3 * t);
+    return (
+      <g>
+        {/* كتلة مستديرة طبيعية على الفك (لا مستطيل) */}
+        <path d={`M${f(bx - wf)} -6.5 C${f(bx - wf - 0.04)} -6.15 ${f(bx - wf * 0.7)} ${f(L + 0.1)} ${f(bx)} ${f(L)} C${f(bx + wn * 0.7)} ${f(L + 0.1)} ${f(bx + wn + 0.04)} -6.15 ${f(bx + wn)} -6.5 C${f(bx + wn * 0.6)} -6.3 ${f(bx - wf * 0.6)} -6.3 ${f(bx - wf)} -6.5 Z`} fill={bc} {...ink} />
+        {b.kind === "short" ? [-0.18, 0, 0.18].map((o) => <circle key={o} cx={bx + o} cy={L + 0.12 + Math.abs(o) * 0.25} r={0.06} fill={bd} opacity={0.5} />) : null}
+        {b.kind !== "short" ? [0, 1, 2].map((k) => <path key={k} d={`M${f(bx - wf * (0.8 - k * 0.15))} ${f(-6.2 + k * 0.17)} Q${f(bx)} ${f(-6.1 + k * 0.17)} ${f(bx + wn * (0.8 - k * 0.15))} ${f(-6.2 + k * 0.17)}`} stroke={bd} strokeWidth={0.03} fill="none" />) : null}
+        {b.kind === "long-curled" ? [-0.16, -0.05, 0.06, 0.17].map((o) => <circle key={`c${o}`} cx={bx + o} cy={L + 0.1 + Math.abs(o) * 0.2} r={0.055} fill={bd} />) : null}
+      </g>
+    );
+  })() : null;
+  const backMass = (color: string, top = -6.95, bottom = -6.2) => (t > 0 ? <path d={`M${f(hx - 0.1)} ${top} C${f(hx - 0.5)} ${top + 0.05} ${f(hx - 0.56)} ${bottom - 0.2} ${f(hx - 0.36)} ${bottom} L${f(hx - 0.05)} ${bottom} Z`} fill={color} {...ink} /> : null);
   const head = (() => {
     switch (c.head) {
       case "hair-short": return (
         <g>
-          {t ? <ellipse cx={hd - 0.24} cy={-6.58} rx={0.22} ry={0.32} fill={hc} {...ink} /> : null}
-          {face(0.36, 0.48)}
+          {backMass(hc)}
+          {face()}
           {beard}
-          <path d={`M${hd - 0.38} -6.5 C${hd - 0.46} -7.18 ${hd + 0.44} -7.2 ${hd + 0.38} -6.55 Q${hd + 0.3} -6.82 ${hd + 0.05} -6.86 Q${hd - 0.25} -6.86 ${hd - 0.38} -6.5 Z`} fill={hc} {...ink} />
-          {[-0.22, -0.08, 0.06, 0.2].map((o) => <circle key={o} cx={hd + o} cy={-6.86} r={0.06} fill={hc} />)}
+          <path d={`M${f(hx - 0.38 + 0.1 * t)} -6.52 C${f(hx - 0.48)} -7.2 ${f(hx + 0.44)} -7.2 ${f(hx + faceRx + 0.02)} -6.6 Q${f(hx + 0.3)} -6.86 ${f(hx + 0.05)} -6.88 Q${f(hx - 0.25)} -6.86 ${f(hx - 0.38 + 0.1 * t)} -6.52 Z`} fill={hc} {...ink} />
+          {[-0.22, -0.08, 0.06, 0.2].map((o) => <circle key={o} cx={hx + o + 0.04 * t} cy={-6.88} r={0.06} fill={hc} />)}
         </g>
       );
       case "felt-cap": return (
         <g>
-          {/* قلنسوة لبّاد لينة تغطي الرأس والأذنين والرقبة، والوجه مفتوح */}
-          <path d={`M${hd - 0.48} -5.72 C${hd - 0.56} -6.6 ${hd - 0.46} -7.22 ${hd + 0.02 + (t ? 0.1 : 0)} -7.32 C${hd + 0.38} -7.28 ${hd + 0.54} -6.9 ${hd + 0.5} -5.72 Z`} fill={hc} {...ink} />
-          <path d={`M${hd - 0.3} -7.0 Q${hd} -7.12 ${hd + 0.3} -7.0`} stroke={dark(hc, 0.3)} strokeWidth={0.03} fill="none" />
-          {face(0.27, 0.36, -6.42)}
+          {/* قلنسوة لبّاد لينة تغطي الرأس والأذنين والرقبة؛ في الثلاثة أرباع تبرز خلف الرأس وتميل قمتها للأمام */}
+          <path d={`M${f(hx - 0.5 - 0.12 * t)} -5.72 C${f(hx - 0.6 - 0.14 * t)} -6.6 ${f(hx - 0.48 - 0.06 * t)} -7.22 ${f(hx + 0.04 + 0.14 * t)} -7.34 C${f(hx + 0.38)} -7.28 ${f(hx + 0.52)} -6.9 ${f(hx + 0.48)} -5.72 Z`} fill={hc} {...ink} />
+          <path d={`M${f(hx - 0.3)} -7.0 Q${f(hx)} -7.12 ${f(hx + 0.3)} -7.0`} stroke={dark(hc, 0.3)} strokeWidth={0.03} fill="none" />
+          {face(0.27 * (1 - 0.15 * t), 0.36, -6.42, 0.05 * t)}
           {beard}
         </g>
       );
       case "wig": return (
         <g>
-          <path d={`M${hd - 0.46} -6.12 L${hd - 0.48} -6.78 C${hd - 0.46} -7.14 ${hd + 0.46} -7.14 ${hd + 0.48} -6.78 L${hd + 0.46} -6.12 Z`} fill={hc} {...ink} />
-          {face(0.3, 0.44, -6.45)}
-          <path d={`M${hd - 0.34} -6.8 Q${hd} -7.0 ${hd + 0.34} -6.8 L${hd + 0.34} -6.92 Q${hd} -7.1 ${hd - 0.34} -6.92 Z`} fill={hc} />
+          <path d={`M${f(hx - 0.46 - 0.08 * t)} -6.1 L${f(hx - 0.48 - 0.08 * t)} -6.78 C${f(hx - 0.46)} -7.14 ${f(hx + 0.46)} -7.14 ${f(hx + 0.48)} -6.78 L${f(hx + 0.46)} -6.1 Z`} fill={hc} {...ink} />
+          {face(0.3 * (1 - 0.15 * t), 0.44, -6.45, 0.06 * t)}
+          <path d={`M${f(hx - 0.3 + 0.08 * t)} -6.8 Q${f(hx + 0.06 * t)} -7.0 ${f(hx + 0.36)} -6.8 L${f(hx + 0.36)} -6.92 Q${f(hx)} -7.1 ${f(hx - 0.3 + 0.08 * t)} -6.92 Z`} fill={hc} />
         </g>
       );
       case "headband-long-hair": return (
         <g>
-          <path d={`M${hd - 0.48} -5.66 L${hd - 0.5} -6.7 C${hd - 0.48} -7.16 ${hd + 0.48} -7.16 ${hd + 0.5} -6.7 L${hd + 0.48} -5.66 Z`} fill={hc} {...ink} />
-          {face(0.31, 0.45, -6.45)}
+          <path d={`M${f(hx - 0.5 - 0.1 * t)} -5.66 L${f(hx - 0.52 - 0.1 * t)} -6.7 C${f(hx - 0.48)} -7.16 ${f(hx + 0.48)} -7.16 ${f(hx + 0.5)} -6.7 L${f(hx + 0.46)} -5.9 Z`} fill={hc} {...ink} />
+          {face(0.31 * (1 - 0.15 * t), 0.45, -6.45, 0.06 * t)}
           {beard}
-          <path d={`M${hd - 0.49} -6.86 Q${hd} -7.0 ${hd + 0.49} -6.86`} stroke={col("#C9A25A")} strokeWidth={0.08} fill="none" />
+          <path d={`M${f(hx - 0.5)} -6.86 Q${f(hx)} -7.0 ${f(hx + 0.5)} -6.86`} stroke={col("#C9A25A")} strokeWidth={0.08} fill="none" />
+        </g>
+      );
+      case "fillet-short-hair": return (
+        <g>
+          {backMass(hc, -6.95, -6.15)}
+          {face()}
+          {beard}
+          <path d={`M${f(hx - 0.38 + 0.1 * t)} -6.55 C${f(hx - 0.48)} -7.2 ${f(hx + 0.44)} -7.2 ${f(hx + faceRx + 0.02)} -6.62 Q${f(hx)} -6.95 ${f(hx - 0.38 + 0.1 * t)} -6.55 Z`} fill={hc} {...ink} />
+          <path d={`M${f(hx - 0.4)} -6.84 Q${f(hx)} -6.98 ${f(hx + 0.4)} -6.84`} stroke={col(c.belt ?? "#4A3A6A")} strokeWidth={0.08} fill="none" />
+          {t > 0 ? <path d={`M${f(hx - 0.38)} -6.84 Q${f(hx - 0.6)} -6.6 ${f(hx - 0.56)} -6.2`} stroke={col(c.belt ?? "#4A3A6A")} strokeWidth={0.06} fill="none" /> : null}
+        </g>
+      );
+      case "bronze-cap": return (
+        <g>
+          {face()}
+          {beard}
+          <path d={`M${f(hx - 0.42)} -6.68 C${f(hx - 0.44)} -7.28 ${f(hx + 0.44)} -7.28 ${f(hx + 0.42)} -6.68 Z`} fill={hc} {...ink} />
+          <path d={`M${f(hx - 0.46)} -6.68 L${f(hx + 0.46)} -6.68`} stroke={dark(hc, 0.3)} strokeWidth={0.07} />
+          <path d={`M${f(hx - 0.3 - 0.1 * t)} -7.12 Q${f(hx + 0.05)} -7.3 ${f(hx + 0.32)} -7.1`} stroke={dark(hc, 0.35)} strokeWidth={0.05} fill="none" />
         </g>
       );
       default: return null;
     }
   })();
 
-  // غطاء رأس المرأة ورداؤها: من فوق الرأس إلى ما تحت الصدر، والوجه بيضاوي سادة في فتحته
-  const veil = c.head === "veil" ? (
+  // ── لفّة المرأة (لكل حضارة طريقتها) ──
+  const wrap = c.wrap;
+  const womanBack = wrap?.kind === "persian-crown-veil" ? (
+    <path d={`M${f(hx - 0.3)} -7.1 C${f(fw(S) - 0.5)} -6 ${f(fw(S) - 0.62)} -3 ${f(fw(S) - 0.52)} -1.15 L${f(fw(S) + 0.12)} -1.25 C${f(fw(S))} -3 ${f(hx - 0.1)} -6 ${f(hx + 0.3)} -7.0 Z`} fill={col(wrap.color)} {...ink} />
+  ) : null;
+  const womanFront = (() => {
+    if (!wrap) return null;
+    const wc = col(wrap.color), w2 = col(wrap.second), wt = col(wrap.trim), fold = dark(wc, 0.3);
+    if (wrap.kind === "greek-mantle") return (
+      <g>
+        <path d={`M${f(hx - 0.62)} -6.45 C${f(hx - 0.7)} -7.3 ${f(hx + 0.66)} -7.3 ${f(hx + 0.6)} -6.45 C${f(hx + 0.66)} -6.0 ${f(nw(S) + 0.2)} -5.85 ${f(nw(S) + 0.26)} -5.3 C${f(nw(S) + 0.3)} -4.6 ${f(nw(0.92))} -3.9 ${f(nw(0.72))} -3.5 C${f(cx + 0.2)} -2.95 ${f(fw(0.6))} -2.3 ${f(fw(1.02))} -1.55 C${f(fw(1.18))} -2.4 ${f(fw(S) - 0.32)} -4.2 ${f(fw(S) - 0.28)} -5.3 C${f(fw(S) - 0.2)} -5.85 ${f(hx - 0.7)} -6.0 ${f(hx - 0.62)} -6.45 Z`} fill={wc} {...ink} />
+        {[0.2, 0.45, 0.7].map((o) => <path key={o} d={`M${f(nw(S) - o * 0.5)} ${f(-5.2 + o * 0.25)} C${f(cx)} ${f(-4.3 + o * 0.4)} ${f(fw(0.4))} ${f(-3.3 + o * 0.4)} ${f(fw(0.85) + o * 0.1)} ${f(-2.2 + o * 0.25)}`} stroke={fold} strokeWidth={0.032} fill="none" />)}
+        <path d={`M${f(nw(0.72))} -3.5 C${f(cx + 0.2)} -2.95 ${f(fw(0.6))} -2.3 ${f(fw(1.02))} -1.55`} stroke={wt} strokeWidth={0.07} fill="none" />
+        <path d={`M${f(nw(0.66))} -3.62 C${f(cx + 0.14)} -3.07 ${f(fw(0.56))} -2.42 ${f(fw(0.96))} -1.68`} stroke={wt} strokeWidth={0.03} strokeDasharray="0.08 0.08" fill="none" />
+        {face(0.3 * (1 - 0.15 * t), 0.41, -6.46, 0.05 * t)}
+      </g>
+    );
+    if (wrap.kind === "persian-crown-veil") return (
+      <g>
+        <path d={`M${f(hx - 0.48)} -6.9 C${f(hx - 0.54)} -6.2 ${f(hx - 0.42)} -5.72 ${f(hx)} -5.62 C${f(hx + 0.42)} -5.72 ${f(hx + 0.52)} -6.2 ${f(hx + 0.46)} -6.9 Z`} fill={w2} {...ink} />
+        {face(0.29 * (1 - 0.15 * t), 0.39, -6.42, 0.05 * t)}
+        <path d={`M${f(hx - 0.38)} -6.82 L${f(hx - 0.35)} -7.22 Q${f(hx)} -7.36 ${f(hx + 0.35)} -7.22 L${f(hx + 0.38)} -6.82 Z`} fill={wc} {...ink} />
+        {[-0.22, 0, 0.22].map((o) => <circle key={o} cx={hx + o} cy={-7.02} r={0.045} fill={wt} />)}
+        <path d={`M${f(fw(S) - 0.22)} ${SHY + 0.05} Q${f(cx)} ${SHY - 0.25} ${f(nw(S) + 0.22)} ${SHY + 0.05} C${f(nw(S) + 0.34)} -4.6 ${f(nw(S) + 0.22)} -3.72 ${f(nw(S) + 0.06)} -3.48 Q${f(cx)} -3.28 ${f(fw(S) - 0.06)} -3.48 C${f(fw(S) - 0.22)} -3.72 ${f(fw(S) - 0.34)} -4.6 ${f(fw(S) - 0.22)} ${SHY + 0.05} Z`} fill={w2} {...ink} />
+        {Array.from({ length: 11 }, (_, i) => { const k = i / 10; const xx = fw(S) - 0.06 + (nw(S) + 0.06 - fw(S) + 0.06) * k; return <circle key={i} cx={xx} cy={-3.5 + Math.sin(k * Math.PI) * 0.18} r={0.04} fill={wt} />; })}
+      </g>
+    );
+    if (wrap.kind === "egyptian-shawl") return (
+      <g>
+        {/* طوق عريض ملوّن يظهر في فتحة الشال */}
+        {[0, 1, 2].map((k) => <path key={k} d={`M${f(hx - 0.44 + k * 0.03)} ${f(-5.98 + k * 0.1)} Q${f(hx)} ${f(-5.45 + k * 0.12)} ${f(hx + 0.44 - k * 0.03)} ${f(-5.98 + k * 0.1)}`} stroke={col(["#3E6E8E", "#C8A15A", "#A9563A"][k]!)} strokeWidth={0.09} fill="none" />)}
+        <path d={`M${f(hx - 0.58)} -6.45 C${f(hx - 0.64)} -7.25 ${f(hx + 0.62)} -7.25 ${f(hx + 0.56)} -6.45 C${f(hx + 0.6)} -6.05 ${f(nw(S) + 0.16)} -5.85 ${f(nw(S) + 0.24)} -5.3 L${f(nw(S) + 0.28)} -3.9 L${f(fw(0.2))} -3.45 L${f(fw(S) - 0.28)} -3.9 L${f(fw(S) - 0.24)} -5.3 C${f(fw(S) - 0.16)} -5.85 ${f(hx - 0.6)} -6.05 ${f(hx - 0.58)} -6.45 Z`} fill={wc} {...ink} />
+        <path d={`M${f(fw(S) - 0.2)} -5.0 L${f(nw(0.4))} -3.48`} stroke={dark(wc, 0.25)} strokeWidth={0.04} />
+        {[0.15, 0.4].map((o) => <path key={o} d={`M${f(nw(S) + 0.1 - o)} -5.4 L${f(nw(S) + 0.05 - o * 0.6)} -3.95`} stroke={dark(wc, 0.15)} strokeWidth={0.025} />)}
+        {face(0.29 * (1 - 0.15 * t), 0.4, -6.45, 0.05 * t)}
+        <path d={`M${f(hx - 0.5)} -6.86 Q${f(hx)} -7.02 ${f(hx + 0.5)} -6.86`} stroke={w2} strokeWidth={0.1} fill="none" />
+        <path d={`M${f(hx - 0.5)} -6.86 Q${f(hx)} -7.02 ${f(hx + 0.5)} -6.86`} stroke={wt} strokeWidth={0.03} strokeDasharray="0.06 0.06" fill="none" />
+      </g>
+    );
+    // رافدية: خمار بأهداب، وشال بأهداب على الصدر، وعقد خرز
+    return (
+      <g>
+        <path d={`M${f(hx - 0.6)} -6.45 C${f(hx - 0.68)} -7.28 ${f(hx + 0.66)} -7.28 ${f(hx + 0.6)} -6.45 C${f(hx + 0.66)} -6.0 ${f(nw(S) + 0.22)} -5.8 ${f(nw(S) + 0.28)} -5.25 L${f(fw(S) - 0.28)} -5.25 C${f(fw(S) - 0.2)} -5.8 ${f(hx - 0.68)} -6.0 ${f(hx - 0.6)} -6.45 Z`} fill={wc} {...ink} />
+        {Array.from({ length: 14 }, (_, i) => { const xx = fw(S) - 0.28 + (nw(S) + 0.56 - fw(S)) * (i / 13); return <path key={i} d={P([xx, -5.25], [xx, -5.1])} stroke={wt} strokeWidth={0.035} />; })}
+        <path d={`M${f(nw(S) + 0.26)} -5.15 L${f(nw(S) + 0.32)} -3.95 L${f(fw(S) - 0.3)} -3.3 L${f(fw(S) - 0.26)} -4.85 Z`} fill={w2} {...ink} />
+        {Array.from({ length: 14 }, (_, i) => { const k = i / 13; const xx = nw(S) + 0.32 + (fw(S) - 0.3 - nw(S) - 0.32) * k, yy = -3.95 + 0.65 * k; return <path key={`b${i}`} d={P([xx, yy], [xx - 0.02, yy + 0.15])} stroke={wt} strokeWidth={0.035} />; })}
+        {[-0.24, -0.12, 0, 0.12, 0.24].map((o) => <circle key={o} cx={hx + o} cy={-5.5 + Math.abs(o) * -0.3} r={0.05} fill={wt} {...ink} strokeWidth={0.015} />)}
+        {face(0.3 * (1 - 0.15 * t), 0.41, -6.46, 0.05 * t)}
+      </g>
+    );
+  })();
+
+  // ── الأدوات ──
+  const hN = arms.near[3], hF = arms.far[3];
+  const propFront = (() => {
+    if (prop === "staff") return <path d={P([hN[0] + 0.02, hN[1] - 0.9], [hN[0] + 0.12, -0.02])} stroke={C.ink} strokeWidth={0.1} strokeLinecap="round" />;
+    if (prop === "scroll") {
+      const a = hF, b = hN;
+      return (
+        <g>
+          <path d={`M${f(a[0])} ${f(a[1] - 0.2)} L${f(b[0])} ${f(b[1] - 0.2)} L${f(b[0])} ${f(b[1] + 0.18)} L${f(a[0])} ${f(a[1] + 0.18)} Z`} fill={col("#F1E3C4")} {...ink} />
+          {[a, b].map((p, i) => <rect key={i} x={p[0] - 0.05} y={p[1] - 0.26} width={0.1} height={0.5} rx={0.04} fill={col("#C9A26A")} {...ink} />)}
+        </g>
+      );
+    }
+    if (prop === "tablet") return (
+      <g transform={`translate(${f(hF[0] + 0.08)} ${f(hF[1] - 0.12)}) rotate(-10)`}>
+        <rect x={-0.3} y={-0.22} width={0.6} height={0.42} rx={0.08} fill={col("#B88A5E")} {...ink} />
+        {[[-0.2, -0.08], [-0.08, -0.08], [0.04, -0.08], [0.16, -0.08], [-0.2, 0.06], [-0.06, 0.06], [0.08, 0.06]].map(([a, b2], i) => <path key={i} d={`M${a} ${b2} l0.06 -0.025 l-0.01 0.06 Z`} fill={dark(col("#B88A5E"), 0.45)} />)}
+        <path d={P([hN[0] - hF[0] - 0.08, hN[1] - hF[1] + 0.12], [hN[0] - hF[0] + 0.05, hN[1] - hF[1] - 0.15])} stroke={col("#6B4A2A")} strokeWidth={0.05} />
+      </g>
+    );
+    if (prop === "jar") {
+      const m: Pt = [(hN[0] + hF[0]) / 2 + 0.1, (hN[1] + hF[1]) / 2];
+      return (
+        <g transform={`translate(${f(m[0])} ${f(m[1])}) rotate(110) scale(0.055)`}>
+          <path d="M-4 -9 Q-7 -2 -6 4 Q-5 9 0 9.5 Q5 9 6 4 Q7 -2 4 -9 L3 -11 H-3 Z" fill={col("#C27A48")} stroke={C.ink} strokeWidth={0.6} />
+        </g>
+      );
+    }
+    if (prop === "sack") return <path d={`M${f(hN[0] - 0.2)} ${f(hN[1] + 0.05)} Q${f(hN[0] - 0.32)} ${f(hN[1] + 0.45)} ${f(hN[0] - 0.12)} ${f(hN[1] + 0.6)} H${f(hN[0] + 0.2)} Q${f(hN[0] + 0.34)} ${f(hN[1] + 0.45)} ${f(hN[0] + 0.2)} ${f(hN[1] + 0.05)} Z`} fill={col("#D8C29A")} {...ink} />;
+    return null;
+  })();
+  const satchel = prop === "satchel" ? (
     <g>
-      <path d={`M${hd - 0.62} -6.5 C${hd - 0.68} -7.32 ${hd + 0.68} -7.32 ${hd + 0.62} -6.5 C${hd + 0.7} -6.0 ${N(S) + 0.24} -5.78 ${N(S) + 0.3} -5.2 L${N(S) + 0.34} -3.55 Q${hd * 0.4} -3.25 ${F(S) - 0.34} -3.55 L${F(S) - 0.28} -5.2 C${F(S) - 0.22} -5.78 ${hd - 0.7} -6.0 ${hd - 0.62} -6.5 Z`} fill={hc} {...ink} />
-      {[-0.2, 0.15].map((o) => <path key={o} d={`M${hd + o} -5.9 Q${hd + o * 1.6} -4.7 ${hd + o * 2.4} -3.5`} stroke={dark(hc, 0.3)} strokeWidth={0.03} fill="none" opacity={0.7} />)}
-      <path d={`M${N(S) + 0.34} -3.55 Q${hd * 0.4} -3.25 ${F(S) - 0.34} -3.55`} stroke={col(c.mantle?.trim ?? c.tunic.trim)} strokeWidth={0.06} fill="none" />
-      {face(0.3, 0.41, -6.46)}
+      <path d={P([nw(S) - 0.25, SHY + 0.05 + up], [fw(0.6), -3.4 + up])} stroke={col("#5A3A26")} strokeWidth={0.07} />
+      <rect x={fw(0.95)} y={-3.5 + up} width={0.48} height={0.42} rx={0.08} fill={col("#7A4A22")} {...ink} />
     </g>
   ) : null;
 
+  const stool = sit ? (
+    <g>
+      <path d={`M-0.72 ${HIP_SIT + 0.25} H0.72 V${HIP_SIT + 0.4} H-0.72 Z`} fill={col("#7A5C46")} {...ink} />
+      <path d={`M-0.6 ${HIP_SIT + 0.4} V0 M0.6 ${HIP_SIT + 0.4} V0`} stroke={C.ink} strokeWidth={0.1} />
+    </g>
+  ) : null;
+  const shade = <rect x={-3} y={-8} width={3 + cx - 0.3} height={9} fill="#2B1E14" opacity={0.09} clipPath={`url(#${clipId})`} />;
+  const pleats = c.tunic.pleats ? (
+    <g clipPath={`url(#${clipId})`} opacity={0.55}>
+      {Array.from({ length: 13 }, (_, i) => { const xx = fw(hw) + (nw(hw) - fw(hw)) * (i / 12); return <path key={i} d={`M${f(cx + (xx - cx) * 0.45)} -4.6 Q${f(xx)} -2.4 ${f(xx + sk * 0.4)} ${f(hem)}`} stroke={dark(tunic, 0.25)} strokeWidth={0.022} fill="none" />; })}
+    </g>
+  ) : null;
+
+  const upperG = (children: React.ReactNode) => <g transform={up ? `translate(0 ${up})` : undefined}>{children}</g>;
+  const headTilt = (children: React.ReactNode) => (
+    <g transform={`rotate(${f((pose.head ?? 0) * 0.6)} ${f(hx * 0.6)} ${f(-5.98 + up)})`}>{upperG(children)}</g>
+  );
+
   return (
     <g transform={`translate(${x} ${ground}) scale(${u * facing} ${u})`}>
-      <defs><clipPath id={clip}><path d={tunicPath} /></clipPath></defs>
-      <ellipse cx={0.1} cy={0.02} rx={1.25} ry={0.12} fill="#2B1E14" opacity={0.18} />
+      <defs><clipPath id={clipId}><path d={sit ? upperTorso : tunicPath} transform={sit ? `translate(0 ${up})` : undefined} /></clipPath></defs>
+      <ellipse cx={sit ? 0.5 : 0.1} cy={0.02} rx={sit ? 1.4 : 1.25} ry={0.12} fill="#2B1E14" opacity={0.18} />
+      {womanBack}
       {kandys}
-      {t && !wrapped ? drawArm(false) : null}
+      {stool}
+      {!farInFront && t > 0 ? <>{upperArm("far")}{foreArm("far")}</> : null}
       {legs}
-      <path d={tunicPath} fill={tunic} {...ink} />
-      <rect x={-3} y={-8} width={3 + hd - 0.25} height={9} fill="#2B1E14" opacity={0.09} clipPath={`url(#${clip})`} />
-      {!woman ? <path d={P([hd * 0.4 + 0.06, shY + 0.1], [hd * 0.3 + 0.06, hem + 0.05])} stroke={col(c.tunic.trim)} strokeWidth={0.05} opacity={0.8} /> : null}
-      <path d={`M${F(hw)} ${hem} Q${hd * 0.3} ${hem + 0.06} ${N(hw)} ${hem}`} stroke={col(c.tunic.trim)} strokeWidth={0.07} fill="none" />
-      {c.collar ? <path d={`M${F(0.56)} ${shY + 0.02} Q${hd} ${shY + 0.55} ${N(0.56)} ${shY + 0.02} L${N(0.4)} ${shY - 0.02} Q${hd} ${shY + 0.34} ${F(0.4)} ${shY - 0.02} Z`} fill={col(c.collar)} {...ink} /> : null}
-      {c.belt && !woman ? <path d={`M${F(0.76)} ${wY - 0.06} L${N(0.76)} ${wY - 0.06} L${N(0.77)} ${wY + 0.08} L${F(0.77)} ${wY + 0.08} Z`} fill={col(c.belt)} {...ink} /> : null}
-      {neck}
-      {woman ? <>{!t ? drawArm(false) : null}{drawArm(true)}{veil}</> : (
+      {sit ? <path d={lap} fill={tunic} {...ink} /> : null}
+      {sit ? upperG(<path d={upperTorso} fill={tunic} {...ink} />) : <path d={tunicPath} fill={tunic} {...ink} />}
+      {shade}
+      {pleats}
+      {!woman ? upperG(<path d={P([cx + 0.06, SHY + 0.1], [cx + 0.06 + sk * 0.2, sit ? -3.45 : hem + 0.05])} stroke={trim} strokeWidth={0.05} opacity={0.8} />) : null}
+      {!sit ? <path d={`M${f(fw(hw) + sk * 0.4)} ${f(hem)} Q${f(cx + sk * 0.6)} ${f(hem + 0.06)} ${f(nw(hw) + sk)} ${f(hem)}`} stroke={trim} strokeWidth={0.07} fill="none" /> : null}
+      {upperG(<>
+        {c.collar ? <path d={`M${f(fw(0.56))} ${SHY + 0.02} Q${f(cx)} ${SHY + 0.55} ${f(nw(0.56))} ${SHY + 0.02} L${f(nw(0.4))} ${SHY - 0.02} Q${f(cx)} ${SHY + 0.34} ${f(fw(0.4))} ${SHY - 0.02} Z`} fill={col(c.collar)} {...ink} /> : null}
+        {c.belt && !woman ? <path d={`M${f(fw(0.76))} ${WY - 0.06} L${f(nw(0.76))} ${WY - 0.06} L${f(nw(0.77))} ${WY + 0.08} L${f(fw(0.77))} ${WY + 0.08} Z`} fill={col(c.belt)} {...ink} /> : null}
+        <path d={P([hx * 0.6, -6.1], [hx * 0.4, -5.66])} stroke={dark(skin, 0.06)} strokeWidth={0.27} strokeLinecap="round" />
+      </>)}
+      {satchel}
+      {woman ? (
         <>
-          {mantle}
-          {!t && !wrapped ? drawArm(false) : null}
-          {drawArm(true)}
-          {head}
+          {farInFront || t === 0 ? upperArm("far") : null}
+          {upperArm("near")}
+          {upperG(womanFront)}
+          {farInFront || t === 0 ? foreArm("far") : null}
+          {foreArm("near")}
+        </>
+      ) : (
+        <>
+          {himation}
+          {farInFront || t === 0 ? <>{upperArm("far")}{foreArm("far")}</> : null}
+          {upperArm("near")}
+          {foreArm("near")}
+          {headTilt(head)}
         </>
       )}
+      {propFront}
     </g>
   );
 };

@@ -12,7 +12,7 @@ import path from "node:path";
 
 vi.mock("../src/remotion/useBrandFonts", () => ({ useBrandFonts: () => true }));
 
-const { COSTUMES, CIVS, HEADS_TALL } = await import("../src/remotion/dafatir/characters/costumes");
+const { COSTUMES, BASE_COSTUMES, HEADS_TALL } = await import("../src/remotion/dafatir/characters/costumes");
 const { FP_BOARDS, FP_FOLDER, FP_EPISODE, fpFileName, fpVariantName } = await import("../src/remotion/dafatir/figureSheet/boards");
 const { FigureSheetBoard, FP_STILLS } = await import("../src/remotion/dafatir/figureSheet/FigureSheetBoard");
 const { assertTemplatesApproved, loadApprovals, PROPOSED } = await import("../src/plan/templateApproval");
@@ -23,8 +23,7 @@ const code = (f: string) => readFileSync(path.join(root, f), "utf8").replace(/\/
 
 describe("مكتبة أزياء الحضارات", () => {
   it("أربع حضارات على الأقل، رجل وامرأة لكل منها، بلا عمامة ولا جلابية", () => {
-    expect([...CIVS]).toEqual(expect.arrayContaining(["greek", "persian", "egyptian", "mesopotamian"]));
-    for (const civ of CIVS) for (const sex of ["man", "woman"]) expect(Object.values(COSTUMES).some((c) => c.civ === civ && c.sex === sex), `${civ} ${sex}`).toBe(true);
+    for (const civ of ["greek", "persian", "egyptian", "mesopotamian"] as const) for (const sex of ["man", "woman"]) expect(Object.values(COSTUMES).some((c) => c.civ === civ && c.sex === sex), `${civ} ${sex}`).toBe(true);
     const src = readFileSync(path.join(root, "src/remotion/dafatir/characters/costumes.ts"), "utf8").replace(/\/\*\*[\s\S]*?\*\//, "");
     expect(src).not.toMatch(/turban|عمامة|jalab|جلابية/i);
     expect(COSTUMES["greek-man"].mantle.kind).toBe("himation");
@@ -35,11 +34,22 @@ describe("مكتبة أزياء الحضارات", () => {
 
   it("المرأة: ثوب إلى الكعبين بلا حزام، وغطاء رأس ساتر", () => {
     for (const c of Object.values(COSTUMES).filter((x) => x.sex === "woman")) {
-      expect(c.head).toBe("veil");
+      expect(c.head).toBe("wrap");
       expect(c.legs).toBe("covered");
       expect(c.tunic.hem).toBeLessThan(0.3);
       expect("belt" in c).toBe(false);
     }
+    // لكل حضارة طريقة لفّ خاصة بها (لا شكل واحد للكل)
+    const wraps = Object.values(COSTUMES).filter((x) => x.sex === "woman").map((x) => ("wrap" in x ? x.wrap.kind : ""));
+    expect(new Set(wraps).size).toBe(wraps.length);
+  });
+
+  it("اللحى كتلة مستديرة لا مستطيل، والثلاثة أرباع تلتفت فعلًا", () => {
+    const src = code("src/remotion/dafatir/characters/EraFigure.tsx");
+    expect(src).not.toMatch(/sq\s*\?/);
+    expect(src).toMatch(/const nw = \(b: number\) => cx \+ b \* \(1 - 0\.06 \* t\)/);
+    expect(src).toMatch(/const fw = \(b: number\) => cx - b \* \(1 - 0\.45 \* t\)/);
+    for (const c of Object.values(COSTUMES)) if ("beard" in c) expect(["short", "long-round", "long-curled"]).toContain(c.beard.kind);
   });
 
   it("الرأس بلا ملامح في كود الرسم", () => {
@@ -51,7 +61,7 @@ describe("مكتبة أزياء الحضارات", () => {
 describe("لوحة النِّسَب والأزياء", () => {
   it("ثلاث صور تُبنى: رجل يوناني، رجل فارسي، امرأة، ومعها بقية المكتبة", () => {
     expect(FP_BOARDS.map((b) => b.main)).toEqual(["greek-man", "persian-man", "greek-woman"]);
-    expect(new Set(FP_BOARDS.flatMap((b) => [b.main, ...b.extras]))).toEqual(new Set(Object.keys(COSTUMES)));
+    expect(new Set(FP_BOARDS.flatMap((b) => [b.main, ...b.extras]))).toEqual(new Set(BASE_COSTUMES));
     expect(fpFileName({ scene: 2 })).toBe("لوحة-2.png");
     expect(FP_STILLS).toHaveLength(3);
     for (const s of FP_STILLS) {

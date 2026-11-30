@@ -42,8 +42,8 @@ export const FigureSheetBoard: React.FC<FigureSheetProps> = ({ scene }) => {
         ))}
         <path d={`M150 ${ground} H1800`} stroke={C.ink} strokeWidth={3} />
         <text x={660} y={top - 40} direction="rtl" textAnchor="middle" style={{ fontFamily: AMIRI, fontWeight: 700, fontSize: 46, fill: C.inkText }}>{main.nameAr}: {main.partsAr.join("، ")}</text>
-        <EraFigure uid={uid} id={def.main} view="front" x={470} ground={ground} u={u} />
-        <EraFigure uid={uid} id={def.main} view="three-quarter" x={880} ground={ground} u={u} />
+        <EraFigure uid={uid} id={def.main} turn={0} x={470} ground={ground} u={u} />
+        <EraFigure uid={uid} id={def.main} turn={1} x={880} ground={ground} u={u} />
         <text x={470} y={ground + 52} textAnchor="middle" direction="rtl" style={{ fontFamily: TAJ, fontWeight: 500, fontSize: 28, fill: C.inkSoft }}>أمامي</text>
         <text x={880} y={ground + 52} textAnchor="middle" direction="rtl" style={{ fontFamily: TAJ, fontWeight: 500, fontSize: 28, fill: C.inkSoft }}>ثلاثة أرباع</text>
         {/* بقية مكتبة الأزياء */}
@@ -53,7 +53,7 @@ export const FigureSheetBoard: React.FC<FigureSheetProps> = ({ scene }) => {
           const x = def.extras.length === 1 ? 1530 : 1380 + i * (300 / Math.max(1, def.extras.length - 1));
           return (
             <g key={id}>
-              <EraFigure uid={uid} id={id} view="three-quarter" x={x} ground={ground} u={86} />
+              <EraFigure uid={uid} id={id} turn={1} x={x} ground={ground} u={86} />
               <text x={x} y={ground + 52} textAnchor="middle" direction="rtl" style={{ fontFamily: TAJ, fontWeight: 700, fontSize: 26, fill: C.inkText }}>{COSTUMES[id].nameAr}</text>
             </g>
           );
