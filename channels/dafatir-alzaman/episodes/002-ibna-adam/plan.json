@@ -12,7 +12,7 @@
     "watermark": true,
     "chapterLabel": false
   },
-  "updatedAt": "2026-11-30T06:11:13.671Z",
+  "updatedAt": "2026-11-30T06:43:13.643Z",
   "intro": false,
   "chapters": [
     {
@@ -137,7 +137,7 @@
         {
           "id": "c1-s11",
           "template": "horizon-shot",
-          "narration": "فتُقبّل قربانُ أحدهما، ولم يُتقبّل قربانُ الآخر.",
+          "narration": "فتقبّل الله قربان أحدهما، ولم يتقبّل قربان الآخر.",
           "line": 52,
           "props": {
             "shot": "bd02-offerings",
@@ -150,17 +150,19 @@
             "carrySeconds": "4.35",
             "carryAuto": "1"
           },
-          "sfx": []
+          "sfx": [],
+          "edited": true
         },
         {
           "id": "c1-s12",
           "template": "horizon-shot",
-          "narration": "كيف عرفا أن قربانًا قُبل وآخر رُدّ؟ القرآن لا يذكر ذلك.",
+          "narration": "كيف عرفا أن الله تقبّل قربانًا وردّ آخر؟ القرآن لا يذكر ذلك.",
           "line": 54,
           "props": {
             "shot": "bd02-offerings"
           },
-          "sfx": []
+          "sfx": [],
+          "edited": true
         },
         {
           "id": "c1-s13",
@@ -180,12 +182,13 @@
         {
           "id": "c1-s17",
           "template": "horizon-shot",
-          "narration": "فهدّد الذي لم يُتقبّل قربانُه أخاه بالقتل.",
+          "narration": "فهدّد الذي لم يتقبّل الله قربانه أخاه بالقتل.",
           "line": 58,
           "props": {
             "shot": "bd02-wind-cloth"
           },
-          "sfx": []
+          "sfx": [],
+          "edited": true
         },
         {
           "id": "c1-s19",
@@ -467,12 +470,13 @@
         {
           "id": "c1-s48",
           "template": "horizon-shot",
-          "narration": "بقي أولًا أن قربان أحد الأخوين لم يُقبَل، فهدّد أخاه، ثم وقع ما هدّده به. فكيف بدأت القصة بقربان وانتهت إلى قتل؟",
+          "narration": "بقي أولًا أن الله لم يقبل قربان أحد الأخوين، فهدّد أخاه، ثم وقع ما هدّده به. فكيف بدأت القصة بقربان وانتهت إلى قتل؟",
           "line": 108,
           "props": {
             "shot": "bd02-crack-grows"
           },
-          "sfx": []
+          "sfx": [],
+          "edited": true
         },
         {
           "id": "c1-s49",
