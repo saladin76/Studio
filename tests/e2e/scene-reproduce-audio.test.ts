@@ -10,10 +10,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { browserPlanRevision } from "../../src/plan/revision";
-import { CASES, selectedChannels, type ChannelCase } from "./channels";
+import { CASES, E2E_EPISODE, selectedChannels, type ChannelCase } from "./channels";
 import { ffmpeg, fixturesDir, generateVoiceConfirmed, probe, sha256File, startStudio, waitFor, type Studio, passEditor } from "./harness";
 
-const EP = "001";
+const EP = E2E_EPISODE;
 const realFetch = globalThis.fetch;
 beforeAll(() => {
   globalThis.fetch = (async (input: any, init?: any) => {

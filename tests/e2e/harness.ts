@@ -15,6 +15,7 @@ import path from "node:path";
 import { createServer, type ViteDevServer } from "vite";
 import { balApi } from "../../app/server/api";
 import { cleanGitEnv } from "../../scripts/git-env.mjs";
+import { E2E_EPISODE } from "./channels";
 
 export const repo = path.resolve(import.meta.dirname, "..", "..");
 export const fixturesDir = path.join(repo, "tests", "fixtures", "e2e");
@@ -118,7 +119,7 @@ export const startStudio = async (channel: string): Promise<Studio> => {
     await rm(backupDir, { recursive: true, force: true });
     // Staged render media of this run only (renders/ is git-ignored).
     const staged = path.join(repo, "renders", ".private-media", "_render", channel);
-    if (existsSync(staged)) for (const d of await readdir(staged)) if (d.startsWith("001-e2e-")) await rm(path.join(staged, d), { recursive: true, force: true });
+    if (existsSync(staged)) for (const d of await readdir(staged)) if (d.startsWith(`${E2E_EPISODE}-e2e-`)) await rm(path.join(staged, d), { recursive: true, force: true });
     for (const dir of [staged, path.join(repo, "renders", ".private-media", "_render"), path.join(repo, "renders", ".private-media")])
       await rmdir(dir).catch(() => undefined);
   };

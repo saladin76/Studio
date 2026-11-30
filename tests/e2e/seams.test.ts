@@ -13,10 +13,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { browserPlanRevision } from "../../src/plan/revision";
-import { CASES, selectedChannels, type ChannelCase } from "./channels";
+import { CASES, E2E_EPISODE, selectedChannels, type ChannelCase } from "./channels";
 import { ffmpeg, fixturesDir, generateVoiceConfirmed, probe, startStudio, waitFor, type Studio, passEditor } from "./harness";
 
-const EP = "001";
+const EP = E2E_EPISODE;
 const fakeCalls: { kind: string; text: string; body?: any }[] = [];
 const outgoing: string[] = [];
 const realFetch = globalThis.fetch;

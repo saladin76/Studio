@@ -12,10 +12,10 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { browserPlanRevision } from "../../src/plan/revision";
-import { CASES, selectedChannels, type ChannelCase } from "./channels";
+import { CASES, E2E_EPISODE, selectedChannels, type ChannelCase } from "./channels";
 import { ffmpeg, fixturesDir, generateVoiceConfirmed, probe, sha256File, startStudio, tree, waitFor, type Studio, passEditor } from "./harness";
 
-const EP = "001";
+const EP = E2E_EPISODE;
 /**
  * Whether the fixed test episode gets shorter in seconds. «زبدة الكتب»: its first scene is a verse lead-in (ends with «:»,
  * intended stillness, never paced) and its last narrated scene is held by the time its words need on screen (textSeconds), so its

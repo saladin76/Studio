@@ -2,7 +2,7 @@
 title: "رحلة الاختبار: السعي"
 domain: psychology
 style: kinetic
-episode: "001"
+episode: "090"
 alt_titles:
   - "كيف تصنع خطوة صغيرة فرقًا كبيرًا في حياتك؟"
   - "لماذا لا يضيع السعي الصادق مع الأيام؟"

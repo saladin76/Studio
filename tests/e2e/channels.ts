@@ -24,6 +24,15 @@ export type ChannelCase = {
   episodeTone: string;
 };
 
+/**
+ * The e2e episode number (every channel). D272 (`src/plan/buildGuard.ts`): an episode whose number matches a storyboard
+ * registered in templates/approvals.json (folder ending in `-NNN`, same channel) never gets the default plan, and the
+ * journeys build exactly that default plan. The fixture therefore takes a number no storyboard names in any channel
+ * (001/002/010/100 are real storyboarded episodes); tests/e2e-episode-numbers.test.ts keeps it that way. The guard is
+ * not weakened: it still applies to every real episode.
+ */
+export const E2E_EPISODE = "090";
+
 export const CASES: Record<string, ChannelCase> = {
   balislam: {
     channel: "balislam", slug: "e2e-journey", title: "رحلة الاختبار: السعي", domain: "psychology",
