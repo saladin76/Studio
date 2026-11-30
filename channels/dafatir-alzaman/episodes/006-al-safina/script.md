@@ -2,7 +2,7 @@
 title: "سفينة نوح عليه السلام والطوفان"
 domain: islamic
 episode: "006"
-status: "مسودة"
+status: "معتمد"
 series: bidayat
 series_number: 4
 quran_audio: false
