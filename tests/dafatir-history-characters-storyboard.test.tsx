@@ -1,0 +1,134 @@
+/**
+ * ستوري بورد «التاريخ بالشخصيات» لحلقات التاريخ العام في «دفاتر الزمن» (D256، قاعدة D228):
+ * - ٣ نماذج إخراج × ٦ مشاهد من 024 «فارس واليونان» بكلام الراوي حرفًا (من السكريبت نفسه)، «مقترح» فلا تصل إلى الإنتاج.
+ * - الشخصيات بأسلوب «أ» في النماذج الثلاثة (قرار المالك)، معلنة بإعلان D249 وتمر بـcharacterPolicyIssues، ولا ذكر لمن
+ *   لا يُصوَّر في كلام المشاهد.
+ * - مشاهد حقيقية لا صفحات دفتر: لا Page ولا Spine ولا PageStack في اللوحة.
+ * - الطريق الملكي نقطتان وحدهما (routeDocumented "none"): لا خط ولا علامة تتحرك.
+ * - كل لوحة تُبنى (markup فقط، لا رندر صورة على الماك) بسطر ترجمتها وأسماء أماكنها.
+ */
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+vi.mock("../src/remotion/useBrandFonts", () => ({ useBrandFonts: () => true }));
+
+const { HC_BOARDS, HC_EPISODE, HC_FIGURE_STYLE, HC_FOLDER, HC_PLACES, HC_SCENES, ROYAL_ROAD, hcFileName, hcSceneSpecs, hcVariantName, royalRoadDrawing } =
+  await import("../src/remotion/dafatir/historyChars/boards");
+const { FL_SCENES } = await import("../src/remotion/dafatir/characters/boards");
+const { HistoryCharsBoard, HC_STILLS } = await import("../src/remotion/dafatir/historyChars/HistoryCharsBoard");
+const { characterPolicyIssues, characterSpecIssues, episodeSacredMentions } = await import("../src/plan/characterPolicy");
+const { assertTemplatesApproved, loadApprovals, PROPOSED } = await import("../src/plan/templateApproval");
+const { registryTemplateKeys } = await import("../src/plan/templateRegistryKeys");
+const { STORYBOARD_SETS, buildStillsJob, validateStillsJob } = await import("../src/render/worker/stillsProtocol");
+
+const root = path.resolve(__dirname, "..");
+const code = (f: string) => readFileSync(path.join(root, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+const BOARD = "src/remotion/dafatir/historyChars/HistoryCharsBoard.tsx";
+
+describe("«التاريخ بالشخصيات»: البيانات", () => {
+  it("ستة مشاهد × ثلاثة نماذج بمعرّفات storyboard- فريدة، وأسماء الملفات العربية", () => {
+    expect(HC_SCENES.map((s) => s.scene)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const scene of [1, 2, 3, 4, 5, 6]) expect(HC_BOARDS.filter((b) => b.scene === scene).map((b) => b.variant)).toEqual(["a", "b", "c"]);
+    expect(new Set(HC_BOARDS.map((b) => b.composition)).size).toBe(HC_BOARDS.length);
+    for (const b of HC_BOARDS) {
+      expect(b.composition).toMatch(/^storyboard-dafatir-history-s[1-6]-[abc]$/);
+      expect(b.motion.length).toBeGreaterThan(40);
+      expect(b.why.length).toBeGreaterThan(30);
+    }
+    expect(hcFileName({ scene: 3, variant: "c" })).toBe("مشهد-3-نموذج-ج.png");
+    expect(HC_FIGURE_STYLE).toBe("a");
+  });
+
+  it("كلام الراوي حرفًا من سكريبت 024 ومن مجموعة الشخصيات نفسها", () => {
+    const script = readFileSync(path.join(root, "channels/dafatir-alzaman/episodes", HC_EPISODE, "script.md"), "utf8");
+    for (const s of HC_SCENES) {
+      const fl = FL_SCENES.find((x) => x.scene === s.scene)!;
+      expect(s.narration).toBe(fl.narration);
+      expect(s.narration).toContain(s.caption);
+      for (const sentence of s.narration.split(/(?<=\.)\s+/)) expect(script, sentence).toContain(sentence);
+      expect(s.roles).toHaveLength(s.figures.length);
+      for (const p of s.places) expect(s.narration).toContain(HC_PLACES[p].ar);
+    }
+  });
+
+  it("الشخصيات بلا ملامح بلباس محتشم، والمشاهد تمر ببوابة D249، ولا ذكر لمن لا يُصوَّر", () => {
+    for (const s of HC_SCENES) hcSceneSpecs(s).forEach((c, i) => {
+      expect(c.face).toBe("featureless");
+      expect(characterSpecIssues(c, i, { palette: false, decision: "D249" })).toEqual([]);
+    });
+    const plan = {
+      channel: "dafatir-alzaman", themeId: "paper", title: "فارس واليونان",
+      chapters: [{ scenes: HC_SCENES.map((s) => ({ id: `s${s.scene}`, narration: s.narration, template: "dafatir-history-characters", props: { characters: JSON.stringify(hcSceneSpecs(s)) } })) }],
+    };
+    expect(characterPolicyIssues(plan as never)).toEqual([]);
+    expect(episodeSacredMentions(HC_SCENES.map((s) => s.narration))).toEqual([]);
+    for (const s of HC_SCENES) expect(s.narration).not.toMatch(/الله/);
+    // المسافران ليسا الرحّالة الذي يمثّل المؤرخ في المشاهد الأخرى
+    expect(HC_SCENES.find((s) => s.scene === 6)!.figures).not.toContain("traveler");
+  });
+
+  it("الطريق الملكي نقطتان وحدهما: لا خط ولا علامة تتحرك، وطلب الخط مرفوض", () => {
+    expect(ROYAL_ROAD.routeDocumented).toBe("none");
+    expect(royalRoadDrawing()).toEqual({ path: false, label: null, mover: false });
+    expect(code(BOARD)).toMatch(/royalRoadDrawing\(\)/);
+  });
+});
+
+describe("«التاريخ بالشخصيات»: اللوحة", () => {
+  it("مشاهد حقيقية لا صفحات دفتر، والشخصية من الهيكل نفسه بأسلوب «أ»، والرأس بلا ملامح", () => {
+    const src = code(BOARD);
+    expect(src).not.toMatch(/\b(Page|Spine|PageStack|BookShadow|LightPool)\b/);
+    expect(src).toMatch(/<Figure v=\{HC_FIGURE_STYLE\}/);
+    expect(src).not.toMatch(/\b(eye|eyes|mouth|nose|nasal|lips|brow|brows|pupil|smile|blink|talking|halo|nimbus|footprint|footstep)\b/i);
+    expect(src).not.toMatch(/HistoricFigure/);
+    expect(src).not.toMatch(/<Audio|arrow|marker/i);
+  });
+
+  it("١٨ لوحة تُبنى بلا خطأ، بسطر ترجمتها وأسماء أماكنها", () => {
+    expect(HC_STILLS).toHaveLength(18);
+    for (const s of HC_STILLS) {
+      const html = renderToStaticMarkup(<HistoryCharsBoard {...s.props} />);
+      const def = HC_SCENES.find((x) => x.scene === s.props.scene)!;
+      expect(html, s.id).toContain(def.caption);
+      const names = def.places.filter((p) => html.includes(HC_PLACES[p].ar));
+      expect(names.length, s.id).toBeGreaterThan(0);
+      expect(html, s.id).not.toMatch(/NaN|Infinity/);
+    }
+  });
+});
+
+describe("«التاريخ بالشخصيات»: لا تصل إلى الإنتاج", () => {
+  it("مسجَّلة «مقترح» بالنماذج نفسها، ولا اعتماد قبل اختيار المالك", () => {
+    const a = loadApprovals();
+    const t = a.templates["dafatir-history-characters"];
+    expect(t?.status).toBe(PROPOSED);
+    expect(t?.channel).toBe("dafatir-alzaman"); // owner-pin-ok: قناة الستوري بورد من الكود
+    expect(t?.storyboard).toBe(HC_FOLDER);
+    expect(t?.approval).toBeUndefined();
+    for (const scene of [1, 2, 3, 4, 5, 6]) {
+      const e = a.templates[`storyboard:${HC_FOLDER}/مشهد-${scene}`];
+      expect(e?.status).toBe(PROPOSED);
+      expect(e?.variants).toEqual(HC_BOARDS.filter((b) => b.scene === scene).map(hcVariantName));
+      expect(e?.approval).toBeUndefined();
+    }
+    const p = { chapters: [{ scenes: [{ id: "s1", template: "dafatir-history-characters", props: {} }] }] } as never;
+    expect(() => assertTemplatesApproved(p)).toThrow(/dafatir-history-characters \(مقترح\)/);
+    expect(registryTemplateKeys().some((k) => /history-characters|historyChars/.test(k))).toBe(false);
+    expect(readFileSync(path.join(root, "src/remotion/scenes/catalog.ts"), "utf8")).not.toMatch(/HistoryCharsBoard|historyChars/);
+    expect(readFileSync(path.join(root, "src/plan/templates.ts"), "utf8")).not.toMatch(/history-characters|historyChars/);
+  });
+
+  it("Root يسجّل كل لوحة صورةً ثابتة، ومهمة stills للمجموعة (١٨ صورة)", () => {
+    expect(readFileSync(path.join(root, "src/remotion/Root.tsx"), "utf8")).toMatch(/HC_STILLS\.map\(\(s\) => <Still key=\{s\.id\} id=\{s\.id\} component=\{HistoryCharsBoard\}/);
+    const set = STORYBOARD_SETS["dafatir-history-characters"]!;
+    expect(set).toMatchObject({ channel: "dafatir-alzaman", episode: HC_EPISODE, folder: HC_FOLDER, width: 1920, height: 1080 });
+    const job = buildStillsJob("dafatir-history-characters", "d".repeat(40));
+    expect(job.stills).toHaveLength(18);
+    expect(() => validateStillsJob(job)).not.toThrow();
+    expect(job.stills[0]).toEqual({ composition: "storyboard-dafatir-history-s1-a", file: "dafatir-history-s1-a.png" });
+    expect(set.boards.map((b) => b.arabicFile)).toContain("مشهد-6-نموذج-ج.png");
+  });
+});

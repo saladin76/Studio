@@ -48,10 +48,10 @@ const LOOKS: Record<FlFigure, Look> = {
 const tone = (v: FlVariant, c: string) => (v === "a" ? mixHex(c, C.page, 0.12) : v === "b" ? mixHex(c, C.parchment, 0.6) : mixHex(c, C.page, 0.16));
 
 // ───────────────────────── الهيكل العظمي ─────────────────────────
-type Legs = "stand" | "step" | "stride" | "sit";
+export type Legs = "stand" | "step" | "stride" | "sit";
 /** زوايا بالدرجات في إطار الشخصية (الأمام = +x): الجذع والرأس يميلان للأمام موجبًا؛ الذراع [الكتف من الأسفل نحو الأمام، ثني المرفق] */
-type Pose = { lean: number; head: number; near: [number, number]; far: [number, number]; legs: Legs };
-type Prop = "scroll" | "staff" | "book" | "tablet" | "jar" | "sack" | "satchel";
+export type Pose = { lean: number; head: number; near: [number, number]; far: [number, number]; legs: Legs };
+export type Prop = "scroll" | "staff" | "book" | "tablet" | "jar" | "sack" | "satchel";
 type Dims = { r: number; hipY: number; neckY: number; nk: number; shW: number; upper: number; fore: number; armW: number; hemW: number };
 const DIMS: Record<FlVariant, Dims> = {
   // أ: نِسَب المكتبة نفسها تقريبًا (رأس كبير، أربعة رؤوس ونصف)
@@ -68,7 +68,7 @@ const dimsFor = (v: FlVariant, kind: FlFigure): Dims => {
   return d;
 };
 /** منهج ب يقوّي الوقفة نفسها (ميل الجذع والرأس) */
-const amp = (p: Pose): Pose => ({ ...p, lean: p.lean * 1.5, head: p.head * 1.35 });
+export const amp = (p: Pose): Pose => ({ ...p, lean: p.lean * 1.5, head: p.head * 1.35 });
 
 type Pt = [number, number];
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -94,12 +94,12 @@ export const rig = (v: FlVariant, kind: FlFigure, pose: Pose) => {
   return { d, hip, neck, shoulder, headC, near: arm(pose.near), far: arm(pose.far), footNear: [fn, 0] as Pt, footFar: [ff, 0] as Pt, knee: [17, -31] as Pt };
 };
 /** موضع نقطة من إطار الشخصية على الشاشة */
-const toWorld = (p: Pt, x: number, ground: number, s: number, facing: 1 | -1): Pt => [x + facing * s * p[0], ground + s * p[1]];
+export const toWorld = (p: Pt, x: number, ground: number, s: number, facing: 1 | -1): Pt => [x + facing * s * p[0], ground + s * p[1]];
 
 // ───────────────────────── الشخصية ─────────────────────────
 type FigProps = { v: FlVariant; uid: string; kind: FlFigure; pose: Pose; prop?: Prop; x: number; ground?: number; s: number; facing: 1 | -1; fid: string };
 
-const Figure: React.FC<FigProps> = ({ v, uid, kind, pose: pose0, prop, x, ground = GROUND, s, facing, fid }) => {
+export const Figure: React.FC<FigProps> = ({ v, uid, kind, pose: pose0, prop, x, ground = GROUND, s, facing, fid }) => {
   const pose = v === "b" ? amp(pose0) : pose0;
   const L = LOOKS[kind];
   const R = rig(v, kind, pose);
@@ -345,7 +345,7 @@ const Hills: React.FC<Ctx & { x0: number; x1: number; y: number; seed: number }>
 // ───────────────────────── المشاهد ─────────────────────────
 /** xb: موضع بديل في منهج ب (أذرعه أطول، فتبقى اليد عند ما تمسكه) */
 type Use = { x: number; xb?: number; facing: 1 | -1; pose: Pose; prop?: Prop; ground?: number; s?: number };
-const PO = {
+export const PO = {
   stand: { lean: 0, head: 0, near: [8, 10], far: [-6, 8], legs: "stand" } as Pose,
   raiseCard: { lean: -2, head: -6, near: [120, -10], far: [-4, 10], legs: "step" } as Pose,
   holdBook: { lean: 4, head: 10, near: [30, 72], far: [22, 78], legs: "stand" } as Pose,
