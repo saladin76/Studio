@@ -408,9 +408,12 @@ export const balApi = (): Plugin => ({
               } catch { return read; }
             };
             if (req.method === "GET") {
-              // QA 12 Nov (all channels): a new episode is opened before its first plan exists; the plan is made here
-              // as GET /episodes/:id does (from the script), instead of a 500 «Prepare and save a storyboard plan first.».
-              if (!(await io.readPlanFile(scriptPath))) await io.regeneratePlan(ep).catch(() => null);
+              // D272 (حادثة دفاتر الزمن 010): القراءة لا تبني خطة ولا تكتب ملفًا. بلا plan.json يُقال السبب بالعربية
+              // (مسودة، أو ستوري بورد بانتظار الاختيار أو التنفيذ، أو «لا خطة بعد») بدل إنشاء خطة بالأسلوب الافتراضي.
+              if (!(await io.readPlanFile(scriptPath))) {
+                const { missingPlanReason } = await load("/src/plan/buildGuard.ts");
+                return send(res, 409, { error: missingPlanReason(scriptPath), code: "PLAN_MISSING" });
+              }
               return send(res, 200, await withSeamTimes(await inspectSceneProduction(ep)));
             }
             if (req.method === "POST") {
@@ -817,7 +820,8 @@ export const balApi = (): Plugin => ({
           };
           if (parts.length === 2 && req.method === "GET") {
             const script = await readFile(scriptPath, "utf8");
-            const plan = (await io.readPlanFile(scriptPath)) ?? (await io.regeneratePlan(ep));
+            // D272: القراءة لا تبني خطة ولا تكتبها؛ بلا plan.json تُعرض خطة بلا مشاهد وسبب غيابها (planMissing)
+            const plan = await io.planForRead(ep);
             const { planIssues } = await load("/src/plan/validate.ts");
             const c = channelMod.loadChannel(ch);
             return send(res, 200, { script, plan, channel: { id: c.id, name: c.name, nameDisplay: c.nameDisplay, nameLatin: c.nameLatin, language: c.language, logo: c.logo, brand: c.brand, rules: { faces: c.rules.faces, music: c.rules.music, quran: c.rules.quran, hadith: c.rules.hadith, sacredFigures: c.rules.sacredFigures, documentProvenance: c.rules.documentProvenance }, library: c.library, script: c.script, verse: c.verse, pacing: c.pacing, frame: c.frame, cast: c.cast ?? [], tone: c.voice?.tone, voiceProfile: c.voice?.profile?.nameAr }, check: await checkText(script, scriptPath), media: await mediaFor(plan), issues: [...planIssues(plan, c), ...(await load("/src/quran/verseSourceIssues.ts")).verseSourceIssues(plan)], keys: { voice: Boolean(process.env.ELEVENLABS_API_KEY && (c.voice?.id || process.env.ELEVENLABS_VOICE_ID)) || (await load("/src/voice/provider.ts")).fakeVoiceActive(), quran: false } });
@@ -1000,7 +1004,7 @@ export const balApi = (): Plugin => ({
             const check = await checkText(text, scriptPath);
             // الخطة المصمَّمة لا تُعاد كتابتها من السكريبت أبدًا (حادثة دفاتر الزمن 001)؛ تُرجع قائمة الاختلاف فقط
             const after = await io.planAfterScriptSave(ep);
-            if (!after.designed) return send(res, 200, { check, plan: after.plan });
+            if (!after.designed) return send(res, 200, { check, plan: after.plan, ...(after.planBlocked ? { planBlocked: after.planBlocked } : {}) });
             return send(res, 200, { check, plan: after.plan, planUnchanged: true, designedScenes: after.designedCount, divergence: after.divergence });
           }
           if (parts[2] === "plan" && parts[3] === "regenerate" && req.method === "POST") {
@@ -1092,7 +1096,7 @@ export const balApi = (): Plugin => ({
       } catch (err) {
         if (err instanceof HttpError && err.status < 500) return send(res, err.status, { error: err.message });
         // Known, owner-facing refusals (QA H4/M3): a busy lock or episode, or a state file being written / damaged.
-        if (["LOCK_BUSY", "BAD_JSON_FILE", "EPISODE_BUSY", "PLAN_CONFLICT"].includes(String((err as { code?: unknown })?.code)))
+        if (["LOCK_BUSY", "BAD_JSON_FILE", "EPISODE_BUSY", "PLAN_CONFLICT", "PLAN_BUILD_REFUSED", "PLAN_MISSING"].includes(String((err as { code?: unknown })?.code)))
           return send(res, 409, { error: (err as Error).message, code: String((err as { code?: unknown }).code) });
         if (isMissingFileError(err)) return send(res, 404, { error: /^ENOENT\b/.test((err as Error).message) ? "الملف المطلوب غير موجود." : (err as Error).message });
         // D112: every unexpected exception is written to .studio/errors.jsonl (redacted), and its number answered

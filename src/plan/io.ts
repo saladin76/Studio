@@ -14,6 +14,7 @@ import { withSeriesStamp, type SeriesStamp } from "../channel/series";
 import { stripQuran, withQuran } from "./quranText";
 import { syncScriptNarration } from "../script/narrationSync";
 import { quranFromScript, historicalMeanings } from "../quran/scriptText";
+import { assertPlanWritable, isDraftScript, missingPlanReason, planWriteRefusal } from "./buildGuard";
 import { backupNameFor, designedPlanLoss, DesignedPlanReplaceError, designedScenes, DesignedPlanError, isDesignedPlan, scriptPlanDivergence, type ScriptPlanDivergence } from "./designed";
 export { stripQuran, withQuran, VERSE_PLACEHOLDER } from "./quranText";
 
@@ -23,8 +24,15 @@ export const quranPathFor = (scriptPath: string) => path.join(path.dirname(scrip
 /** يقرأ JSON (null إن لم يوجد)؛ خطأ القراءة يُعاد مرة ثم رسالة عربية واضحة (src/io/atomicJson.ts). */
 export const readJson = <T>(file: string): Promise<T | null> => readJsonFile<T>(file);
 
-/** يكتب الخطة بلا نصوص الآيات، كتابة ذرية (ملف مؤقت ثم fsync ثم إعادة تسمية). */
-const writePlanUnlocked = (file: string, plan: Plan) => writeJsonAtomic(file, stripQuran(plan));
+/**
+ * يكتب الخطة بلا نصوص الآيات، كتابة ذرية (ملف مؤقت ثم fsync ثم إعادة تسمية).
+ * D272 (دفاع أخير): لا plan.json أبدًا بجوار سكريبت «مسودة»، أيًّا كان المسار الذي طلب الكتابة.
+ */
+const writePlanUnlocked = async (file: string, plan: Plan) => {
+  const script = path.join(path.dirname(file), "script.md");
+  if (isDraftScript(script)) assertPlanWritable(script, { creating: !existsSync(file), plan });
+  return writeJsonAtomic(file, stripQuran(plan));
+};
 export const writePlanFile = (file: string, plan: Plan) => withPlanWrite(file, () => writePlanUnlocked(file, plan));
 export const planRevision = (plan: Plan): string => createHash("sha256").update(planRevisionSource(plan)).digest("hex");
 
@@ -66,7 +74,9 @@ const withVoicedQuoteCarries = async (plan: Plan, scriptPath: string): Promise<P
 export const loadPlan = async (episode: string): Promise<Plan | null> => readPlanFile(await resolveScriptPath(episode));
 
 export const savePlan = async (episode: string, plan: Plan) => {
-  const file = planPathFor(await resolveScriptPath(episode));
+  const scriptPath = await resolveScriptPath(episode);
+  const file = planPathFor(scriptPath);
+  assertPlanWritable(scriptPath, { creating: !existsSync(file), plan });
   await writePlanFile(file, { ...plan, updatedAt: new Date().toISOString() });
   return file;
 };
@@ -85,6 +95,8 @@ export const savePlanFromStudio = async (episode: string, plan: Plan, o: { overw
   const file = planPathFor(scriptPath);
   return withPlanWrite(file, async () => {
     const current = await readJson<Plan>(file);
+    // D272: لا خطة لمسودة، ولا خطة جديدة بغير قوالب ستوري بورد الحلقة المختار
+    assertPlanWritable(scriptPath, { creating: !current, plan });
     if (o.expectedRevision !== undefined) {
       const hydrated = current ? await readPlanFile(scriptPath) : null;
       if (!hydrated || o.expectedRevision !== planRevision(hydrated)) throw new PlanConflictError();
@@ -208,6 +220,8 @@ export const backupPlanFile = async (scriptPath: string): Promise<string> => {
 export const regeneratePlan = async (episode: string, opts: RegenerateOptions = {}): Promise<Plan> => {
   const scriptPath = await resolveScriptPath(episode);
   const previous = await readJson<Plan>(planPathFor(scriptPath));
+  // D272: المولِّد الافتراضي لا يكتب خطة لمسودة، ولا ينشئ خطة لحلقة لها ستوري بورد مسجَّل (يبنيها القالب المختار)
+  assertPlanWritable(scriptPath, { creating: !previous, plan: "default" });
   if (isDesignedPlan(previous)) {
     if (!opts.forceOverwriteDesigned) throw new DesignedPlanError(episode, designedScenes(previous).length);
     opts.onBackup?.(await backupPlanFile(scriptPath));
@@ -218,7 +232,7 @@ export const regeneratePlan = async (episode: string, opts: RegenerateOptions = 
 };
 
 export type ScriptSaveResult =
-  | { designed: false; plan: Plan }
+  | { designed: false; plan: Plan; planBlocked?: string }
   | { designed: true; plan: Plan; designedCount: number; divergence: ScriptPlanDivergence };
 
 /**
@@ -230,8 +244,33 @@ export type ScriptSaveResult =
 export const planAfterScriptSave = async (episode: string): Promise<ScriptSaveResult> => {
   const scriptPath = await resolveScriptPath(episode);
   const previous = await readJson<Plan>(planPathFor(scriptPath));
+  // D272: حفظ سكريبت «مسودة» (أو سكريبت حلقة ستوري بوردها لم يُنفَّذ بعد) لا يكتب خطة: تبقى القائمة كما هي أو لا خطة
+  const blocked = planWriteRefusal(scriptPath, { creating: !previous, plan: "default" });
+  if (blocked) return { designed: false, plan: previous ? (await readPlanFile(scriptPath))! : await planForRead(episode), planBlocked: blocked };
   if (!isDesignedPlan(previous)) return { designed: false, plan: await regeneratePlan(episode) };
   const fromScript = await generateFromScript(scriptPath, null);
   const plan = (await readPlanFile(scriptPath))!;
   return { designed: true, plan, designedCount: designedScenes(previous).length, divergence: scriptPlanDivergence(previous!, fromScript) };
+};
+
+/** خطة فارغة المشاهد (بيانات الحلقة وحدها) للعرض حين لا plan.json؛ لا تُكتب أبدًا */
+const emptyPlanFor = async (scriptPath: string): Promise<Plan> => ({ ...(await generateFromScript(scriptPath, null)), chapters: [] });
+
+/**
+ * D272: ما تعرضه القراءة (GET): الخطة القائمة، أو خطة بلا مشاهد مع سبب غيابها (`planMissing`). لا تكتب شيئًا أبدًا،
+ * ولا تبني خطة بالأسلوب الافتراضي (حادثة «دفاتر الزمن» 010: فتح الحلقة كان ينشئ plan.json بـ ٦٥ لوحة doc-plate).
+ */
+export const planForRead = async (episode: string): Promise<Plan & { planMissing?: string }> => {
+  const scriptPath = await resolveScriptPath(episode);
+  const plan = await readPlanFile(scriptPath);
+  if (plan) return plan;
+  return { ...(await emptyPlanFor(scriptPath)), planMissing: missingPlanReason(scriptPath) };
+};
+
+/** D272: القراءة لا تبني خطة؛ حين لا خطة يُرمى خطأ 409 بسببها بالعربية */
+export const requireExistingPlan = async (episode: string): Promise<Plan> => {
+  const scriptPath = await resolveScriptPath(episode);
+  const plan = await readPlanFile(scriptPath);
+  if (!plan) throw Object.assign(new Error(missingPlanReason(scriptPath)), { status: 409, code: "PLAN_MISSING" });
+  return plan;
 };

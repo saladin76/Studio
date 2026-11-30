@@ -66,11 +66,16 @@ export const handlePreparationRoutes = async (ctx: RouteCtx): Promise<boolean> =
   if (parts[0] === "episodes" && parts[1] && parts[2] === "storyboard") {
     if (!EP.test(parts[1])) return send(res, 400, { error: "رقم الحلقة غير صالح" }), true;
     const { resolveScriptPath } = await load("/src/script/episodes.ts");
-    const { loadPlan, regeneratePlan } = await load("/src/plan/io.ts");
+    const { loadPlan } = await load("/src/plan/io.ts");
     const S = await load("/src/plan/storyboard.ts");
     const { loadStoryboardMotion } = await load("/src/render/storyboardMotion.ts");
     const file = await resolveScriptPath(parts[1]);
-    const plan = (await loadPlan(parts[1])) ?? (await regeneratePlan(parts[1]));
+    // D272: لا خطة تُبنى من قراءة الستوري بورد ولا من اعتماده؛ بلا plan.json يُقال السبب (409)
+    const plan = await loadPlan(parts[1]);
+    if (!plan) {
+      const { missingPlanReason } = await load("/src/plan/buildGuard.ts");
+      return send(res, 409, { error: missingPlanReason(file), code: "PLAN_MISSING" }), true;
+    }
     if (req.method === "PUT") {
       const { action, auditNote } = await readBody(req);
       if (action === "approve") {
@@ -113,11 +118,12 @@ export const handlePreparationRoutes = async (ctx: RouteCtx): Promise<boolean> =
   if (parts[0] === "episodes" && parts[1] && parts[2] === "storyboard-report" && req.method === "GET") {
     if (!EP.test(parts[1])) return send(res, 400, { error: "رقم الحلقة غير صالح" }), true;
     const { loadStoryboardMotion } = await load("/src/render/storyboardMotion.ts");
-    const { loadPlan, regeneratePlan } = await load("/src/plan/io.ts");
+    const { loadPlan } = await load("/src/plan/io.ts");
     const { renderMotionAuditMarkdown } = await load("/src/render/motionAudit.ts");
     const report = await loadStoryboardMotion(parts[1]);
     if (!report) return send(res, 404, { error: "لا يوجد تقرير. ابدأ فحص الحركة والمنطق أولًا." }), true;
-    const plan = (await loadPlan(parts[1])) ?? (await regeneratePlan(parts[1]));
+    const plan = await loadPlan(parts[1]);
+    if (!plan) return send(res, 409, { error: "لا خطة مشاهد لهذه الحلقة؛ لا تقرير صالح (D272).", code: "PLAN_MISSING" }), true;
     const { currentMotionFingerprint } = await load("/src/render/motionFingerprint.ts");
     const hash = await currentMotionFingerprint(parts[1], plan, report.orientation);
     const { staleMotionScenes } = await load("/src/render/motionValidity.ts");

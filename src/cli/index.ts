@@ -199,6 +199,8 @@ program
       const n = plan.chapters.reduce((a, c) => a + c.scenes.length, 0);
       console.log(`الخطة جاهزة: ${plan.chapters.length} فصول، ${n} مشهدًا.`);
     } catch (error) {
+      // D272: مسودة، أو ستوري بورد للحلقة: رسالة عربية بلا تتبّع
+      if ((error as { code?: string }).code === "PLAN_BUILD_REFUSED") { console.error((error as Error).message); process.exitCode = 1; return; }
       if ((error as { code?: string }).code !== "designed-plan") throw error;
       console.error(`${(error as Error).message}\nللمحو الصريح: npx bal plan ${episode} --force-overwrite-designed`);
       process.exitCode = 1;

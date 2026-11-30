@@ -48,7 +48,12 @@ export const handlePublishRoutes = async (ctx: RouteCtx): Promise<boolean> => {
     const social = await load("/src/package/social.ts");
     const scriptPath: string = await resolveScriptPath(ep);
     const file = path.join(path.dirname(scriptPath), "publish.json");
-    const plan = (await io.readPlanFile(scriptPath)) ?? (await io.regeneratePlan(ep));
+    // D272: لا خطة تُبنى من صفحة النشر؛ بلا plan.json يُقال السبب (409)
+    const plan = await io.readPlanFile(scriptPath);
+    if (!plan) {
+      const { missingPlanReason } = await load("/src/plan/buildGuard.ts");
+      return send(res, 409, { error: missingPlanReason(scriptPath), code: "PLAN_MISSING" }), true;
+    }
     const build = async () => {
       const { collectMedia } = await load("/src/plan/collect.ts");
       const media = { ...(await collectMedia(ep, plan)), mode: "url", base: "" };
