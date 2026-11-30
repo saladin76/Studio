@@ -244,7 +244,8 @@ describe("D234: كل مدخل صوت ورندر يستدعي البوابة (ف�
   it("«بانتظارك»: حالة لكل سكريبت، والزر بعد المحرر والمراجعة وحدهما", () => {
     const ui = read("app/src/tabs/Awaiting.tsx");
     expect(ui).toContain("data-status={p.status}");
-    expect(ui).toContain('{p.status === "بانتظار اعتمادك" && <button');
+    // D268: ولا يظهر وفي السكريبت عبارة بأسلوب الذكاء الاصطناعي
+    expect(ui).toContain('{p.status === "بانتظار اعتمادك" && !v.aiPhrases?.length && <button');
     expect(ui.match(/اعتمدت السكريبت<\/button>/g)).toHaveLength(1); // owner-pin-ok: بيانات مصطنعة في الاختبار أو قرار المالك نفسه
   });
 });

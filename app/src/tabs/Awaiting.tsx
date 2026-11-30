@@ -48,6 +48,13 @@ const Row: React.FC<{ v: StockEpisodeView; onChanged: () => void }> = ({ v, onCh
         {v.series ? `السلسلة: ${v.seriesName ?? v.series} | ` : ""}{v.week !== null ? `ترتيب النشر: الأسبوع ${ar(v.week)}، ${v.day}` : "خارج ترتيب النشر"}{state ? <> | <strong>{state}</strong></> : null}
       </p>
       {editorNote && <p className="help">{editorNote}</p>}
+      {/* D268: عبارات بأسلوب الذكاء الاصطناعي تمنع الاعتماد حتى تُعاد كتابتها */}
+      {v.aiPhrases?.length ? (
+        <div className="warn ai-phrases" data-count={v.aiPhrases.length}>
+          <strong>عبارات بأسلوب الذكاء الاصطناعي تمنع الاعتماد ({ar(v.aiPhrases.length)}):</strong>
+          <ul>{v.aiPhrases.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      ) : null}
       {v.specialist.length > 0
         ? <p className="warn"><strong>يحتاج المتخصص قبل الصوت:</strong> {v.specialist.join("؛ ")}</p>
         : <p className="help">لا بنود للمتخصص مسجّلة لهذه الحلقة.</p>}
@@ -55,8 +62,8 @@ const Row: React.FC<{ v: StockEpisodeView; onChanged: () => void }> = ({ v, onCh
         {FILES.filter((f) => v.files[f.key]).map((f) => (
           <button key={f.name} type="button" className={`btn small${open?.name === f.name ? " primary" : ""}`} onClick={() => void show(f.name)}>{f.label}</button>
         ))}
-        {/* D234: الزر بعد المحرر والمراجعة العلمية وحدهما */}
-        {p.status === "بانتظار اعتمادك" && <button type="button" className="btn primary small" onClick={() => void approve()}>اعتمدت السكريبت</button>}
+        {/* D234: الزر بعد المحرر والمراجعة العلمية وحدهما؛ وD268: لا يظهر وفي السكريبت عبارة بأسلوب الذكاء الاصطناعي */}
+        {p.status === "بانتظار اعتمادك" && !v.aiPhrases?.length && <button type="button" className="btn primary small" onClick={() => void approve()}>اعتمدت السكريبت</button>}
       </div>
       {open && <pre className="awaiting-file" dir="rtl" style={{ maxHeight: 420, overflow: "auto", whiteSpace: "pre-wrap" }}>{open.text ?? "الملف غير موجود بعد."}</pre>}
       {msg && <small role="status"><OwnerText text={msg} /></small>}

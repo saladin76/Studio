@@ -141,7 +141,8 @@ export const packageEpisode = async (opts: PackageOptions) => {
     if (!existsSync(kitFile)) await writeFile(kitFile, JSON.stringify(kit, null, 2) + "\n");
     // جودة النشر: لا عنوان عام ولا جملة مكررة ولا نص مبتور ولا وسم مكرر (قبل أي رندر مكلف)
     const kq = kitIssues(kit, { ...thumbCtx(plan, media.voice), starts: sceneStartsFor(plan, media, channelInfo(channel), real),
-      channel: channel.id, book: ((parseScript(script).frontmatter ?? {}) as { book?: string }).book, series: plan.series?.name });
+      channel: channel.id, book: ((parseScript(script).frontmatter ?? {}) as { book?: string }).book, series: plan.series?.name,
+      published: (await import("../editorial/aiPhrasesStore")).isPublishedEpisodeDir(path.dirname(scriptPath)) });
     if (kq.some((i) => i.level === "error")) throw new Error(kitBlockMessage(kq));
     await writeFile(path.join(dir, "social.md"), kitToMarkdown(kit, plan.title, chaptersText(plan, media, channelInfo(loadChannel()), real, kit.long.chapters)));
     files.push("social.md");
@@ -153,6 +154,12 @@ export const packageEpisode = async (opts: PackageOptions) => {
   assertNoTraces([{ name: "العناوين البديلة", text: [plan.title, ...(((parseScript(script).frontmatter ?? {}) as { alt_titles?: string[] }).alt_titles ?? [])].join("\n") }]);
   // and on screen: scene props (text, lines, chapter cards, end screen), chapter titles, frontmatter.book (C2)
   assertNoTraces(onScreenTexts(plan, (parseScript(script).frontmatter ?? {}) as Record<string, unknown>));
+  // D268: لا عبارات بأسلوب الذكاء الاصطناعي في نص الراوي والعناوين (الحلقة المنشورة لا تُمنع بأثر رجعي)
+  {
+    const { isPublishedEpisodeDir } = await import("../editorial/aiPhrasesStore");
+    const { aiPhrasesInScript, assertNoAiPhrases } = await import("../editorial/aiPhrases");
+    if (!isPublishedEpisodeDir(path.dirname(scriptPath))) assertNoAiPhrases(aiPhrasesInScript(script, { channel: channel.id }));
+  }
   // اسم السلسلة على الشاشة (بطاقتها وشارة المصغّرة) ونصوص نشرها
   if (plan.series) assertNoTraces([{ name: "السلسلة", text: [plan.series.name, plan.series.template.publish?.titlePattern ?? "", plan.series.template.publish?.playlist ?? "", ...(plan.series.template.publish?.tags ?? [])].join("\n") }]);
 

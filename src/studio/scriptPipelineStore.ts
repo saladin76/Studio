@@ -16,6 +16,8 @@ import {
 } from "./scriptPipeline";
 import type { Stock } from "./stock";
 import { withoutTrial } from "../channel/trialEpisode";
+import { formatAiPhraseHit, type AiPhraseHit } from "../editorial/aiPhrases";
+import { scanEpisodeAiPhrases } from "../editorial/aiPhrasesStore";
 
 /** مسار السكريبت ← القناة والحلقة ومجلد القناة (channels/<القناة>/episodes/<NNN-…>/script.md) */
 export const scriptLocation = (scriptPath: string) => {
@@ -120,6 +122,8 @@ export type EditorQueueItem = {
   channel: string; episode: string; folder: string; title: string; draft: boolean;
   stockBatch: number | null; week: number | null;
   scriptSha256: string; state: EditorState; repoPath: string;
+  /** D268: عبارات بأسلوب الذكاء الاصطناعي في السكريبت وحزمة المسودة (الخطأ والتنبيه)، يراها المحرر في الدفعة */
+  aiPhrases?: AiPhraseHit[];
 };
 
 const frontmatterField = (text: string, key: string): string | undefined => {
@@ -148,6 +152,7 @@ export const editorQueue = async (root = channelsDir(), o: { includePaused?: boo
         channel: ch, episode: folder.slice(0, 3), folder, title: frontmatterField(text, "title") ?? folder,
         draft: (frontmatterField(text, "status") ?? "") === "مسودة", stockBatch: slot?.batch ?? null, week: slot?.week ?? null,
         scriptSha256: scriptSha256(text), state, repoPath: `channels/${ch}/episodes/${folder}/script.md`,
+        aiPhrases: (await scanEpisodeAiPhrases(path.join(epRoot, folder), ch)).hits,
       });
     }
   }
@@ -179,6 +184,7 @@ export const editorBatchMarkdown = (n: number, items: EditorQueueItem[], at: Dat
     "- **«السكريبت كاملًا»:** راجع النص كله من الرابط.",
     "- **«الجمل المتغيّرة وحدها»:** راجعتَ هذا السكريبت من قبل، ثم تغيّرت فيه هذه الجمل (مثلًا بالمراجعة العلمية)؛ راجعها وحدها.",
     "- اكتب تعديلاتك أو «موافق» تحت كل سكريبت. لا تُغيَّر آية ولا حديث ولا مصدر؛ أي ملاحظة عليها تُكتب ملاحظة.",
+    "- **لا عبارات بأسلوب الذكاء الاصطناعي** (D268): «هل تساءلت يومًا»، «دعونا نغوص»، «ليس مجرد… بل…»، «في الختام»، «إليك» أول الجملة، «في هذا الفيديو سنتعرف على…» وأمثالها. مكانها جملة مباشرة بمعلومة، أو سؤال حقيقي. ما يجده الفحص مذكور تحت كل سكريبت (✗ يمنع الاعتماد، ! تنبيه).",
     "",
     "## السكريبتات",
     "",
@@ -197,6 +203,11 @@ export const editorBatchMarkdown = (n: number, items: EditorQueueItem[], at: Dat
       lines.push(`- **المطلوب:** الجمل المتغيّرة وحدها (${ar(x.state.pending.length)} من ${ar(x.state.total)})`, "");
       for (const s of x.state.pending) lines.push(`  - السطر ${ar(s.line)}: ${s.text}`);
     } else lines.push(`- **المطلوب:** السكريبت كاملًا (${ar(x.state.total)} جملة)`);
+    if (x.aiPhrases?.length) {
+      const errors = x.aiPhrases.filter((h) => h.level === "error").length;
+      lines.push("", `- **عبارات بأسلوب الذكاء الاصطناعي (D268):** ${ar(errors)} تمنع الاعتماد، و${ar(x.aiPhrases.length - errors)} تنبيهًا. أعد كتابتها:`);
+      for (const h of x.aiPhrases) lines.push(`  - ${formatAiPhraseHit(h)}`);
+    }
     lines.push("", "**رد المحرر:** ______________________", "", "---", "");
     return lines;
   });

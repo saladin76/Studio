@@ -8,6 +8,7 @@ import { thumbnailIssues, type ThumbScene } from "./thumbnails";
 import { resolveChapters, type SceneStarts } from "./chapters";
 import { isDuaTitle, isEpisodeUrl, isQuestionTitle, questionFrom } from "./shortsLink";
 import { formulaProblem, TITLE_FORMULAS } from "./titleFormula";
+import { aiPhrasesInKit } from "../editorial/aiPhrases";
 
 /** العنوان ≤ ٦٠ حرفًا (قرار المالك ٢١ نوفمبر): ما بعدها يُقص في نتائج البحث والاقتراحات وعلى الهاتف. */
 export const TITLE_MAX = 60;
@@ -59,7 +60,10 @@ export const repeatedSentences = (t: string) => {
 };
 
 /** ctx (اختياري): عنوان الحلقة ومشاهدها لفحص الأغلفة الثلاثة كاملًا، وبداية كل مشهد في الملف المنشور لفحص فصول يوتيوب. */
-export const kitIssues = (kit: PublishKit, ctx: { title?: string; scenes?: ThumbScene[]; starts?: SceneStarts; channel?: string; book?: string; series?: string } = {}): KitIssue[] => {
+/**
+ * ctx.published: الحلقة منشورة (D268): عبارات الذكاء الاصطناعي فيها تُذكر تنبيهًا ولا تمنع بأثر رجعي.
+ */
+export const kitIssues = (kit: PublishKit, ctx: { title?: string; scenes?: ThumbScene[]; starts?: SceneStarts; channel?: string; book?: string; series?: string; published?: boolean } = {}): KitIssue[] => {
   const out: KitIssue[] = [];
   const err = (where: string, message: string, suggestion?: string) => out.push({ level: "error", where, message, suggestion });
   const warn = (where: string, message: string, suggestion?: string) => out.push({ level: "warning", where, message, suggestion });
@@ -139,6 +143,9 @@ export const kitIssues = (kit: PublishKit, ctx: { title?: string; scenes?: Thumb
   }
   // الأغلفة الثلاثة (قرار المالك ٢١ نوفمبر): عنوان، مشهد، سؤال؛ ≤ ٣ كلمات، ولا تكرر العنوان
   out.push(...thumbnailIssues(L.thumbnails, { titles: [...(ctx.title ? [ctx.title] : []), ...L.titles.map((t) => t.text)], scenes: ctx.scenes }));
+  // D268: لا عبارات بأسلوب الذكاء الاصطناعي في أي نص منشور (العبارة خطأ يمنع الحزمة، والقرائن تنبيه)، مع بديل مباشر
+  for (const h of aiPhrasesInKit(kit, { channel: ctx.channel }))
+    (h.level === "error" && !ctx.published ? err : warn)(h.where, `عبارة بأسلوب الذكاء الاصطناعي «${h.phrase}»: «${h.sentence}»${h.level === "error" && ctx.published ? " (حلقة منشورة: للعلم)" : ""}`, h.suggestion);
   const caps = kit.shorts.map((s) => n(s.instagram.caption));
   if (caps.length > 1 && new Set(caps).size < caps.length) warn("الشورتس", "كابشن إنستجرام نفسه في أكثر من شورت.");
   return out;

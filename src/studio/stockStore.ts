@@ -11,6 +11,7 @@ import { linkNewEpisode, listSeries } from "../channel/seriesStore";
 import { seriesIdIssue } from "../channel/series";
 import { DRAFT_STATUS, hasFrozenVoiceException, isDraftStatus, productionRefusal, stockIssues, stockViews, type EpisodeFacts, type Stock, type StockEpisodeView } from "./stock";
 import { ownerApprovalRefusal, scriptPipeline, editorState } from "./scriptPipeline";
+import { aiPhrasesInScript, aiPhrasesRefusal, blockingAiPhrases, formatAiPhraseHit } from "../editorial/aiPhrases";
 import { editorGateRefusal, readEditorReview } from "./scriptPipelineStore";
 import { withoutTrial } from "../channel/trialEpisode";
 
@@ -85,6 +86,7 @@ export const episodeFacts = async (ch: string): Promise<EpisodeFacts[]> => {
       ...(typeof fm.series === "string" ? { series: fm.series } : {}),
       files: { script: true, research: existsSync(path.join(dir, "research.md")), scenes: existsSync(path.join(dir, "scenes.md")), publish: existsSync(path.join(dir, "publish.draft.json")) },
       approval: readApproval(dir, ch, num, sha(text)),
+      ...(() => { const hits = blockingAiPhrases(aiPhrasesInScript(text, { channel: ch })); return hits.length ? { aiPhrases: hits.map(formatAiPhraseHit) } : {}; })(),
       editor: editorState(text, readEditorReview(dir, ch, num)),
     });
   }
@@ -115,7 +117,7 @@ export const readStockFile = async (ch: string, num: string, name: string): Prom
 };
 
 /**
- * D234: لماذا لا يُقبل «اعتمدت السكريبت» الآن (قبل المحرر والمراجعة العلمية)، أو null. يُفحص في الخادم قبل الاعتماد،
+ * D234: لماذا لا يُقبل «اعتمدت السكريبت» الآن (قبل المحرر والمراجعة العلمية، أو وفيه عبارة بأسلوب الذكاء الاصطناعي D268)، أو null. يُفحص في الخادم قبل الاعتماد،
  * ولا يظهر الزر في «بانتظارك» قبلهما.
  */
 export const draftApprovalRefusal = async (ch: string, num: string): Promise<string | null> => {
@@ -126,7 +128,8 @@ export const draftApprovalRefusal = async (ch: string, num: string): Promise<str
     editor: editorState(text, readEditorReview(dir, ch, num)), specialist: slot ? slot.specialist ?? [] : null,
     draft: isDraftStatus(scriptFrontmatter(text).status), approval: readApproval(dir, ch, num, sha(text)),
   });
-  return ownerApprovalRefusal(pipeline);
+  // D268: ولا يُعتمد سكريبت فيه عبارة بأسلوب الذكاء الاصطناعي (تُسمّى العبارة ومكانها وبديل مباشر)
+  return ownerApprovalRefusal(pipeline) ?? aiPhrasesRefusal(aiPhrasesInScript(text, { channel: ch }));
 };
 
 /** «اعتمدت السكريبت»: اعتماد المالك لنص المسودة كما هو الآن (موقّع؛ أي تعديل بعده يُظهره «تغيّر بعد اعتمادك»). لا صوت ولا رندر. */

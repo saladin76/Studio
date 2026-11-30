@@ -1503,6 +1503,21 @@ program
   });
 
 program
+  .command("ai-phrases")
+  .description("D268: عبارات بأسلوب الذكاء الاصطناعي في السكريبت وحزمة النشر (✗ تمنع الاعتماد، ! تنبيه)، بالعبارة ومكانها وبديل مباشر. يقرأ ولا يكتب")
+  .argument("[episode]", "رقم الحلقة (الافتراضي كل حلقات القناة)")
+  .option("--errors", "العبارات المانعة وحدها، بلا التنبيهات")
+  .option("--json", "إخراج JSON")
+  .action(async (episode: string | undefined, opts: { errors?: boolean; json?: boolean }) => {
+    const { scanChannelAiPhrases, formatEpisodeAiPhrases } = await import("../editorial/aiPhrasesStore");
+    const { currentChannelId } = await import("../channel");
+    const rows = await scanChannelAiPhrases(currentChannelId(), episode);
+    console.log(opts.json ? JSON.stringify(rows, null, 2) : formatEpisodeAiPhrases(rows, { warnings: !opts.errors }));
+    // المنشورة وحلقة التجارب لا تُفشل الأمر (للعلم)
+    process.exitCode = rows.some((r) => !r.published && !r.trial && r.hits.some((h) => h.level === "error")) ? 1 : 0;
+  });
+
+program
   .command("shorts-plan")
   .description("جدول الشورتس اليومي للقناة (ريلزان يوميًا): الأحدث أولًا، بلا تكرار، ومصدران مختلفان في اليوم ما أمكن، والفجوات بعددها")
   .option("--from <date>", "أول يوم (YYYY-MM-DD)؛ الافتراضي اليوم")
@@ -1563,9 +1578,14 @@ program
   .option("--dry-run", "اعرض ما ينتظر المحرر بلا كتابة ملف")
   .action(async (opts: { limit: string; all?: boolean; includeSent?: boolean; includePaused?: boolean; dir?: string; dryRun?: boolean }) => {
     const st = await import("../studio/scriptPipelineStore");
+    // D268: عبارات الذكاء الاصطناعي في كل سكريبت (تفاصيلها في ملف الدفعة، وnpx bal -c <القناة> ai-phrases <الحلقة>)
+    const aiNote = (h?: { level: string }[]) => {
+      const e = h?.filter((x) => x.level === "error").length ?? 0, w = (h?.length ?? 0) - e;
+      return e || w ? ` | عبارات ذكاء اصطناعي: ${e} تمنع، ${w} تنبيه` : "";
+    };
     if (opts.dryRun) {
       const q = await st.editorQueue(undefined, { includePaused: opts.includePaused });
-      for (const x of q) console.log(`${x.channel} ${x.episode} | ${x.state.partial ? `جزئي: ${x.state.pending.length} جملة متغيّرة` : `كاملًا: ${x.state.total} جملة`} | ${x.title}`);
+      for (const x of q) console.log(`${x.channel} ${x.episode} | ${x.state.partial ? `جزئي: ${x.state.pending.length} جملة متغيّرة` : `كاملًا: ${x.state.total} جملة`} | ${x.title}${aiNote(x.aiPhrases)}`);
       console.log(`ينتظر المحرر: ${q.length}`);
       return;
     }
@@ -1574,7 +1594,7 @@ program
     const r = await st.writeEditorBatch({ ...(opts.dir ? { dir: opts.dir } : {}), ...(limit ? { limit } : {}), includeSent: opts.includeSent, includePaused: opts.includePaused });
     if (!r.file) { console.log(r.waiting ? `كل ما ينتظر المحرر (${r.waiting}) أُرسل في دفعات سابقة؛ استعمل --include-sent لإعادته.` : "لا سكريبت ينتظر المحرر."); return; }
     console.log(`دفعة المحرر ${r.n}: ${r.file}`);
-    for (const x of r.items) console.log(`- ${x.channel} ${x.episode}: ${x.state.partial ? `${x.state.pending.length} جملة متغيّرة` : "كاملًا"} — ${x.title}`);
+    for (const x of r.items) console.log(`- ${x.channel} ${x.episode}: ${x.state.partial ? `${x.state.pending.length} جملة متغيّرة` : "كاملًا"} — ${x.title}${aiNote(x.aiPhrases)}`);
     console.log(`في الدفعة ${r.items.length} من ${r.waiting} ينتظر المحرر.`);
   });
 
