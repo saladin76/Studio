@@ -19,6 +19,7 @@ import { VB_BOARDS, VB_EPISODE, VB_FOLDER, vbFileName, vbVariantName } from "../
 import { INK_MODERN_BOARDS, inkBoardFileName, inkBoardVariantName } from "../../remotion/zubdat/inkModern/boards";
 
 import { CHAR_BOARDS, CHAR_EPISODE, CHAR_FOLDER, charFileName, charVariantName } from "../../remotion/balislam/characters/boards";
+import { FL_BOARDS, FL_EPISODE, FL_FOLDER, flFileName, flVariantName } from "../../remotion/dafatir/characters/boards";
 import { git, headCommit } from "./git";
 import { ensureQueue, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
 
@@ -91,6 +92,18 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: CHAR_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: charFileName(b),
       scene: b.scene, variant: charVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // D249/D253 (D228): شخصيات «دفاتر الزمن» الثماني بلا ملامح — ٣ مناهج × (الصف + ٦ مشاهد من 024 بنصها حرفًا)
+  "dafatir-characters": {
+    channel: "dafatir-alzaman",
+    episode: FL_EPISODE,
+    folder: FL_FOLDER,
+    width: 1920,
+    height: 1080,
+    boards: FL_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: flFileName(b),
+      scene: b.scene, variant: flVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
 };
