@@ -573,7 +573,8 @@ const deskThreeQuarter = (s: RealScene, id: string): React.ReactNode => {
       {seams.map((X, k) => [0.3, 0.55, 0.8].map((f, j) => { const xx = X + 800 * f, a = proj(xx, 5), b = proj(xx + (j - 1) * 60, 1.1); return <path key={`w${k}-${j}`} d={`M${a.x} ${a.y} Q${(a.x + b.x) / 2 + (j - 1) * 14} ${(a.y + b.y) / 2} ${b.x} ${b.y}`} stroke="rgba(92,56,26,0.12)" strokeWidth={1.4} fill="none" />; }))}
       {/* على الحافة الخلفية: كتب واقفة ومصباح مكتب (بعيدة، بعمق ميدان) */}
       <g filter={`url(#${id}-far)`}>
-        <g transform={`translate(${proj(-2700, 4.6).x} ${proj(-2700, 4.6).y})`}>
+        {/* في المشهد ٤ مكانها لكلمة «ويسارًا» فوق ورق الشغل، فلا كتب */}
+        <g transform={`translate(${proj(-2700, 4.6).x} ${proj(-2700, 4.6).y})`} opacity={s.scene === 4 ? 0 : 1}>
           {[0, 1, 2, 3, 4].map((k) => <rect key={k} x={k * 30} y={-130 + (k % 2) * 14} width={26} height={130 - (k % 2) * 14} fill={["#1A1A1A", "#D8D1C4", "#4A453E", "#F2EEE6", "#7A7268"][k]} />)}
         </g>
         <g transform={`translate(${proj(2400, 4.7).x} ${proj(2400, 4.7).y})`}>
