@@ -13,6 +13,11 @@ import { heavyTimeout } from "./helpers/heavyTimeout";
 import {
   addSentenceAfter, cutPoints, deleteSentence, mergeWithNext, reconcileScene, sceneNarration, sentencesFor, splitNarration, splitSentence,
 } from "../src/voice/sentences";
+import { beforeAll as _tkBeforeAll, afterAll as _tkAfterAll } from "vitest";
+import { TASHKEEL as _TK } from "../src/voice/tashkeelReport";
+// D263: التشكيل لا يمنع افتراضيًا؛ هذه الاختبارات تفحص وضع المنع الاختياري (block) كما كان في D258
+_tkBeforeAll(() => { _TK.block = true; });
+_tkAfterAll(() => { _TK.block = false; });
 
 const ENV = ["BAL_CHANNELS_DIR", "BAL_CHANNEL", "ELEVENLABS_MODEL_ID", "BAL_WORKFLOW_HMAC_KEY", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"] as const;
 const saved: Record<string, string | undefined> = {};

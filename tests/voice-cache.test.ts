@@ -8,6 +8,11 @@ import { regeneratePlan } from "../src/plan/io";
 import { applyDictionary } from "../src/voice/words";
 import { parseScript } from "../src/script/parse";
 import type { ElevenLabsClient } from "../src/voice/elevenlabs";
+import { beforeAll as _tkBeforeAll, afterAll as _tkAfterAll } from "vitest";
+import { TASHKEEL as _TK } from "../src/voice/tashkeelReport";
+// D263: التشكيل لا يمنع افتراضيًا؛ هذه الاختبارات تفحص وضع المنع الاختياري (block) كما كان في D258
+_tkBeforeAll(() => { _TK.block = true; });
+_tkAfterAll(() => { _TK.block = false; });
 
 let tmp = "";
 let calls = 0;
