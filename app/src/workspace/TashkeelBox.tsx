@@ -5,7 +5,12 @@ import { sceneName } from "./sceneNames";
 
 const arNumE = (n: number) => n.toLocaleString("ar-EG");
 
-/** مدقق التشكيل: نسبة التغطية، والكلمات التي ستُنطق بلا تشكيل، والكلمات التي لها أكثر من نطق. */
+const WHY: Record<"ambiguous" | "lexicon" | "owner", string> = { ambiguous: "لها أكثر من نطق", lexicon: "في القاموس", owner: "صحّحها المالك" };
+
+/**
+ * مدقق التشكيل الانتقائي (D258): الكلمات التي يجب تشكيلها وجاءت بلا تشكيل (وحدها توقف التوليد)، ونسبة التغطية للعلم،
+ * والكلمات بلا تشكيل (جائزة)، والكلمات التي لها أكثر من نطق.
+ */
 export const TashkeelBox: React.FC<{ t: TashkeelReport; order: string[] }> = ({ t, order }) => {
   const pct = Math.round(t.coverage * 1000) / 10;
   const color = t.ok ? "var(--ok)" : "var(--err)";
@@ -14,11 +19,22 @@ export const TashkeelBox: React.FC<{ t: TashkeelReport; order: string[] }> = ({ 
       <span style={{ color, fontWeight: 600 }}>
         {!t.file
           ? "التشكيل: لا توجد نسخة مشكولة (tashkeel.md) لهذه الحلقة؛ التوليد متوقف حتى تُضاف."
-          : `التشكيل: ${arNumE(pct)}٪ (${arNumE(t.covered)} من ${countAr(t.words, WORDS)}) — الحد ${arNumE(Math.round(t.min * 100))}٪ ${t.ok ? "✓" : "— التوليد متوقف حتى يكتمل"}`}
+          : t.ok
+            ? `التشكيل الانتقائي ✓ — كل ما يجب تشكيله مشكول (${arNumE(t.must)}). التغطية ${arNumE(pct)}٪ (${arNumE(t.covered)} من ${countAr(t.words, WORDS)}) للعلم، بلا حد.`
+            : `التشكيل الانتقائي: ${arNumE(t.mustBare.reduce((n, g) => n + g.words.length, 0))} كلمة يجب تشكيلها جاءت بلا تشكيل — التوليد متوقف حتى تُشكَّل. التغطية ${arNumE(pct)}٪ للعلم.`}
       </span>
+      {t.mustBare.length ? (
+        <div>
+          {t.mustBare.map((g, i) => (
+            <div key={`must-${g.sceneId}-${i}`}>
+              <b title={g.sceneId}>{sceneName(order, g.sceneId)}</b>: {g.words.map((w) => `${w.word} (${WHY[w.why]})`).join("، ")}
+            </div>
+          ))}
+        </div>
+      ) : null}
       {t.gaps.length ? (
-        <details open={!t.ok}>
-          <summary>كلمات ستُنطق بلا تشكيل ({arNumE(t.words - t.covered)})</summary>
+        <details>
+          <summary>كلمات بلا تشكيل — جائزة في التشكيل الانتقائي ({arNumE(t.words - t.covered)})</summary>
           {t.gaps.map((g, i) => (
             <div key={`${g.sceneId}-${i}`}>
               <b title={g.sceneId}>{sceneName(order, g.sceneId)}</b>: {g.words.join("، ")}

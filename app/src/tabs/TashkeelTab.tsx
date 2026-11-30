@@ -7,7 +7,7 @@ import { PROBLEMS, SENTENCES, WORDS, countAr, sceneName } from "../ui/format";
 import { TashkeelBox } from "../workspace/TashkeelBox";
 
 const ar = (n: number) => n.toLocaleString("ar-EG");
-/** «التشكيل ٩٩٪» (شارة التبويب ورأس الشريط) */
+/** «التشكيل ٩٩٪» (شارة التبويب ورأس الشريط) — للعلم؛ الحكم بالكلمات التي يجب تشكيلها (D258) */
 export const tashkeelBadge = (r: Pick<TashkeelCheck, "report"> & { exists: boolean }): string =>
   !r.exists ? "غير موجود" : `التشكيل ${ar(Math.floor(r.report.coverage * 100))}٪`;
 /** سطر الأسبقية: «النطق» المكتوب لجملة يعلو على هذا النص لتلك الجملة وحدها (D131). */
@@ -57,7 +57,7 @@ export const TashkeelTab: React.FC<{
     setState(s); setText(s.text); setCheck(s); setConflict(false); setError("");
     onSaved?.(s);
     setMsg(created
-      ? "أُنشئت النسخة المشكولة من السكريبت كما هو. شكِّل كلماتها هنا ثم احفظ؛ التغطية منخفضة حتى تُشكَّل، والتوليد متوقف تحت ٩٨٪."
+      ? "أُنشئت النسخة المشكولة من السكريبت كما هو. شكِّل كلماتها هنا ثم احفظ؛ التشكيل انتقائي (D258): شكّل الكلمات الصعبة وحدها، والتوليد يتوقف فقط على كلمة يجب تشكيلها جاءت بلا تشكيل."
       : `حُفظت النسخة المشكولة. ${s.changedSentences ? `تغيّر ما يُرسل إلى الصوت في ${countAr(s.changedSentences, SENTENCES)}` : "لم يتغير ما يُرسل إلى الصوت في أي جملة"}${s.staleTakes ? `، و${countAr(s.staleTakes, SENTENCES)} صار تسجيلها «تحتاج توليدًا» في «المشاهد»` : ""}. لا يُولَّد شيء وحده، ونص الجمل والترجمة كما هما.`);
   };
   const save = async (revision = state?.revision) => {
@@ -141,7 +141,7 @@ export const TashkeelView: React.FC<TashkeelViewProps> = ({ state, text, check, 
         ) : (
           <div className="s12-empty-doc">
             <h3 className="s12-h">لا توجد نسخة مشكولة لهذه الحلقة بعد</h3>
-            <p className="s12-soft">توليد الصوت متوقف حتى تُضاف. تبدأ النسخة من السكريبت كما هو، فتغطية التشكيل تبقى منخفضة حتى تُشكَّل كلماتها هنا؛ والتوليد متوقف تحت ٩٨٪ كما هو.</p>
+            <p className="s12-soft">توليد الصوت متوقف حتى تُضاف. تبدأ النسخة من السكريبت كما هو، ويُشكَّل فيها الصعب وحده (التشكيل الانتقائي D258): المبني للمجهول، والشدة المغيّرة للمعنى، والأعلام والأماكن، وما له أكثر من نطق. التغطية للعلم بلا حد.</p>
             <button className="btn primary" onClick={onCreate} disabled={busy}>{busy ? "جارٍ الإنشاء…" : "أنشئ النسخة المشكولة من السكريبت"}</button>
           </div>
         )}
@@ -153,7 +153,7 @@ export const TashkeelView: React.FC<TashkeelViewProps> = ({ state, text, check, 
               <i aria-hidden />{tashkeelBadge({ exists: true, report: r.report })}
               {problems.length ? <span className="s12-soft"> — {countAr(problems.length, PROBLEMS)} في المطابقة</span> : null}
             </span>
-            <span className="s12-num">الحد {ar(Math.round(r.report.min * 100))}٪{dirty ? " — قبل الحفظ" : ""}</span>
+            <span className="s12-num">{r.report.ok ? "انتقائي: كل ما يجب تشكيله مشكول" : `يجب تشكيلها بلا تشكيل: ${ar(r.report.mustBare.reduce((n, g) => n + g.words.length, 0))}`}{dirty ? " — قبل الحفظ" : ""}</span>
           </header>
           {r.toneMapStale ? <p className="s12-alert">خريطة النبرة بُنيت على نسخة مشكولة سابقة: توليد المشهد كاملًا متوقف حتى تُحدَّث، والجمل تُولَّد كالمعتاد.</p> : null}
           {problems.length ? (

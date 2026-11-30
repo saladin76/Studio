@@ -295,15 +295,22 @@ describe("على القرص: المالك على جهازه، القص، الت�
     expect(rows.map((x) => x.timingClamped === null)).toEqual([true, false]);
   }, 60_000);
 
-  it("التشكيل تحت الحد يوقف توليد الجملة برسالة واضحة، ولا طلب", async () => {
+  it("D258: كلمة يجب تشكيلها بلا تشكيل توقف توليد الجملة برسالة واضحة، ولا طلب؛ والكلمات العادية بلا تشكيل جائزة", async () => {
     const sv = await import("../src/voice/sentenceVoice");
     const sent: Sent[] = [];
+    // «مَنْ» / «مِنْ» in the episode's tashkeel.md: a word with two readings
+    const tk = path.join(EP_DIR(), "tashkeel.md");
+    writeFileSync(tk, `${readFileSync(tk, "utf8")}\nمَنْ كَتَبَ؟ مِنْ عِنْدِهِ.\n`);
     await sv.sentenceAction("987", { action: "init", sceneId: "c1-s1" });
-    const r = await sv.sentenceAction("987", { action: "add", sceneId: "c1-s1", index: 1, text: "ذهب محمد الى السوق مسرعا." });
-    const added = r.read.scenes[0]!.rows[2]!;
+    let r = await sv.sentenceAction("987", { action: "add", sceneId: "c1-s1", index: 1, text: "ذهب محمد الى السوق مسرعا." });
+    // selective tashkeel: plain words without tashkeel do not block (coverage is information only)
+    expect(r.read.scenes[0]!.rows[2]!.tashkeel).toMatchObject({ ok: true, missing: [] });
+    r = await sv.sentenceAction("987", { action: "add", sceneId: "c1-s1", index: 2, text: "سار من السوق مسرعا." });
+    const added = r.read.scenes[0]!.rows[3]!;
     expect(added.tashkeel.ok).toBe(false);
+    expect(added.tashkeel.missing).toEqual(["من (لها أكثر من نطق)"]); // owner-pin-ok: a sentence the test adds itself, not owner content
     await expect(sv.sentenceAction("987", { action: "generate", id: added.id }, { client: fakeClient(sent), testOnlySkipApprovalGates: true }))
-      .rejects.toThrow(/تشكيل هذه الجملة .*٩٨/);
+      .rejects.toThrow(/يجب تشكيلها جاءت بلا تشكيل: من \(لها أكثر من نطق\)/);
     expect(sent).toHaveLength(0);
   });
 

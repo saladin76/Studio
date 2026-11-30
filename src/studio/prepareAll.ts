@@ -3,7 +3,7 @@
  *
  *  1. Voice — ONLY when the owner confirmed «ولّد الصوت الآن» (`voiceScenes` from `voiceGenerationPlan`; D151: every
  *     other start is `renderOnly`, with no voice client at all): narration for every narrated scene that lacks a current clip, through the existing
- *     generateVoice (tashkeel ≥ 98%, storyboard and tone gates, script+storyboard approval). Quran is
+ *     generateVoice (selective tashkeel D258: no must-diacritize word bare, storyboard and tone gates, script+storyboard approval). Quran is
  *     never voiced: verse cards carry no narration and their recitation stays the owner's own recording.
  *  2. Render: AV preview DRAFTS for every unapproved, unsubmitted scene (any order is reviewable, D145), in
  *     episode order, one at a time (same renderer and preview slot as «إنتاج المشهد»). A verse card whose human

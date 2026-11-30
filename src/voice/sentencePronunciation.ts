@@ -7,14 +7,16 @@
  *   عليها (يعود الآلي) ولا يُرسل نطق نص قديم أبدًا.
  * - لا يغيّر نص الجملة ولا نص المشهد ولا السكريبت ولا الترجمة (كلماتها من نص الجملة): يُرسل إلى الصوت وحده.
  * - يدخل بصمة صوت الجملة: تسجيلها يصير «تحتاج توليدًا»، ولا يُولَّد شيء وحده (التوليد مدفوع وبضغطة المالك).
- * - الحراس كما هي: لا قرآن ولا بسملة ولا آية من آيات الحلقة (assertNoQuranForTts نفسه)، والتشكيل ≥ ٩٨٪ للنص المكتوب،
+ * - الحراس كما هي: لا قرآن ولا بسملة ولا آية من آيات الحلقة (assertNoQuranForTts نفسه)، والتشكيل الانتقائي للنص المكتوب (D258: لا كلمة يجب تشكيلها بلا تشكيل)،
  *   ولا نطق لصف آية ولا بسملة.
  */
 import path from "node:path";
 import { readJson } from "../plan/io";
 import { writeJsonAtomic } from "../io/atomicJson";
 import { QuranTtsError, assertNoQuranForTts } from "./quranGuard";
-import { tashkeelReport } from "./tashkeelReport";
+import { mustBareList, tashkeelReport } from "./tashkeelReport";
+import type { TashkeelIndex } from "./tashkeel";
+import type { LexEntryLite } from "./pronunciationRules";
 
 export type SentenceSay = { scene: string; text: string; say: string; at: string };
 export type SentenceSayDoc = { _note?: string; version: 1; entries: SentenceSay[] };
@@ -37,7 +39,11 @@ export const sayFor = (entries: SentenceSay[], sceneId: string, text: string): s
   entries.find((e) => e.scene === sceneId && norm(e.text) === norm(text))?.say;
 
 /** فحص النطق المكتوب قبل حفظه: null إن صلح، وإلا سبب الرفض بالعربية */
-export const checkSentenceSay = (say: string, verses: readonly string[] = []): string | null => {
+/**
+ * must (D258): tashkeel.md للحلقة (منه تُعرف الكلمات التي لها أكثر من نطق) والقاموس وكلمات صحّحها المالك. بلا tashkeel.md
+ * يلزم النطق المكتوب أن يكون مشكولًا كله (لا يُعرف ما يلتبس).
+ */
+export const checkSentenceSay = (say: string, verses: readonly string[] = [], must: { tk?: TashkeelIndex | null; lexicon?: LexEntryLite[]; marked?: string[] } = {}): string | null => {
   const s = norm(say);
   if (!s) return "اكتب نطق الجملة كما يجب أن يُرسل إلى الصوت، أو «ارجع إلى النطق الآلي».";
   if (s.length > SAY_MAX) return "النطق المكتوب أطول من الحد؛ اكتب نطق هذه الجملة وحدها.";
@@ -47,8 +53,14 @@ export const checkSentenceSay = (say: string, verses: readonly string[] = []): s
     if (e instanceof QuranTtsError) return `${e.message} لا يُكتب القرآن ولا البسملة في «النطق».`;
     throw e;
   }
-  const r = tashkeelReport([{ id: "say", narration: s }], { plain: [], voweled: [] });
-  if (!r.ok) return `التشكيل في النطق المكتوب ${Math.round(r.coverage * 1000) / 10}% وأقل من الحد ٩٨٪؛ كلمات بلا تشكيل: ${r.gaps.flatMap((g) => g.words).slice(0, 8).join("، ")}.`;
+  // D258: selective tashkeel — only a must-diacritize word left bare is refused
+  const r = tashkeelReport([{ id: "say", narration: s }], must.tk ?? null, {}, { fill: false, lexicon: must.lexicon, marked: must.marked });
+  if (!r.ok) {
+    const bad = mustBareList(r);
+    return bad.length
+      ? `في النطق المكتوب كلمات يجب تشكيلها جاءت بلا تشكيل: ${bad.slice(0, 8).join("، ")}.`
+      : `لا توجد نسخة مشكولة (tashkeel.md) لهذه الحلقة، فالنطق المكتوب يلزمه التشكيل كاملًا؛ كلمات بلا تشكيل: ${r.gaps.flatMap((g) => g.words).slice(0, 8).join("، ")}.`;
+  }
   return null;
 };
 

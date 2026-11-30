@@ -16,7 +16,7 @@ import { TECHNICAL_TEXT } from "../app/src/ui/format";
 
 const src = (f: string) => readFileSync(path.resolve(import.meta.dirname, "..", f), "utf8");
 const report = (o: Partial<TashkeelState["report"]> = {}): TashkeelState["report"] =>
-  ({ file: true, words: 120, covered: 119, coverage: 119 / 120, min: 0.98, ok: true, gaps: [], ambiguous: [], ...o });
+  ({ file: true, words: 120, covered: 119, coverage: 119 / 120, ok: true, gaps: [], must: 0, mustBare: [], ambiguous: [], ...o });
 const state = (o: Partial<TashkeelState> = {}): TashkeelState => ({
   exists: true, text: "كَتَبَ الوَلَدُ الدَّرْسَ.\n", revision: "a".repeat(64), report: report(), alignment: [], saySentences: 0, toneMapStale: false, ...o,
 });
@@ -73,11 +73,12 @@ describe("المحرر: كالسكريبت", () => {
 });
 
 describe("لا ملف: «أنشئ النسخة المشكولة من السكريبت»", () => {
-  it("الزر، والقول صراحةً إن التغطية منخفضة حتى يُشكَّل وإن التوليد متوقف تحت ٩٨٪؛ بلا محرر ولا شريط", () => {
+  it("الزر، والقول صراحةً إن التشكيل انتقائي (D258) والتغطية للعلم بلا حد؛ بلا محرر ولا شريط", () => {
     const html = view({ state: state({ exists: false, text: "", revision: "none", report: report({ file: false, coverage: 0, ok: false }) }) });
     expect(html).toContain("أنشئ النسخة المشكولة من السكريبت");
-    expect(html).toContain("منخفضة حتى تُشكَّل");
-    expect(html).toContain("متوقف تحت ٩٨٪");
+    expect(html).toContain("التشكيل الانتقائي D258");
+    expect(html).toContain("التغطية للعلم بلا حد");
+    expect(html).not.toContain("٩٨٪");
     expect(html).not.toContain('id="tashkeel-editor"');
     expect(html).not.toContain("فحص التشكيل");
   });
@@ -86,7 +87,8 @@ describe("لا ملف: «أنشئ النسخة المشكولة من السكر�
 describe("المطابقة والتغطية في مكانهما", () => {
   it("جملة بلا نظير، وجملة تختلف بعد حذف التشكيل؛ باسم المشهد لا معرّفه، ومعها تقرير التغطية نفسه", () => {
     const html = view({ state: state({
-      report: report({ coverage: 0.9, ok: false, covered: 108, gaps: [{ sceneId: "c1-s3", words: ["ونبدأ"], narration: "ونبدأ الآن." }] }),
+      report: report({ coverage: 0.9, ok: false, covered: 108, gaps: [{ sceneId: "c1-s3", words: ["ونبدأ"], narration: "ونبدأ الآن." }],
+        must: 2, mustBare: [{ sceneId: "c1-s3", words: [{ word: "ونبدأ", why: "owner" }], narration: "ونبدأ الآن." }] }),
       alignment: [
         { sceneId: "c1-s3", sentence: "ونبدأ الآن.", problem: "missing", words: ["ونبدأ", "الآن"] },
         { sceneId: "c1-s1", sentence: "كتب الولد الدرس.", problem: "mismatch", words: ["الدرس"] },
@@ -95,7 +97,9 @@ describe("المطابقة والتغطية في مكانهما", () => {
     expect(html).toContain("تختلف عن السكريبت بعد حذف التشكيل: الدرس");
     expect(html).toContain("مشكلتان في المطابقة");
     expect(html).toContain("التشكيل ٩٠٪");
-    expect(html).toContain("كلمات ستُنطق بلا تشكيل"); // TashkeelBox, the same report as the voice tool
+    expect(html).toContain("كلمات بلا تشكيل — جائزة في التشكيل الانتقائي"); // TashkeelBox, the same report as the voice tool
+    expect(html).toContain("ونبدأ (صحّحها المالك)"); // D258: the blocking word, with its reason
+    expect(html).toContain("يجب تشكيلها بلا تشكيل: ١");
     expect(html).toMatch(/المشهد ٣/);
     const visible = html.replace(/<[^>]*>/g, " "); // what the owner reads (a hover title may name the scene id)
     for (const re of TECHNICAL_TEXT) expect(visible).not.toMatch(re);

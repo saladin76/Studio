@@ -72,7 +72,7 @@
 | التلاوة البشرية يرفعها المالك وتُراجع حقوقها وبصمتها؛ لا يُستخدم أي ملف تلاوة خارجي بديل في الرندر | `approvedRecitationsForRender` و`assertRenderedRecitationsMatchApprovals` (`src/quran/renderContract.ts`)، `assertMasterReady` (`src/render/episode.ts`) |
 | الحديث بدرجته (صحيح أو حسن فقط) وبنصه | `rules.hadithGrades` في `channels/balislam/channel.json`، وبطاقة حديث بلا نص خطأ في `planIssues` |
 | لا يُولَّد صوت قبل اكتمال توثيق الاستشهادات | سجل التوثيق `src/script/review.ts`، ويُفحص في `assertMasterReady` (`src/render/episode.ts`) |
-| تشكيل 98% على الأقل قبل الصوت | `TASHKEEL` في `src/voice/tashkeelReport.ts` |
+| التشكيل الانتقائي قبل الصوت (D258): لا كلمة يجب تشكيلها بلا تشكيل، والتغطية للعلم بلا حد | `TASHKEEL` في `src/voice/tashkeelReport.ts` |
 | لا أحداث ولا رموز ولا فقاعات في جملة فيها ذكر الله أو دعاء أو آية | `isSacredSentence` (`src/plan/sceneCues.ts`) يمنع الأحداث فيها ويُسكن البطل (`posesFor` في `src/plan/illusDirect.ts`)، ولا إيماءة ثانوية في سطورها (`linePoses` في `src/remotion/scenes/AlleyTale.tsx`) |
 | قبل الآية وذكر الله وبعدهما القطع أو المزج فقط | `sacredScene` و`transitionIssues` (`src/plan/transitions.ts`) |
 | لوح الدعاء بلا رموز بجوار الدعاء، وانتقاله المتصل الخاص | `src/remotion/scenes/DuaBoard.tsx`، و`NO_TRANSITION_TEMPLATES` (`src/plan/transitions.ts`) |

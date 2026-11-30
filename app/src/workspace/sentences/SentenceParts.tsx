@@ -166,7 +166,7 @@ export const SentenceWhyPopover: React.FC<SentencesPart> = ({ m, p }) => {
   const k = s.rows.indexOf(r);
   const close = () => { const chip = chipRefs.current[`${r.id}:${why.index}`]; setWhy(null); chip?.focus(); };
   const ww = r.words[why.index]!;
-  const blocked = noKey ? "التوليد يحتاج مفتاح الصوت" : !r.tashkeel.ok ? `التشكيل ${ar(Math.round(r.tashkeel.coverage * 100))}٪ (الحد ٩٨٪)` : null;
+  const blocked = noKey ? "التوليد يحتاج مفتاح الصوت" : !r.tashkeel.ok ? (r.tashkeel.missing.length ? `كلمات يجب تشكيلها بلا تشكيل: ${r.tashkeel.missing.slice(0, 3).join("، ")}` : "لا توجد نسخة مشكولة (tashkeel.md)") : null;
   return (
     <WordWhyPopover popRef={popRef} pos={popPos} word={r.words[why.index]!.word} index={why.index} count={r.words.length} rowNo={k + 1}
       reason={r.wordFix.reason ?? "لا تسجيل يُقص لهذه الجملة"} blocked={blocked} busy={busy ? (busy === `gen:${r.id}` ? "gen" : "other") : null}

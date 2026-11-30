@@ -21,7 +21,7 @@ export const SentenceListRow: React.FC<SentencesPart & { s: SentenceScene; r: Se
   const genLabel = b("gen") ? "جارٍ التوليد…" : r.audio && r.status !== "missing" ? "أعد التوليد" : "ولّد";
   const why = r.kind === "basmala" ? "البسملة بصوتك: نسختها المعتمدة أو تسجيل الحلقة (تحت الفقرة)؛ لا تُولَّد أبدًا."
     : r.kind === "verse" ? "نص قرآني: الصوت المستنسخ لا يتلوه."
-    : !r.tashkeel.ok ? `التشكيل ${ar(Math.round(r.tashkeel.coverage * 100))}٪ (الحد ٩٨٪): ${r.tashkeel.missing.slice(0, 5).join("، ")}`
+    : !r.tashkeel.ok ? (r.tashkeel.missing.length ? `كلمات يجب تشكيلها بلا تشكيل (D258): ${r.tashkeel.missing.slice(0, 5).join("، ")}` : "لا توجد نسخة مشكولة (tashkeel.md)؛ اكتب التشكيل في الجملة أو أضف النسخة")
     : null;
   const next = s.rows[i + 1];
   return (
