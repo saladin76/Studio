@@ -335,7 +335,7 @@ export type FromScenesInput = {
   now?: string;
   /** D246: صوت الحلقة (إن وُجد) لحساب استمرار البطاقات بتوقيته الحقيقي */
   media?: Pick<EpisodeMedia, "voice" | "recitations">;
-  /** D246 «أ»: الخطة القائمة — حقول المالك/المحرر على مشاهدها (`carryAllowed` بلا `carryAuto`، و`quotePinned`) تبقى */
+  /** D246 «أ»: الخطة القائمة — حقول المالك/المحرر على مشاهدها (`carryAllowed` بلا `carryAuto`، و`quotePinned`، والموضع الرأسي `verseY`/`hadithY`، D270) تبقى */
   owner?: Plan;
 };
 
@@ -343,6 +343,10 @@ export type FromScenesInput = {
 export const ownerQuoteProps = (p: Record<string, string | undefined>): Record<string, string> => ({
   ...(p.carryAllowed && p.carryAuto !== "1" ? { carryAllowed: p.carryAllowed } : {}),
   ...(p.quotePinned === "1" ? { quotePinned: "1" } : {}),
+  // D270: الموضع الرأسي اليدوي للبطاقة (verseY/hadithY) قرار على مشهد بعينه — 002 c1-s8 «400»: «المائدة ٢٧» أعلى الصفحة فلا تغطي
+  // حجر c1-s10 وقربانه وهي مستمرة إليه؛ يبقى عند إعادة البناء (المحوّل لا يضعه إلا من بطاقة في الخطة)
+  ...(p.verseY ? { verseY: p.verseY } : {}),
+  ...(p.hadithY ? { hadithY: p.hadithY } : {}),
 });
 
 /** يبني الخطة المصمَّمة ويعيدها مع تقرير ما لم يُطابَق. لا يكتب شيئًا. */
