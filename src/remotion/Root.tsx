@@ -40,10 +40,12 @@ import { SAT_STILLS, SaturatedBoard } from "./balislam/saturated/SaturatedBoard"
 import { FL_STILLS, FeaturelessBoard } from "./dafatir/characters/FeaturelessBoard";
 import { HC_STILLS, HistoryCharsBoard } from "./dafatir/historyChars/HistoryCharsBoard";
 import { FP_STILLS, FigureSheetBoard } from "./dafatir/figureSheet/FigureSheetBoard";
+import { END_STILLS, EndingsBoard } from "./endings/EndingsBoard";
 
 import { VB_STILLS, VerticalNotebookBoard } from "./dafatir/vertical/VerticalNotebookBoard";
 
 import { INK_MODERN_STILLS, InkModernBoard } from "./zubdat/inkModern/InkModernBoard";
+import { REAL_STILLS, RealScenesBoard } from "./zubdat/realScenes/RealScenesBoard";
 
 /** نماذج أساليب بديلة (أساس اقتراحات الستوري بورد قبل اعتماد أسلوب الحلقة). */
 const styleDemos = { silhouette: SilhouetteDemo, "flat-modern": FlatModernDemo, "paper-cut": PaperCutDemo, isometric: IsometricDemo } as const;
@@ -170,6 +172,7 @@ export const RemotionRoot: React.FC = () => (
     {VB_STILLS.map((s) => <Still key={s.id} id={s.id} component={VerticalNotebookBoard} {...sizes.portrait} defaultProps={s.props} />)}
 
     {INK_MODERN_STILLS.map((s) => <Still key={s.id} id={s.id} component={InkModernBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {REAL_STILLS.map((s) => <Still key={s.id} id={s.id} component={RealScenesBoard} {...sizes.landscape} defaultProps={s.props} />)}
 
     {/* ستوري بورد شخصيات «بالإسلام» (D248/D250، D228) — صور للمراجعة وحدها على جهاز الرندر (مهمة stills)، لا قالب إنتاج */}
     {CHAR_STILLS.map((s) => <Still key={s.id} id={s.id} component={CharacterBoard} {...sizes.landscape} defaultProps={s.props} />)}
@@ -180,6 +183,8 @@ export const RemotionRoot: React.FC = () => (
     {HC_STILLS.map((s) => <Still key={s.id} id={s.id} component={HistoryCharsBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* لوحة النِّسَب والأزياء لشخصيات «دفاتر الزمن» (قرار المالك ٣٠ نوفمبر، D228) — صور للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
     {FP_STILLS.map((s) => <Still key={s.id} id={s.id} component={FigureSheetBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {/* D276 (مقترح): «نهايات القنوات» — بطاقة الشورت وختام الحلقة وتذكير الاشتراك وزر العلامة المائية، صور للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
+    {END_STILLS.map((s) => <Still key={s.id} id={s.id} component={EndingsBoard} {...s.size} defaultProps={s.props} />)}
     <Still id="thumbnail" component={Thumbnail} width={1280} height={720} defaultProps={{ themeId: "paper" as const, title: "لماذا نؤجّل ما نعرف أنه مهم؟", highlight: "نعرف أنه مهم", element: "hourglass-patience" }} />
     {/* نسخة المراجعة البصرية (الأمر 014): بملء الإطار، بلا صوت، ولا تُنشر */}
     <Composition id="review-014-landscape" component={ReviewReel014} durationInFrames={review014Frames()} fps={config.video.fps} {...sizes.landscape} defaultProps={{ orientation: "landscape" as const }} />

@@ -9,7 +9,7 @@
  * The fixture's script and research are put in place through the same routes the page uses; its vowelled copy is created and
  * saved in the page's «النص المشكول» tab (D132).
  *
- * Then the step ٢ dock and sentence-panel parity of the three channels (D150, docs/studio/channel-parity.md): episode 002 in
+ * Then the step ٢ dock and sentence-panel parity of the three channels (D150, docs/studio/channel-parity.md): episode 091 in
  * each channel, «اعتمد المشهد» on its first scene from the page, and the dock of a narration scene and of the verse scene
  * read from the page: the same controls, labels, order and ⏎ everywhere, and a verse's absent voice said by its rule.
  *
@@ -28,9 +28,9 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const CH = arg("channel", "dafatir-alzaman");
 const port = Number(arg("port", "4451"));
 const shots = arg("shots", "");
-const EP = "001";
+const EP = "090"; // no storyboard is registered for 090 or 091 in any channel (D272; tests/e2e-episode-numbers.test.ts)
 const DOCK_CHANNELS = arg("dock-channels", "balislam,dafatir-alzaman,zubdat-alkutub").split(",").filter((c) => c && c !== "none");
-const EP2 = "002";
+const EP2 = "091";
 // --dock-only: only the D150 dock/sentence parity of the three channels (no main journey), for a quick local check
 const DOCK_ONLY = process.argv.includes("--dock-only");
 const SLUG = "e2e-ui-journey";
@@ -335,7 +335,7 @@ try {
   await snap("4-drive");
   }
 
-  // ── D150: the step ٢ dock and the sentence panel, the same in the three channels (episode 002 of each) ──
+  // ── D150: the step ٢ dock and the sentence panel, the same in the three channels (episode 091 of each) ──
   const parity = await import("../../../src/studio/channelParity.ts");
   const { browserPlanRevision: planRevision } = await import("../../../src/plan/revision.ts");
   const dockOf = async () => {

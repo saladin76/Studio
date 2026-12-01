@@ -21,12 +21,15 @@ export const listStoryboards = (root = storyboardsRoot()): Storyboard[] => {
     if (!existsSync(f)) continue;
     const issues: string[] = [];
     let variants: StoryboardVariant[] = [];
+    let elements = false;
     try {
       const raw = JSON.parse(readFileSync(f, "utf8"));
+      // D276: مجلد «عناصر» ({elements: true, variants}) مثل «نهايات القنوات»: عناصر مستقلة لا مشاهد حلقة، فلا شرط ستة مشاهد
+      elements = !Array.isArray(raw) && raw?.elements === true;
       variants = (Array.isArray(raw) ? raw : raw.variants ?? []).filter((v: StoryboardVariant) => v && SAFE.test(String(v.file ?? "")));
     } catch { issues.push("storyboard.json تالف"); }
     const scenes = [...new Set(variants.map((v) => v.scene))];
-    if (variants.length && scenes.length < 6) issues.push(`فيه ${scenes.length} مشاهد، والقاعدة أول ستة`);
+    if (variants.length && !elements && scenes.length < 6) issues.push(`فيه ${scenes.length} مشاهد، والقاعدة أول ستة`);
     for (const s of scenes) { const n = variants.filter((v) => v.scene === s).length; if (n < 2 || n > 3) issues.push(`المشهد ${s}: ${n} نموذج، والقاعدة ٢–٣`); }
     for (const v of variants) if (!existsSync(path.join(root, folder, v.file))) issues.push(`الصورة ناقصة: ${v.file}`);
     out.push({ folder, variants, readme: existsSync(path.join(root, folder, "اقرأني.md")), issues });

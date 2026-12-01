@@ -17,12 +17,14 @@ import { DESK_BOARDS, boardFileName, boardVariantName } from "../../remotion/zub
 import { PM_BOARDS, PM_FOLDER, pmFileName, pmVariantName } from "../../remotion/dafatir/prophets/boards";
 import { VB_BOARDS, VB_EPISODE, VB_FOLDER, vbFileName, vbVariantName } from "../../remotion/dafatir/vertical/boards";
 import { INK_MODERN_BOARDS, inkBoardFileName, inkBoardVariantName } from "../../remotion/zubdat/inkModern/boards";
+import { REAL_BOARDS, REAL_EPISODE, REAL_FOLDER, realFileName, realVariantName } from "../../remotion/zubdat/realScenes/boards";
 
 import { CHAR_BOARDS, CHAR_EPISODE, CHAR_FOLDER, charFileName, charVariantName } from "../../remotion/balislam/characters/boards";
 import { SAT_BOARDS, SAT_EPISODE, SAT_FOLDER, satFileName, satVariantName } from "../../remotion/balislam/saturated/boards";
 import { FL_BOARDS, FL_EPISODE, FL_FOLDER, flFileName, flVariantName } from "../../remotion/dafatir/characters/boards";
 import { HC_BOARDS, HC_EPISODE, HC_FOLDER, hcFileName, hcVariantName } from "../../remotion/dafatir/historyChars/boards";
 import { FP_BOARDS, FP_EPISODE, FP_FOLDER, fpFileName, fpVariantName } from "../../remotion/dafatir/figureSheet/boards";
+import { END_BOARDS, END_CHANNELS, END_CHANNEL_IDS, endElementSize, endFileName, endSetId, endVariantName, type EndElement } from "../../remotion/endings/boards";
 import { git, headCommit } from "./git";
 import { ensureQueue, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
 
@@ -33,6 +35,11 @@ export type StoryboardSet = {
   folder: string;
   width: number;
   height: number;
+  /**
+   * D276: مجلد «عناصر» تشترك فيه عدة مجموعات بأبعاد مختلفة (الشورت والإطار الأفقي والعلامة المائية): الاستلام يدمج
+   * storyboard.json بنماذج المجموعات الأخرى للمجلد نفسه بدل أن يمحوها، و«بانتظارك» لا يطلب فيه ستة مشاهد.
+   */
+  elements?: true;
   boards: { composition: string; file: string; arabicFile: string; scene: number; variant: string; title: string; motion: string; why: string }[];
 };
 
@@ -83,6 +90,18 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: INK_MODERN_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: inkBoardFileName(b),
       scene: b.scene, variant: inkBoardVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // D277 (D228): «مشاهد حقيقية وحركة» لزبدة الكتب — ٣ مناهج (المكان والضوء، إنفوجرافيك حي، مكتب القارئ بلا يد) × ٦ مشاهد من 002
+  "zubdat-real": {
+    channel: "zubdat-alkutub",
+    episode: REAL_EPISODE,
+    folder: REAL_FOLDER,
+    width: 1920,
+    height: 1080,
+    boards: REAL_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: realFileName(b),
+      scene: b.scene, variant: realVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
   // شخصيات «بالإسلام» (D248/D250، D228): ٣ أساليب × ٦ مشاهد من 007 بنصها وأقوالها حرفًا
@@ -147,7 +166,25 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
       scene: b.scene, variant: fpVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
+  // D276 (مقترح): «نهايات القنوات» — ثلاث مجموعات لكل قناة بأبعاد عناصرها (الشورت 1080×1920، والإطار 1920×1080،
+  // والعلامة المائية 150×150) في مجلد واحد للقناة
+  ...endingSets(),
 };
+
+function endingSets(): Record<string, StoryboardSet> {
+  const out: Record<string, StoryboardSet> = {};
+  for (const ch of END_CHANNEL_IDS) for (const elements of [[1], [2, 3], [4]] as EndElement[][]) {
+    const { width, height } = endElementSize(elements[0]!);
+    out[endSetId(ch, elements[0]!)] = {
+      channel: ch, episode: END_CHANNELS[ch].episode, folder: END_CHANNELS[ch].folder, width, height, elements: true,
+      boards: END_BOARDS.filter((b) => b.channel === ch && elements.includes(b.element)).map((b) => ({
+        composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: endFileName(b),
+        scene: b.element, variant: endVariantName(b), title: b.title, motion: b.motion, why: b.why,
+      })),
+    };
+  }
+  return out;
+}
 
 export type StillsJob = {
   version: 3;
@@ -299,10 +336,11 @@ export const stillsWorker = () => workerName();
 export const findStillsDone = async (share: string, setId: string, commit?: string): Promise<string | null> => {
   const done = queuePaths(share).done;
   if (!existsSync(done)) return null;
-  const prefix = `stills-${setId}-${commit ? commit.slice(0, 8) + "-" : ""}`;
+  // المعرّف بالضبط stills-<المجموعة>-<commit8>-<بصمة8>: «endings-balislam» لا تلتقط «endings-balislam-shorts» (D276)
+  const exact = new RegExp(`^stills-${setId}-${commit ? commit.slice(0, 8) : "[0-9a-f]{8}"}-[0-9a-f]{8}$`);
   const rows: { id: string; at: string }[] = [];
   for (const id of await readdir(done)) {
-    if (!id.startsWith(prefix)) continue;
+    if (!exact.test(id)) continue;
     try { rows.push({ id, at: (JSON.parse(await readFile(path.join(done, id, "result.json"), "utf8")) as StillsResult).finishedAt }); } catch { /* ناقصة */ }
   }
   rows.sort((a, b) => b.at.localeCompare(a.at));
@@ -341,7 +379,20 @@ export const collectStills = async (share: string, id: string, outDir: string, o
   }
   const manifest = set.boards.filter((b) => job.stills.some((s) => s.composition === b.composition))
     .map((b) => ({ scene: b.scene, variant: b.variant, file: b.arabicFile, title: b.title, motion: b.motion, why: b.why }));
-  await writeFile(path.join(outDir, "storyboard.json"), JSON.stringify(manifest, null, 1) + "\n");
+  if (set.elements) {
+    // D276: نماذج المجموعات الأخرى للمجلد نفسه تبقى (ملفاتها من تلك المجموعات وحدها، والقديم غير المسجَّل يسقط)
+    const siblings = new Set(Object.values(STORYBOARD_SETS).filter((x) => x !== set && x.folder === set.folder).flatMap((x) => x.boards.map((b) => b.arabicFile)));
+    let previous: typeof manifest = [];
+    try {
+      const raw = JSON.parse(await readFile(path.join(outDir, "storyboard.json"), "utf8"));
+      previous = (Array.isArray(raw) ? raw : raw.variants ?? []) as typeof manifest;
+    } catch { /* لا بيان سابق */ }
+    const kept = previous.filter((v) => siblings.has(v.file) && !manifest.some((m) => m.file === v.file) && existsSync(path.join(outDir, v.file)));
+    const variants = [...kept, ...manifest].sort((a, b) => a.scene - b.scene || a.variant.localeCompare(b.variant, "ar"));
+    await writeFile(path.join(outDir, "storyboard.json"), JSON.stringify({ elements: true, variants }, null, 1) + "\n");
+  } else {
+    await writeFile(path.join(outDir, "storyboard.json"), JSON.stringify(manifest, null, 1) + "\n");
+  }
   log(`استُلمت ${ready.length} صورة من ${result.worker} (@ ${job.commit.slice(0, 8)}) إلى ${outDir}`);
   return { written: ready.length, outDir, commit: job.commit };
 };

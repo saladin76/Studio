@@ -157,6 +157,6 @@ describe("D247: مهمة stills على جهاز الرندر", () => {
     const body = src.slice(src.indexOf("export const renderStillsJob"));
     expect(body).not.toMatch(/renderComposition|installSnapshot|inputs\.plan|narrationGain/);
     expect(body).toContain("createIsolatedRenderBundle(emptyMedia)");
-    expect(Object.keys(STORYBOARD_SETS).sort()).toEqual(["balislam-characters", "balislam-saturated", "dafatir-characters", "dafatir-figure-proportions", "dafatir-history-characters", "dafatir-prophets", "dafatir-vertical", "zubdat-desk", "zubdat-ink"].sort()); // owner-pin-ok: سجل المجموعات في الكود
+    expect(Object.keys(STORYBOARD_SETS).filter((k) => !k.startsWith("endings-")).sort()).toEqual(["balislam-characters", "balislam-saturated", "dafatir-characters", "dafatir-figure-proportions", "dafatir-history-characters", "dafatir-prophets", "dafatir-vertical", "zubdat-desk", "zubdat-ink", "zubdat-real"].sort()); // owner-pin-ok: سجل المجموعات في الكود
   });
 });
