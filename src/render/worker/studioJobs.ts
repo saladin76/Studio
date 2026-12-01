@@ -305,14 +305,14 @@ export const submitVerticalShorts = async (ep: string, share: string, o: { only?
   (await import("../../package/shortIdeaPlan")).assertShortsIdea(inputs.plan, pick.segments);
   const segments = pick.segments.filter((s) => (o.only === undefined || s.n === o.only) && !s.state);
   if (!segments.length) throw new Error(o.only !== undefined ? `لا شورت برقم ${o.only} يُقص (غير موجود، أو منشور أو ملغى).` : "لا شورت يُقص (كلها منشورة أو ملغاة).");
-  const { verticalSceneSpans, cutRangesFor } = await import("./verticalShorts");
+  const { verticalSceneSpans, cutRangesWithCard } = await import("./verticalShorts");
   const { introFramesFor } = await import("../../remotion/scenes/ChannelIntro");
   const { channelInfo } = await import("../../channel");
   const vplan = src.job.inputs.plan, vmedia = src.job.inputs.media;
   const spans = verticalSceneSpans(vplan, vmedia, introFramesFor(channelInfo(loadChannel()), vplan));
   const sent: string[] = [], existing: string[] = [];
   for (const seg of segments) {
-    const ranges = cutRangesFor(spans, seg);
+    const ranges = cutRangesWithCard(vplan, spans, seg);
     const title = await cutTitleFor(ctx.scriptPath, vplan, vmedia, seg);
     const job = buildCutJob(src.job, src.sha256, seg.n, seg.sceneIds, ranges, ctx.base(), title);
     const fresh = await enqueue(share, job);
@@ -637,9 +637,9 @@ export const importStudioJobs = async (ep: string, share: string, o: { log?: (m:
             if (JSON.stringify(await cutDeps.title(ep, scriptPath, cur.plan, cur.media, seg) ?? null) !== JSON.stringify(c.title ?? null)) reasons.push(`تغيّر عنوان الشورت ${job.n} بعد الإرسال؛ أعد الإرسال.`);
           } catch (e) { reasons.push((e as Error).message); }
           if (seg.state) reasons.push(`الشورت ${job.n} ${seg.state === "published" ? "منشور" : "ملغى"}؛ لا يُعاد قصه.`);
-          const { verticalSceneSpans, cutRangesFor } = await import("./verticalShorts");
+          const { verticalSceneSpans, cutRangesWithCard } = await import("./verticalShorts");
           try {
-            if (JSON.stringify(cutRangesFor(verticalSceneSpans(cur.plan, cur.media, cur.introFrames), seg)) !== JSON.stringify(c.ranges)) reasons.push(`تغيّرت مقاطع الشورت ${job.n} بعد الإرسال.`);
+            if (JSON.stringify(cutRangesWithCard(cur.plan, verticalSceneSpans(cur.plan, cur.media, cur.introFrames), seg)) !== JSON.stringify(c.ranges)) reasons.push(`تغيّرت مقاطع الشورت ${job.n} بعد الإرسال.`);
           } catch (e) { reasons.push((e as Error).message); }
         }
         try { (await import("../../package/shortIdeaPlan")).assertShortRenderIdea(cur.plan, { sceneIds: c.sceneIds }); } catch (e) { reasons.push((e as Error).message); }

@@ -101,7 +101,7 @@ const Closing: React.FC<{ v: EndVariant }> = ({ v }) => {
   return (
     <AbsoluteFill style={{ background: C.soft }}>
       <EndSlots variant="c" video={{ stroke: C.ink, fill: C.white, fillOpacity: 1, radius: 18, width: 10 }} sub={{ stroke: C.ink, fill: C.white, fillOpacity: 1, radius: 0, width: 6 }}
-        videoExtra={<div style={{ position: "absolute", left: 520, top: 140, width: 704, display: "flex", justifyContent: "center" }}><Counter n={5} filled={0} size={30} color={C.ink} /></div>} />
+        videoExtra={<div style={{ position: "absolute", left: 520, top: 208, width: 704, display: "flex", justifyContent: "center" }}><Counter n={5} filled={0} size={30} color={C.ink} /></div>} />
       <Box {...t} gap={24}>
         {text(C.ink, 68)}
         <Lockup size={70} color={C.grey} />
@@ -147,7 +147,7 @@ const Reminder: React.FC<{ v: EndVariant }> = ({ v }) => (
 );
 
 /* ── ٤) زر العلامة المائية (150×150، شفاف) ── */
-const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
+export const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
   <svg width={150} height={150} viewBox="0 0 150 150">
     {v === "a" ? (
       <>

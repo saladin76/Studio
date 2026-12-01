@@ -9,7 +9,7 @@
     "accent": {
       "base": "#FF6B4A"
     },
-    "motif": "ruled",
+    "motif": "highlighter",
     "title": {
       "weight": "bold",
       "size": "m",

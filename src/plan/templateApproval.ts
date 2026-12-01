@@ -16,6 +16,7 @@ import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import { projectRoot } from "../config/paths";
 import type { Plan } from "./types";
+import { endingsTemplateKeys } from "./endings";
 
 export const PROPOSED = "مقترح";
 export const OWNER_APPROVED = "معتمد من المالك";
@@ -35,7 +36,7 @@ export type TemplateApproval = {
   storyboard?: string;
   /** النماذج المقترحة (مثل «مشهد-1-نموذج-أ») */
   variants?: string[];
-  approval?: { by: string; at: string; variant: string };
+  approval?: { by: string; at: string; variant: string; /** D280: نموذج ثانٍ لحالة بعينها (مثل «ليلٌ هادئ») */ also?: { variant: string; when: string }; note?: string };
 };
 export type ApprovalsFile = { version: 1; legacy: string[]; templates: Record<string, TemplateApproval>; rejected?: Record<string, TemplateRejection> };
 
@@ -84,16 +85,18 @@ export const keyApproved = (a: ApprovalsFile, key: string, channel?: string): bo
 };
 
 export type Unapproved = { sceneId: string; key: string; status: string };
-export const unapprovedScenes = (plan: Pick<Plan, "chapters"> & { channel?: string }, a: ApprovalsFile): Unapproved[] => {
+export const unapprovedScenes = (plan: Pick<Plan, "chapters"> & { channel?: string; endings?: Plan["endings"] }, a: ApprovalsFile): Unapproved[] => {
   const out: Unapproved[] = [];
+  const statusOf = (key: string) => (keyRejection(a, key, plan.channel) ? OWNER_REJECTED : a.templates[key]?.status ?? "غير مسجَّل");
   for (const c of plan.chapters) for (const s of c.scenes) for (const key of sceneTemplateKeys(s as never))
-    if (!keyApproved(a, key, plan.channel))
-      out.push({ sceneId: s.id, key, status: keyRejection(a, key, plan.channel) ? OWNER_REJECTED : a.templates[key]?.status ?? "غير مسجَّل" });
+    if (!keyApproved(a, key, plan.channel)) out.push({ sceneId: s.id, key, status: statusOf(key) });
+  // D280: نهايات القناة لخطة مفعَّلة (البطاقة والختام والتذكير) قوالب كأي قالب: لا رندر قبل اعتماد المالك
+  for (const key of endingsTemplateKeys(plan)) if (!keyApproved(a, key, plan.channel)) out.push({ sceneId: "نهايات القناة", key, status: statusOf(key) });
   return out;
 };
 
 /** بوابة الرندر (D228): لا يُرندر مشهد بقالب أو لقطة غير معتمدة من المالك */
-export const assertTemplatesApproved = (plan: Pick<Plan, "chapters"> & { channel?: string }, a: ApprovalsFile = loadApprovals()) => {
+export const assertTemplatesApproved = (plan: Pick<Plan, "chapters"> & { channel?: string; endings?: Plan["endings"] }, a: ApprovalsFile = loadApprovals()) => {
   const bad = unapprovedScenes(plan, a);
   if (bad.length) throw new Error(`D228: لا رندر بقالب غير معتمد من المالك. اعتمد النموذج من الستوري بورد أولًا:\n${bad.map((b) => `- ${b.sceneId}: ${b.key} (${b.status})`).join("\n")}`);
 };

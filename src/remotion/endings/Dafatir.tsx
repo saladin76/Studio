@@ -123,10 +123,10 @@ const Closing: React.FC<{ v: EndVariant }> = ({ v }) => {
         {Array.from({ length: 11 }, (_, i) => <path key={`v${i}`} d={`M${i * 190} 0 Q ${i * 190 + 40} 540 ${i * 190} 1080`} stroke={C.inkSoft} strokeOpacity={0.12} strokeWidth={2} fill="none" />)}
         {Array.from({ length: 6 }, (_, i) => <path key={`h${i}`} d={`M0 ${i * 200 + 40} Q 960 ${i * 200 + 80} 1920 ${i * 200 + 40}`} stroke={C.inkSoft} strokeOpacity={0.12} strokeWidth={2} fill="none" />)}
         {/* الزاوية المطوية لمكان الفيديو التالي */}
-        <path d="M1164 200 H1224 V260 Z" fill={C.sand} />
+        <path d="M1164 268 H1224 V328 Z" fill={C.sand} />
       </svg>
       <EndSlots variant="c" video={{ stroke: C.brown, fill: C.page, fillOpacity: 1, radius: 2, width: 4, shadow: "drop-shadow(0 10px 18px rgba(43,30,20,0.22))" }} sub={{ stroke: C.red, fill: C.page, fillOpacity: 1, radius: 0, width: 6 }} />
-      <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}><path d="M1164 200 H1224 V260 Z" fill={C.sand} stroke={C.brown} strokeWidth={3} /></svg>
+      <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}><path d="M1164 268 H1224 V328 Z" fill={C.sand} stroke={C.brown} strokeWidth={3} /></svg>
       <Box {...t} gap={22}>
         <div style={{ fontFamily: A, fontWeight: 700, fontSize: 64, lineHeight: 1.35, color: C.ink }}>{line}</div>
         <Lockup size={70} color={C.inkSoft} />
@@ -178,7 +178,7 @@ const Reminder: React.FC<{ v: EndVariant }> = ({ v }) => (
 );
 
 /* ── ٤) زر العلامة المائية (150×150، شفاف) ── */
-const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
+export const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
   <svg width={150} height={150} viewBox="0 0 150 150">
     {v === "a" ? (
       <>

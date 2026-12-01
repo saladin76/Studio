@@ -7,7 +7,7 @@ import { AbsoluteFill } from "remotion";
 import { LogoMark } from "../../../brand/logo/Logo";
 import { fontFamilies } from "../../../brand/fonts";
 import { END_SENTENCES, SHORT_CARD_TEXT, SUBSCRIBE_WORD, type EndElement, type EndVariant } from "./boards";
-import { Box, CLOSING_TEXT, EndSlots, PlusBadge, RTL, ReminderSpot, ShortSafe, archPath } from "./kit";
+import { BAL_ARCH, Box, CLOSING_TEXT, EndSlots, PlusBadge, RTL, ReminderSpot, ShortSafe, archPath } from "./kit";
 
 const C = { copper: "#B4532F", emerald: "#1E6B5C", night: "#0E1A2B", gold: "#D9A441", paper: "#EFE4D3", cream: "#FBF6EE", ink: "#2E3A2A", mint: "#9FDCCB", inkLine: "#1B1B1B", paperBg: "#F4F1EA", nightInk: "#F3EEE3", nightGold: "#E2B24C" };
 const warmLogo = { tile: C.copper, baa: C.cream, play: C.gold };
@@ -108,8 +108,8 @@ const Closing: React.FC<{ v: EndVariant }> = ({ v }) => {
     <AbsoluteFill style={{ background: C.paper }}>
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
         <defs><radialGradient id="bal-door" cx="0.5" cy="0.55" r="0.6"><stop offset="0" stopColor={C.gold} stopOpacity={0.35} /><stop offset="1" stopColor={C.gold} stopOpacity={0} /></radialGradient></defs>
-        <path d={archPath(470, 60, 804, 590)} fill="url(#bal-door)" stroke={C.copper} strokeWidth={8} />
-        <path d="M400 650 H1344" stroke={C.copper} strokeWidth={6} strokeLinecap="round" />
+        <path d={archPath(BAL_ARCH.x, BAL_ARCH.y, BAL_ARCH.w, BAL_ARCH.h)} fill="url(#bal-door)" stroke={C.copper} strokeWidth={8} />
+        <path d={`M${BAL_ARCH.x - 60} ${BAL_ARCH.y + BAL_ARCH.h} H${BAL_ARCH.x + BAL_ARCH.w + 60}`} stroke={C.copper} strokeWidth={6} strokeLinecap="round" />
       </svg>
       <EndSlots variant="c" video={{ stroke: C.copper, fill: C.cream, fillOpacity: 1, radius: 16, width: 4 }} sub={{ stroke: C.copper, fill: C.cream, fillOpacity: 1, radius: 0, width: 4 }} />
       <Box {...t} gap={26}>
@@ -161,7 +161,7 @@ const Reminder: React.FC<{ v: EndVariant }> = ({ v }) => (
 );
 
 /* ── ٤) زر العلامة المائية (150×150، شفاف) ── */
-const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
+export const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
   <svg width={150} height={150} viewBox="0 0 150 150">
     {v === "a" ? (
       <>

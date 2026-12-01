@@ -239,6 +239,8 @@ export type RenderCompositionOptions = {
   chapter?: number;
   segment?: { sceneIds: string[] };
   shortTitle?: string;
+  /** D280: موضع تذكير الاشتراك من مسبار الركن (بلاه لا تذكير) */
+  endingsReminder?: { atSec: number; corner: "top-left" | "top-right" };
   quality: Quality;
   scenePreview?: boolean;
   draftMarks?: { pendingRecitation: string[] };
@@ -296,6 +298,7 @@ export const renderComposition = async (o: RenderCompositionOptions): Promise<st
   const inputProps = { plan: shown.plan, orientation: o.orientation, chapter: shown.chapter, media, timingMode, identity: loadChannelIdentity(), channel: channelInfo(channel),
     ...(narrationGain && Object.keys(narrationGain).length ? { narrationGain } : {}),
     ...(o.orientation === "portrait" && o.shortTitle?.trim() ? { shortTitle: o.shortTitle.trim() } : {}),
+    ...(o.endingsReminder ? { endingsReminder: o.endingsReminder } : {}),
     ...(o.draftMarks?.pendingRecitation.length ? { draftMarks: { pendingRecitation: o.draftMarks.pendingRecitation } } : {}) };
   const composition = await selectComposition({ serveUrl, id: `episode-${o.orientation}`, inputProps, browserExecutable: browserExecutable() });
   const q = qualitySpec(o.quality);

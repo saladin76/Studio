@@ -32,7 +32,8 @@ export type AiPhraseHit = {
   suggestion: string;
 };
 
-type Entry = { id: string; label: string; match: string[]; at: "any" | "sentence-start" | "episode-start"; suggest: string };
+/** voice: false ← الاقتراح وحده بلا سطر صوت القناة (سطر الصوت عن البدايات، فلا يناسب مثلًا طلب الاشتراك في الختام) */
+type Entry = { id: string; label: string; match: string[]; at: "any" | "sentence-start" | "episode-start"; suggest: string; voice?: boolean };
 type Data = {
   voices: Record<string, string>;
   phrases: Entry[];
@@ -101,7 +102,7 @@ const phraseHits = (sentences: Sentence[], where: string, o: { channel?: string;
     for (const { e, res } of COMPILED) {
       if (e.at === "episode-start" && i >= o.startCount) continue;
       if (res.some((re) => re.test(n)))
-        out.push({ level: "error", id: e.id, phrase: e.label, where, ...(s.line ? { line: s.line } : {}), sentence: shownOf(s), suggestion: suggestionFor(e.suggest, o.channel) });
+        out.push({ level: "error", id: e.id, phrase: e.label, where, ...(s.line ? { line: s.line } : {}), sentence: shownOf(s), suggestion: e.voice === false ? e.suggest : suggestionFor(e.suggest, o.channel) });
     }
   });
   return out;
@@ -166,7 +167,7 @@ export const aiPhrasesInText = (text: string, where: string, o: { channel?: stri
 
 /** حقول الحزمة الداخلية (ليست نصًا منشورًا) */
 const KIT_INTERNAL = new Set(["version", "status", "source", "generatedBy", "updatedAt", "angle", "chaptersNote", "note", "notes", "at", "from", "to",
-  "hook", "hookKind", "state", "episodeUrl", "url", "file", "id", "scene", "kind", "segments", "reviewer"]);
+  "hook", "hookKind", "state", "episodeUrl", "url", "file", "id", "scene", "kind", "segments", "reviewer", "endScreen", "relatedVideo"]);
 const DESCRIPTIVE = /(description|caption|pinnedComment|facebook)$/;
 const IDENTIFIER = /^[a-z0-9_.:/#@+{}-]+$/i;
 
@@ -244,6 +245,26 @@ export const aiPhrasesInScript = (script: string, o: { channel?: string } = {}):
     ...superlativeHits(sentences, "السكريبت"),
     ...questionHits(sentences, "السكريبت", HOOK_SENTENCES),
   ];
+};
+
+/**
+ * D280: نص الراوي في خطة بلا سكريبت (إعلان القناة 000-trailer، وما شابهه): عنوان الخطة ونص كل مشهد وأقوال الشخصيات
+ * فيه، بمعرّف المشهد مكانًا. لا تُفحص خطة لها script.md (نصها هو السكريبت نفسه، يُفحص هناك).
+ */
+export const aiPhrasesInPlan = (plan: unknown, o: { channel?: string } = {}): AiPhraseHit[] => {
+  const p = plan as { title?: unknown; chapters?: { scenes?: { id?: unknown; narration?: unknown }[] }[] } | null;
+  if (!p || !Array.isArray(p.chapters)) return [];
+  const out: AiPhraseHit[] = typeof p.title === "string" && p.title.trim() ? aiPhrasesInText(p.title, "plan.json: العنوان", o) : [];
+  const all: Sentence[] = [];
+  for (const c of p.chapters) for (const s of c.scenes ?? []) {
+    if (typeof s.narration !== "string" || !s.narration.trim()) continue;
+    const ss: Sentence[] = splitSentences(s.narration);
+    const where = `plan.json: المشهد ${String(s.id ?? "")}`;
+    // بداية الحلقة: أول ثلاث جمل من الخطة كلها
+    out.push(...phraseHits(ss, where, { channel: o.channel, startCount: Math.max(0, EPISODE_START_SENTENCES - all.length) }), ...superlativeHits(ss, where));
+    all.push(...ss);
+  }
+  return [...out, ...questionHits(all, "plan.json", HOOK_SENTENCES)];
 };
 
 export const blockingAiPhrases = (hits: readonly AiPhraseHit[]) => hits.filter((h) => h.level === "error");

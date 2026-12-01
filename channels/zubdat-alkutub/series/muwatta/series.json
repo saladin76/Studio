@@ -11,7 +11,7 @@
     "accent": {
       "base": "#111111"
     },
-    "motif": "ruled",
+    "motif": "highlighter",
     "title": {
       "weight": "bold",
       "size": "m",

@@ -66,12 +66,18 @@ export const closingSceneId = (plan: { chapters: { scenes: { id: string }[] }[] 
   return [...scenes].reverse().find((s) => /^c\d+-end$/.test(s.id))?.id ?? scenes.at(-1)?.id ?? null;
 };
 
-type CreditPlan = { chapters: { scenes: { id: string; props: Record<string, string> }[] }[] };
+type CreditPlan = { chapters: { scenes: { id: string; props: Record<string, string> }[] }[]; endings?: { reviewerCredit?: string } };
 /**
  * يضع سطر المراجع في `props.reviewerCredit` لشاشة النهاية وحدها، أو يحذفه (line = null). يعدّل الخطة نفسها ويعيد
  * هل تغيّرت ومعرّف المشهد؛ بلا تغيير لا يمس شيئًا (فلا يُعاد فتح مشهد بلا سبب).
  */
 export const withClosingCredit = (plan: CreditPlan, line: string | null): { changed: boolean; sceneId: string | null } => {
+  // D280: خطة بنهايات القناة: السطر في ختام القناة (plan.endings) لا في مشهد
+  if (plan.endings) {
+    if ((plan.endings.reviewerCredit ?? null) === line) return { changed: false, sceneId: null };
+    if (line) plan.endings.reviewerCredit = line; else delete plan.endings.reviewerCredit;
+    return { changed: true, sceneId: null };
+  }
   const id = closingSceneId(plan);
   const scene = plan.chapters.flatMap((c) => c.scenes).find((x) => x.id === id);
   if (!scene) return { changed: false, sceneId: null };

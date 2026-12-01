@@ -90,7 +90,7 @@ export const APPROVED_IDENTITIES: Record<string, ApprovedIdentity> = {
       { hex: "#FF6B4A", nameAr: "تنبيه" },
     ],
     signature: ["#E8F542", "#FF6B4A"],
-    motifs: ["ruled"],
+    motifs: ["highlighter"], // D280 (المالك، D277): لا ورق مسطَّر في أي مكان؛ زخرفة السلسلة ضربة القلم المميِّز
     highlight: "idea-only",
     derived: ["#000000", "#1E1E1E", "#4A4A4A", "#6A6A6A", "#8A8172", "#BDBDBD", "#DCD6C8", "#F4F4F1", "#F1EDE4", "#EDE7DA", "#F8F4EC", "#A8322A", "#2F6B4F", "#C9A24A", "#7A5230", ...SKIN],
     // قرار المالك ٢٢ نوفمبر: عالم «الأفكار آلات» بألوان مخطوطة الجزري (بلا فسفوري فيه)

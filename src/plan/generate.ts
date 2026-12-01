@@ -272,7 +272,8 @@ export const generatePlan = (parsed: ParsedScript, previous?: Plan | null, quran
 
   // شاشة النهاية: آخر مشهد في الحلقة، من «الخطوة العملية»
   // إعلان القناة (format: trailer) بلا شاشة نهاية
-  const lastChapter = (fm as { format?: string }).format === "trailer" ? undefined : chapters[chapters.length - 1];
+  // D280: خطة فُعّلت فيها نهايات القناة: ختام القناة (٢٠ ث) يحل محل شاشة النهاية القديمة، فلا تُضاف
+  const lastChapter = (fm as { format?: string }).format === "trailer" || previous?.endings ? undefined : chapters[chapters.length - 1];
   if (lastChapter) {
     const id = `c${lastChapter.number}-end`;
     // شاشة النهاية واحدة في الحلقة: إن تغيّر عدد الأقسام (c6-end ← c1-end، D87) تبقى تعديلاتها معها
@@ -330,6 +331,8 @@ export const generatePlan = (parsed: ParsedScript, previous?: Plan | null, quran
     ...(engineDefaults?.length ? { engineDefaults: [...engineDefaults] } : {}),
     // مقاطع الشورتس اختيار المالك في الخطة (src/plan/shorts.ts)؛ لا يُعاد اشتقاقها من الأقسام
     ...(previous?.shorts ? { shorts: previous.shorts.map((x) => ({ ...x })) } : {}),
+    // D280: نهايات القناة اختيار المالك للحلقة؛ تبقى عند إعادة التوليد
+    ...(previous?.endings ? { endings: { ...previous.endings } } : {}),
     chapters,
   };
 };
