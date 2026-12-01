@@ -152,6 +152,9 @@ describe("دقيقة «مشاهد حقيقية وحركة» من 001 بصوت ا
         expect(s.durationSec!).toBeGreaterThanOrEqual(c.duration);
         expect(path.dirname(c.source)).toBe(V.minuteVoiceDir(out, preset));
       }
+      // حارس اللقطة يقبل مقاطع التجربة نفسها (كما يركّبها submitTrialMinute)
+      const mediaVoice = Object.fromEntries(Object.entries(voiced.clips).map(([id, { source: _s, ...c }]) => [id, c]));
+      expect(() => V.assertTrialMinuteVoice(mediaVoice, { voiced, trialVoiceDir: V.minuteVoiceDir(out, preset), episodeVoiceDir: path.join(episodeDir, "voice"), episodeVoiceFiles: before ?? [] })).not.toThrow();
     }
     // مجلدان منفصلان، وكل سجل بإعداده
     expect(readdirSync(V.minuteVoiceDir(out, "studio")).some((f) => f.endsWith(".mp3"))).toBe(true);
@@ -159,4 +162,36 @@ describe("دقيقة «مشاهد حقيقية وحركة» من 001 بصوت ا
     expect((await V.readMinuteVoice(out, "site"))!.preset).toBe("site");
     expect(existsSync(path.join(episodeDir, "voice")) ? readdirSync(path.join(episodeDir, "voice")) : null).toEqual(before);
   }, 240_000);
+
+  it("D281 (إصلاح): لقطة الدقيقة بلا صوت الحلقة (001 لها صوت معتمد بمعرّفات المشاهد نفسها)، والحارس يرفض صوت الحلقة كلامًا للدقيقة", async () => {
+    const trial = "/tmp/out/voice", epVoice = "/repo/episodes/001-x/voice";
+    const ok = { voiced: { clips: { "c1-s1": { file: "minute-c1-s1-ab.wav", source: `${trial}/minute-c1-s1-ab.wav` } } }, trialVoiceDir: trial, episodeVoiceDir: epVoice, episodeVoiceFiles: ["c1-s1-11.mp3"] };
+    // الصامتة: لا صوت أبدًا
+    expect(() => V.assertTrialMinuteVoice({}, { ...ok, voiced: null })).not.toThrow();
+    expect(() => V.assertTrialMinuteVoice({ "c1-s1": { file: "c1-s1-11.mp3" } }, { ...ok, voiced: null })).toThrow(/صوت الحلقة/);
+    // المصوَّتة: مقاطع التجربة نفسها وحدها
+    expect(() => V.assertTrialMinuteVoice({ "c1-s1": { file: "minute-c1-s1-ab.wav" } }, ok)).not.toThrow();
+    expect(() => V.assertTrialMinuteVoice({ "c1-s1": { file: "c1-s1-11.mp3" } }, ok)).toThrow(/ليس ملف صوت التجربة/);
+    expect(() => V.assertTrialMinuteVoice({ "c1-s1": { file: "minute-c1-s1-ab.wav" }, "c1-s2": { file: "c1-s2-22.mp3" } }, ok)).toThrow(/ليست مقاطع صوت التجربة/);
+    expect(() => V.assertTrialMinuteVoice({}, ok)).toThrow(/ليست مقاطع صوت التجربة/);
+    // مصدر من voice/ الحلقة أو باسم ملف من فهرسها: مرفوض ولو سُمّي مقطع تجربة
+    const fromEp = { ...ok, voiced: { clips: { "c1-s1": { file: "c1-s1-11.mp3", source: `${epVoice}/c1-s1-11.mp3` } } } };
+    expect(() => V.assertTrialMinuteVoice({ "c1-s1": { file: "c1-s1-11.mp3" } }, fromEp)).toThrow(/من صوت الحلقة/);
+    expect(() => V.assertTrialMinuteVoice({ "c1-s1": { file: "c1-s1-11.mp3" } }, { ...fromEp, trialVoiceDir: epVoice })).toThrow(/من صوت الحلقة/);
+    const sameName = { ...ok, voiced: { clips: { "c1-s1": { file: "c1-s1-11.mp3", source: `${trial}/c1-s1-11.mp3` } } } };
+    expect(() => V.assertTrialMinuteVoice({ "c1-s1": { file: "c1-s1-11.mp3" } }, sameName)).toThrow(/من صوت الحلقة/);
+    // الإرسال: صوت الحلقة لا يُنسخ إلى اللقطة أصلًا، والحارس قبل النشر (قبل التركيب وبعده)
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(path.join(process.cwd(), "src/render/worker/macJobs.ts"), "utf8");
+    const fn = src.slice(src.indexOf("export const submitTrialMinute"), src.indexOf("export const endingsMinutePlan"));
+    expect(fn).toContain("prepareRenderMedia(ep, plan, { requireApprovedQuran: false, voice: false })");
+    expect(fn.indexOf("assertTrialMinuteVoice(media.voice, { voiced: null")).toBeGreaterThan(0);
+    expect(fn.indexOf("assertTrialMinuteVoice(media.voice, { voiced,")).toBeLessThan(fn.indexOf("publishSnapshot("));
+    expect(fn.indexOf("assertTrialMinuteVoice(media.voice, { voiced,")).toBeGreaterThan(fn.indexOf("if (voiced) {"));
+    const collect = readFileSync(path.join(process.cwd(), "src/plan/collect.ts"), "utf8");
+    expect(collect).toContain("opts.voice === false ? {} : voiceForPlan(all.voice, plan)");
+    // الإعادة بعد التوليد المدفوع: لا تأكيد مطلوب لصفر رصيد
+    const cli = readFileSync(path.join(process.cwd(), "src/cli/index.ts"), "utf8");
+    expect(cli).toContain("if (!est.pending.length) console.log(`كل جمل الدقيقة مولَّدة من قبل");
+  });
 });

@@ -411,8 +411,14 @@ export const submitTrialMinute = async (share: string, o: { template: string; ta
     : { tag: o.tag, episode: episodeFolder, channel, commit, submittedAt: new Date().toISOString(), jobs: [], submitted: {} };
   if (rec.tag !== o.tag || rec.episode !== episodeFolder || rec.channel !== channel) throw new Error(`مجلد التجربة ${o.outDir} لتجربة أخرى (${rec.channel} ${rec.episode} ${rec.tag}).`);
   // لقطة وسائط الحلقة لهذه الخطة: بلا صوت الحلقة ولا مؤثرات ولا تلاوة (لا يُولَّد شيء ولا يُنسخ صوت مدفوع للحلقة)
-  let media = await prepareRenderMedia(ep, plan, { requireApprovedQuran: false });
-  if (Object.keys(media.voice).length) throw new Error("الدقيقة التجريبية: لقطة الوسائط فيها صوت الحلقة، وهو غير متوقع.");
+  // D281 (إصلاح ١ ديسمبر): voice: false — مشاهد الدقيقة بمعرّفات مشاهد الحلقة (c1-sN)، فحلقة لها صوت معتمد («زبدة الكتب» 001)
+  // كان صوتها يُنسخ إلى اللقطة فيرفض الإرسال؛ لا يُنسخ صوت الحلقة أصلًا، والحارس بعد التركيب يرفض أي صوت حلقة كلامًا للدقيقة.
+  let media = await prepareRenderMedia(ep, plan, { requireApprovedQuran: false, voice: false });
+  const V = await import("./historyMinuteVoice");
+  const { voiceDirFor, loadVoiceIndex } = await import("../../voice/generate");
+  const episodeVoice = { trialVoiceDir: V.minuteVoiceDir(o.outDir, preset), episodeVoiceDir: voiceDirFor(scriptPath),
+    episodeVoiceFiles: Object.values(await loadVoiceIndex(ep)).flatMap((c) => [c.file, ...(c.paced ? [c.paced.from.file] : [])]) };
+  V.assertTrialMinuteVoice(media.voice, { voiced: null, ...episodeVoice });
   if (voiced) {
     // صوت التجربة وحده في لقطة خاصة بها (بصمة محتوى)، من مجلد التجربة
     const { stageRenderFiles, defaultRenderMediaRoot } = await import("../../plan/renderStage");
@@ -421,6 +427,7 @@ export const submitTrialMinute = async (share: string, o: { template: string; ta
       Object.values(voiced.clips).map((c) => ({ kind: "voice" as const, name: c.file, source: c.source })), { publicRoot: defaultRenderMediaRoot() });
     media = { ...media, base, voice: Object.fromEntries(Object.entries(voiced.clips).map(([id, { source: _s, ...c }]) => [id, c])) };
   }
+  V.assertTrialMinuteVoice(media.voice, { voiced, ...episodeVoice });
   const mediaRel = await publishSnapshot(share, media);
   const render: RenderSpec = { orientation: "landscape", quality: "preview", scope: { all: true }, scenePreview: false, timingMode: voiced ? "scene-preview" : "estimated" };
   const b: Base = { channel, episodeFolder, commit, purpose: "trial", trial: o.tag, createdAt: new Date().toISOString() };

@@ -1255,6 +1255,8 @@ const trialMinuteAction = async (template: string, opts: { share: string; tag: s
     console.log(`إعداد «${preset}» (${V.minuteVoiceDir(out, preset)}): ثبات ${sum.stability}، تشابه ${sum.similarityBoost}، تعبير ${sum.style ?? "لا يقبله النموذج"}، سرعة ${sum.speed ?? "—"}، تمديد بعد التوليد ${sum.postTempo}، أمر أداء ${sum.direction ? `[${sum.direction}]` : "بلا"}.`);
     console.log(`صوت الدقيقة (${est.model}، نبرة ${est.tone}، إعداد «${preset}»): ${est.rows.length} جملة، الناقص ${est.pending.length} — ${est.chars} حرفًا ≈ ${est.credits} رصيد.`);
     for (const r of est.pending) console.log(`  ${r.key} (${r.chars}): ${r.body}`);
+    // الإعادة بعد توليد مدفوع: لا جملة ناقصة = لا طلب ولا رصيد، فلا يُطلب تأكيد (وأي --confirm-credits يُتجاهل) ويُرسل مباشرة
+    if (!est.pending.length) console.log(`كل جمل الدقيقة مولَّدة من قبل في ${V.minuteVoiceDir(out, preset)}؛ لا طلب صوت ولا رصيد (0)، والإرسال بالصوت نفسه.`);
     if (est.pending.length) {
       if (opts.confirmCredits === undefined) { console.log(`لم يُرسل شيء. للتوليد ثم الإرسال: أعد الأمر نفسه (بـ --voice-preset ${preset}) مع --confirm-credits ${est.credits}`); return; }
       const { elevenLabsFromEnv } = await import("../voice/elevenlabs");
