@@ -11,6 +11,8 @@
  * - بطاقة الحديث (٥ و٦) تظهر كاملة دفعة واحدة عند جملة الحديث، ساكنة حتى آخر المشهد: الزمن الفعّال لا يتقدم بعدها
  *   فلا كاميرا ولا ضوء ولا عنصر يتحرك (D214)، ولا رمز ولا فقاعة قرب ذكر الله، وكل ذكر لله ساكن (ربع ثانية قبله وبعده).
  * - الترجمة جملة جملة في شريط حبر أسفل الكادر (كاللوحات)، ولا عنصر تحت REAL_CAPTION_TOP إلا هي.
+ * - المحتوى (الكلمات والنصوص وكلمة الفكرة والحديث) من `rsContent` (props.content، shots.ts): لوحات 002 أصلًا، أو محتوى حلقة
+ *   مراجَع (الدقيقة من 001، minute001.ts). ما لا كلمة له في المحتوى لا يظهر (الساعة لا تدور، والحوض والختم لا يُرسمان).
  */
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
@@ -24,7 +26,7 @@ import { normalizeArabic } from "../../../script/quranMeta";
 import { Desk } from "../desk/ReaderDeskBoard";
 import { Arcade, C, Check, F, OnDesk, Rug, Txt, proj } from "./RealScenesBoard";
 import { REAL_SCENES } from "./boards";
-import { RS_SHOTS, rsHadithRange, rsShot, type RsShot } from "./shots";
+import { RS_SHOTS, rsContent, rsHadithRange, rsShot, type RsContent, type RsShot } from "./shots";
 
 const W = 1920, H = 1080;
 
@@ -47,9 +49,9 @@ const RAB_ONLY = /ربنا|ربه|ربك/;
 const TRULY_SACRED = /الله|لله|سبحانه|تعالي|تعالى|^(?:[وفبل]|ول|فل|وب|فب)?رب(?:نا|ه|ك)/;
 export const rsFalseSacred = (w: string) => { const n = normalizeArabic(w).replace(/[،,.:؛؟!«»"()]/g, ""); return RAB_ONLY.test(n) && !TRULY_SACRED.test(n); };
 /** نوافذ السكون: كل ذكر لله (ربع ثانية قبله وبعده)، ومن جملة الحديث إلى آخر المشهد (البطاقة ساكنة) */
-export const rsStillWindows = (shotId: string | undefined, narration: string, words: TimedWord[], dur: number): Window[] => {
+export const rsStillWindows = (shotId: string | undefined, narration: string, words: TimedWord[], dur: number, contentId?: string): Window[] => {
   const out = stillWindows(narration, words.map((x) => (rsFalseSacred(x.w) ? { ...x, w: "—" } : x)), false);
-  const r = rsHadithRange(shotId, words.map((w) => w.w));
+  const r = rsHadithRange(shotId, words.map((w) => w.w), contentId);
   if (r) out.push([words[r[0]]!.s - 0.05, dur + 1]);
   return out;
 };
@@ -182,14 +184,13 @@ const fit = (c: Cam): Cam => {
 };
 const camBetween = (a: Cam, b: Cam, k: number): Cam => ({ cx: lerp(a.cx, b.cx, k), cy: lerp(a.cy, b.cy, k), z: lerp(a.z, b.z, k) });
 
-type Draw = (a: RsAnim, id: string) => { cam: Cam; body: React.ReactNode; overlay?: React.ReactNode };
-const L = (scene: number) => REAL_SCENES[scene - 1]!.labels;
-const IDEA = (scene: number) => REAL_SCENES[scene - 1]!.idea;
+type Draw = (a: RsAnim, id: string, c: RsContent) => { cam: Cam; body: React.ReactNode; overlay?: React.ReactNode };
 
 // ───────────────────────── ١أ: سجادة واحدة في ضوء الصبح ─────────────────────────
-const s1a: Draw = (a, id) => {
-  const l = L(1);
-  const today = a.start("today");
+const s1a: Draw = (a, id, c) => {
+  const l = c.labels;
+  // الكاميرا تنزل من ساعة الحائط إلى السجادة عند كلمتها («اليوم» في 002، «ماذا» في 001)
+  const today = a.start("down");
   const down = today === null ? 0 : smooth((a.te - today) / 3.4);
   const tail = clamp01(a.te / Math.max(1, a.end));
   const cam = fit(camBetween({ cx: 1560, cy: 230, z: 1.5 + 0.04 * clamp01(a.te / 1.5) }, { cx: 960, cy: 560, z: 1.0 + 0.06 * tail }, down));
@@ -205,20 +206,20 @@ const s1a: Draw = (a, id) => {
         {[300, 620, 940, 1260, 1580].map((x) => <g key={x}><circle cx={x + 60} cy={125} r={90} fill={`url(#${id}-glow)`} opacity={0.7} /><rect x={x + 30} y={70} width={60} height={110} rx={30} fill={WARM.window} /></g>)}
         <WarmFloor id={id} y={600} />
         <Clock x={1640} y={150} r={58} turn={a.cue("today", 1.6)} />
-        <Rise p={a.cue("today")}><Txt x={1640} y={250} size={34}>{l.today!}</Txt></Rise>
+        {l.today ? <Rise p={a.cue("today")}><Txt x={1640} y={250} size={34}>{l.today}</Txt></Rise> : null}
         <Rug cx={960} cy={760} w={300} h={210} k={0.72} />
         <ellipse cx={960} cy={770} rx={240} ry={90} fill={`url(#${id}-glow)`} opacity={0.35 + 0.25 * Math.min(1, pulse)} />
         <WarmBeams id={id} xs={[330, 650, 970, 1290]} y0={70} drop={720} o={0.8 + 0.45 * Math.min(1, pulse)} />
         <Dust te={a.te} freezeAt={a.start("stop")} box={[420, 160, 1500, 820]} />
-        <Rise p={a.cue("q")}><MarkedP x={960} y={470} size={104} text={l.q!} mark={IDEA(1)} p={a.cue("idea", 0.6)} halo /></Rise>
+        <Rise p={a.cue("q")}><MarkedP x={960} y={470} size={104} text={l.q!} mark={c.idea} p={a.cue("idea", 0.6)} halo /></Rise>
       </g>
     ),
   };
 };
 
 // ───────────────────────── ٢أ: ممر الأقواس وباب القراءة ─────────────────────────
-const s2a: Draw = (a, id) => {
-  const l = L(2);
+const s2a: Draw = (a, id, c) => {
+  const l = c.labels;
   const door = a.start("door");
   // الكاميرا تمشي في الممر حتى «باب القراءة» وتقف عنده، ثم تدخل قليلًا في النور بعد «نعبر»
   const walkEnd = door ?? a.end;
@@ -247,20 +248,20 @@ const s2a: Draw = (a, id) => {
         <polygon points="925,652 995,652 1180,900 740,900" fill="#FFF0C4" opacity={0.6 * open} />
         <Rise p={a.cue("door")}><Plaque x={960} y={395} text={l.door!} size={40} markP={a.cue("door", 0.7)} /></Rise>
         {/* لوحات الأقواس: تنير على كلمتها وتبهت بعد عبورها */}
-        {keys.map((k, i) => {
-          const p = a.cue(k), next = i < 3 ? a.cue(keys[i + 1]!) : a.cue("door");
+        {keys.filter((k) => l[k]).map((k, i, ks) => {
+          // تبهت اللوحة وتأخذ ✓ عند التي بعدها، والأخيرة عند الباب (أو عند انفتاحه إن سبق الباب لوحاته، كما في 001)
+          const p = a.cue(k), next = i < ks.length - 1 ? a.cue(ks[i + 1]!) : (a.start("door") ?? Infinity) > (a.start(k) ?? -1) ? a.cue("door") : a.cue("cross");
           return <Rise key={k} p={p} dy={10}><Plaque x={pos[i]![0]} y={pos[i]![1]} text={l[k]!} size={i < 2 ? 34 : 30} lit={1} dim={next} check={next} /></Rise>;
         })}
-        {/* حوض الوضوء عند القوس الأول، مع «الوضوء» */}
-        <Rise p={a.cue("s1")}><g transform="translate(250 760)"><rect x={-90} y={-24} width={180} height={60} rx={10} fill="#C9A274" stroke={WARM.shade} strokeWidth={2} /><path d="M-10 -24 L-10 -70 Q-10 -88 10 -88 L30 -88" stroke={WARM.shade} strokeWidth={8} fill="none" /><path d="M30 -80 Q32 -60 30 -40" stroke="#7FA6C4" strokeWidth={4} fill="none" strokeDasharray="8 6" strokeDashoffset={-a.te * 40} /></g></Rise>
+        {/* حوض الوضوء عند القوس الأول، مع «الوضوء» وحدها (لا يُرسم في محتوى بلا كلمته) */}
+        <Rise p={a.cue("basin")}><g transform="translate(250 760)"><rect x={-90} y={-24} width={180} height={60} rx={10} fill="#C9A274" stroke={WARM.shade} strokeWidth={2} /><path d="M-10 -24 L-10 -70 Q-10 -88 10 -88 L30 -88" stroke={WARM.shade} strokeWidth={8} fill="none" /><path d="M30 -80 Q32 -60 30 -40" stroke="#7FA6C4" strokeWidth={4} fill="none" strokeDasharray="8 6" strokeDashoffset={-a.te * 40} /></g></Rise>
       </g>
     ),
   };
 };
 
 // ───────────────────────── ٣ج: المكتب من فوق، الكتاب وثلاث ورقات ─────────────────────────
-const BookCardP: React.FC<{ x: number; y: number; rot: number; author: number; id: string }> = ({ x, y, rot, author, id }) => {
-  const l = L(3);
+const BookCardP: React.FC<{ x: number; y: number; rot: number; author: number; id: string; l: Record<string, string> }> = ({ x, y, rot, author, id, l }) => {
   return (
     <g transform={`translate(${x} ${y}) rotate(${rot}) scale(1.05)`}>
       <rect x={-150} y={-210} width={300} height={420} rx={8} fill={C.ink} filter={`url(#${id}-shadow)`} />
@@ -279,8 +280,8 @@ const StickyP: React.FC<{ x: number; y: number; w: number; h: number; rot: numbe
     <Txt x={0} y={18} size={50}>{text}</Txt>
   </g>
 );
-const s3c: Draw = (a, id) => {
-  const l = L(3);
+const s3c: Draw = (a, id, c) => {
+  const l = c.labels;
   const k = clamp01(a.te / Math.max(1, a.end));
   const book = a.cue("book", 0.9);
   return {
@@ -288,9 +289,9 @@ const s3c: Draw = (a, id) => {
     body: (
       <g>
         <Desk seed={44} x0={0} y0={0} x1={W} y1={H} />
-        {book > 0 ? <BookCardP x={lerp(2250, 1500, book)} y={420} rot={lerp(18, 6, book)} author={a.cue("author")} id={id} /> : null}
-        <Rise p={a.cue("three")}><MarkedP x={760} y={190} size={70} text={l.three!} mark={IDEA(3)} p={a.cue("three", 0.8)} /></Rise>
-        {(["m1", "m2", "m3"] as const).map((m, i) => (
+        {book > 0 ? <BookCardP x={lerp(2250, 1500, book)} y={420} rot={lerp(18, 6, book)} author={a.cue("author")} id={id} l={l} /> : null}
+        <Rise p={a.cue("three")}><MarkedP x={760} y={190} size={70} text={l.three!} mark={c.idea} p={a.cue("three", 0.8)} /></Rise>
+        {(["m1", "m2", "m3"] as const).filter((m) => l[m]).map((m, i) => (
           <Stamp key={m} p={a.cue(m, 0.35)} x={[1060, 760, 460][i]!} y={420}>
             <StickyP x={[1060, 760, 460][i]!} y={420} w={260} h={220} rot={[-3, 2, -1][i]!} text={l[m]!} id={id} fill={i === 0 ? "#FFFFFF" : "#F4F4F1"} />
           </Stamp>
@@ -307,8 +308,8 @@ const s3c: Draw = (a, id) => {
 };
 
 // ───────────────────────── ٤ج: المكتب ثلاثة أرباع، الرسالة التي لم تُقرأ ─────────────────────────
-const s4c: Draw = (a, id) => {
-  const l = L(4);
+const s4c: Draw = (a, id, c) => {
+  const l = c.labels;
   const back = proj(0, 5).y;
   const seams = Array.from({ length: 15 }, (_, k) => -5600 + k * 800);
   const near = a.cue("near", 1.1);
@@ -376,7 +377,7 @@ const s4c: Draw = (a, id) => {
           <Rise p={a.cue("right")}><MarkedP x={phone.x} y={phone.y - 220} size={56} text={l.right!} /></Rise>
           <Rise p={a.cue("left")}><MarkedP x={papers.x + 40} y={papers.y - 200} size={56} text={l.left!} /></Rise>
         </g>
-        <Rise p={a.cue("turn")}><MarkedP x={letter.x} y={letter.y - 230} size={72} text={l.turn!} mark={IDEA(4)} p={a.cue("turn", 0.7)} /></Rise>
+        <Rise p={a.cue("turn")}><MarkedP x={letter.x} y={letter.y - 230} size={72} text={l.turn!} mark={c.idea} p={a.cue("turn", 0.7)} /></Rise>
         <g style={{ mixBlendMode: "screen" }} filter={`url(#${id}-soft)`}><polygon points={`1260,${back} 1640,${back} 1300,${H} 700,${H}`} fill="rgba(255,236,196,0.32)" /></g>
       </g>
     ),
@@ -384,9 +385,9 @@ const s4c: Draw = (a, id) => {
 };
 
 // ───────────────────────── ٥أ: ركن وحدك، والحديث ساكن ─────────────────────────
-const s5a: Draw = (a, id) => {
-  const l = L(5);
-  const h = rsShot("s5-a").hadith!;
+const s5a: Draw = (a, id, c) => {
+  const l = c.labels;
+  const h = c.hadith;
   const alone = a.cue("alone", 1.8);
   const k = clamp01(a.te / Math.max(1, a.end));
   const care = a.cue("care", 1.0);
@@ -404,20 +405,21 @@ const s5a: Draw = (a, id) => {
         <WarmBeams id={id} xs={[1320]} y0={160} drop={760} w={260} slant={-420} o={0.85 + 0.3 * care} />
         <Rug cx={1180} cy={850} w={330} h={120} k={0.85} />
         <ellipse cx={1180} cy={850} rx={260} ry={80} fill={`url(#${id}-glow)`} opacity={0.15 + 0.6 * care} />
-        <Rise p={a.cue("care")}><MarkedP x={1100} y={500} size={58} text={l.care!} mark={IDEA(5)} p={a.cue("care", 0.7)} halo /></Rise>
+        <Rise p={a.cue("care")}><MarkedP x={1100} y={500} size={58} text={l.care!} mark={c.idea} p={a.cue("care", 0.7)} halo /></Rise>
       </g>
     ),
-    overlay: a.hadith ? <HadithCardFull x={960} y={440} w={1300} head={h.head} text={h.text} refText={h.ref} id={id} /> : null,
+    overlay: a.hadith && h ? <HadithCardFull x={960} y={440} w={1300} head={h.head} text={h.text} refText={h.ref} id={id} /> : null,
   };
 };
 
 // ───────────────────────── ٦أ: «إنها حوار» على حائط القبلة ─────────────────────────
-const s6a: Draw = (a, id) => {
-  const l = L(6);
-  const h = rsShot("s6-a").hadith!;
+const s6a: Draw = (a, id, c) => {
+  const l = c.labels;
+  const h = c.hadith;
   const k = clamp01(a.te / Math.max(1, a.end));
-  const loop = a.start("loop");
-  const spin = loop === null ? 0 : Math.max(0, a.te - loop);
+  // الدائرة تدور من كلمتها («لتتكرر» في 002، «نسابق» في 001)، وتقف عند «calm» إن كان لها كلمة («السكينة» في 001)
+  const loop = a.start("ring"), calm = a.start("calm");
+  const spin = loop === null ? 0 : Math.max(0, (calm === null ? a.te : Math.min(a.te, calm)) - loop);
   return {
     cam: fit({ cx: 960, cy: 470, z: 1.0 + 0.1 * smooth(k) }),
     body: (
@@ -431,31 +433,32 @@ const s6a: Draw = (a, id) => {
         }))}
         <WarmBeams id={id} xs={[400, 900, 1400]} y0={80} drop={640} o={0.9} />
         {/* «لتتكرر في كل ركعة»: دائرة ضوء تلف على الأقواس لفة بعد لفة */}
-        <Rise p={a.cue("loop", 0.8)}><ellipse cx={960} cy={360} rx={760} ry={120} fill="none" stroke="#FFF3CF" strokeWidth={10} strokeDasharray="60 30" strokeDashoffset={-spin * 140} /></Rise>
-        <Rise p={a.cue("why")}><Txt x={960} y={110} size={44}>{`${l.why!}؟`}</Txt></Rise>
+        <Rise p={a.cue("ring", 0.8)}><ellipse cx={960} cy={360} rx={760} ry={120} fill="none" stroke="#FFF3CF" strokeWidth={10} strokeDasharray="60 30" strokeDashoffset={-spin * 140} /></Rise>
+        <Rise p={a.cue("why")}><Txt x={960} y={110} size={44}>{l.why!}</Txt></Rise>
         <Rise p={a.cue("loop")}><Txt x={960} y={180} size={44}>{l.loop!}</Txt></Rise>
-        <Rise p={a.cue("idea")}><MarkedP x={960} y={430} size={130} text={l.idea!} mark={IDEA(6)} p={a.cue("word", 0.7)} halo /></Rise>
+        <Rise p={a.cue("idea")}><MarkedP x={960} y={430} size={130} text={l.idea!} mark={c.idea} p={a.cue("word", 0.7)} halo /></Rise>
       </g>
     ),
-    overlay: a.hadith ? <HadithCardFull x={960} y={440} w={1500} head={h.head} text={h.text} refText={h.ref} id={id} /> : null,
+    overlay: a.hadith && h ? <HadithCardFull x={960} y={440} w={1500} head={h.head} text={h.text} refText={h.ref} id={id} /> : null,
   };
 };
 
 const DRAW: Record<string, Draw> = { "s1-a": s1a, "s2-a": s2a, "s3-c": s3c, "s4-c": s4c, "s5-a": s5a, "s6-a": s6a };
 
-export type RealScenesShotProps = SceneBase & { shot?: string };
+export type RealScenesShotProps = SceneBase & { shot?: string; /** محتوى حلقة مراجَع (RS_CONTENT، مثل «001-1»)؛ بدونه محتوى اللقطة الأصلي */ content?: string };
 
 export const RealScenesShot: React.FC<RealScenesShotProps> = (props) => {
   useBrandFonts();
   const frame = useCurrentFrame();
   const { fps, durationInFrames, width, height } = useVideoConfig();
   const shot: RsShot = rsShot(props.shot);
+  const content = React.useMemo(() => rsContent(shot.id, props.content), [shot.id, props.content]);
   const narration = props.narration ?? "";
   const t = frame / fps, dur = durationInFrames / fps;
   const words = React.useMemo(() => sceneWords(narration, props.narrationTimings, fps, durationInFrames), [narration, props.narrationTimings, fps, durationInFrames]);
-  const still = React.useMemo(() => rsStillWindows(shot.id, narration, words, dur), [shot.id, narration, words, dur]);
-  const starts = React.useMemo(() => rsCueStarts(shot.cues, words, still), [shot, words, still]);
-  const range = React.useMemo(() => rsHadithRange(shot.id, words.map((w) => w.w)), [shot.id, words]);
+  const still = React.useMemo(() => rsStillWindows(shot.id, narration, words, dur, props.content), [shot.id, narration, words, dur, props.content]);
+  const starts = React.useMemo(() => rsCueStarts(content.cues, words, still), [content, words, still]);
+  const range = React.useMemo(() => rsHadithRange(shot.id, words.map((w) => w.w), props.content), [shot.id, words, props.content]);
   const te = effectiveTime(t, still);
   const end = Math.max(1, effectiveTime(dur, still));
   // عنصر لم تُوجد كلمته لا يظهر (الفراغ أفضل من عنصر خاطئ)
@@ -465,7 +468,7 @@ export const RealScenesShot: React.FC<RealScenesShotProps> = (props) => {
     cue: (k, d = 0.55) => { const s = starts[k]; return s === null || s === undefined ? 0 : ease((te - s) / d); },
   };
   const id = `rsx${shot.id.replace("-", "")}`;
-  const { cam, body, overlay } = DRAW[shot.id]!(anim, id);
+  const { cam, body, overlay } = DRAW[shot.id]!(anim, id, content);
   const portrait = props.orientation === "portrait";
   const line = props.captions === false || !words.length ? null : captionLine(narration, words, t);
   const fontVars = { "--bal-heading": "'Lalezar'", "--bal-body": "'Tajawal'", "--bal-wordmark": "'Lalezar'" } as React.CSSProperties;
