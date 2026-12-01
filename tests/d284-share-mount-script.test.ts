@@ -22,7 +22,7 @@ const fake = (dir: string, name: string, body: string) => {
 };
 
 /** بيئة مزيفة: mount يطبع سطر المجلد ما دام الملف mounted موجودًا */
-const world = (o: { mounted: boolean; ls: "ok" | "hang"; ping: boolean; key?: boolean }) => {
+const world = (o: { mounted: boolean; ls: "ok" | "hang" | "fail"; ping: boolean; key?: boolean }) => {
   const dir = mkdtempSync(path.join(base, "w-"));
   const share = path.join(dir, "bal-share");
   const flag = path.join(dir, "mounted");
@@ -34,7 +34,7 @@ const world = (o: { mounted: boolean; ls: "ok" | "hang"; ping: boolean; key?: bo
     BAL_SHARE_MOUNT_LOG: path.join(dir, "share-mount.log"),
     BAL_SHARE_PROBE_SECS: "1",
     BAL_SM_MOUNT: fake(dir, "mount", `[ -f "${flag}" ] && echo "//u@h/bal-share on ${share} (smbfs, nodev)"; echo "/dev/disk1 on / (apfs)"`),
-    BAL_SM_LS: fake(dir, "ls", o.ls === "hang" ? "exec sleep 30" : "exit 0"),
+    BAL_SM_LS: fake(dir, "ls", o.ls === "hang" ? "exec sleep 30" : o.ls === "fail" ? "exit 1" : "exit 0"),
     BAL_SM_DISKUTIL: fake(dir, "diskutil", `echo "diskutil $*" >> "${calls}"; rm -f "${flag}"`),
     BAL_SM_UMOUNT: fake(dir, "umount", `echo "umount $*" >> "${calls}"`),
     BAL_SM_PING: fake(dir, "ping", o.ping ? "exit 0" : "exit 2"),
@@ -71,6 +71,14 @@ describe.skipIf(!posix)("D284: scripts/share-mount.sh", () => {
     expect(w.log()).toMatch(/لا يرد خلال 1 ث \(معلّق\)/);
     expect(w.log()).toMatch(/فُك التوصيل المعلّق/);
   }, 30_000);
+
+  it("موصول والقراءة تفشل فورًا (إذن launchd أو خطأ عابر، ١ ديسمبر): لا يُفك التوصيل السليم، وسطر واحد", () => {
+    const w = world({ mounted: true, ls: "fail", ping: true });
+    expect(w.run().code).toBe(0);
+    expect(w.run().code).toBe(0);
+    expect(w.called()).toBe("");
+    expect(w.log().match(/فشلت فورًا \(رمز 1\)/g)).toHaveLength(1);
+  });
 
   it("غير موصول والويندوز غير ظاهر: سطر واحد مهما تكررت المحاولة كل دقيقة، ولا توصيل", () => {
     const w = world({ mounted: false, ls: "ok", ping: false });
