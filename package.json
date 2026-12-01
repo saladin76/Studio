@@ -37,6 +37,7 @@
     "@remotion/renderer": "^4.0.539",
     "@remotion/three": "4.0.539",
     "commander": "^15.0.0",
+    "culori": "4.0.2",
     "d3-geo": "^3.1.1",
     "music-metadata": "^12.3.2",
     "react": "^19.3.1",

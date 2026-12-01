@@ -20,6 +20,7 @@ import { INK_MODERN_BOARDS, inkBoardFileName, inkBoardVariantName } from "../../
 import { REAL_BOARDS, REAL_EPISODE, REAL_FOLDER, realFileName, realVariantName } from "../../remotion/zubdat/realScenes/boards";
 
 import { CHAR_BOARDS, CHAR_EPISODE, CHAR_FOLDER, charFileName, charVariantName } from "../../remotion/balislam/characters/boards";
+import { SAT_BOARDS, SAT_EPISODE, SAT_FOLDER, satFileName, satVariantName } from "../../remotion/balislam/saturated/boards";
 import { FL_BOARDS, FL_EPISODE, FL_FOLDER, flFileName, flVariantName } from "../../remotion/dafatir/characters/boards";
 import { HC_BOARDS, HC_EPISODE, HC_FOLDER, hcFileName, hcVariantName } from "../../remotion/dafatir/historyChars/boards";
 import { FP_BOARDS, FP_EPISODE, FP_FOLDER, fpFileName, fpVariantName } from "../../remotion/dafatir/figureSheet/boards";
@@ -113,6 +114,18 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: CHAR_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: charFileName(b),
       scene: b.scene, variant: charVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // D278 (D228): «شخصيات بالإسلام المشبعة» — الأدوار الأربعة ذات الأصوات × ٣ نهايات، وأول ستة مشاهد من 002 × ٣ نماذج
+  "balislam-saturated": {
+    channel: "balislam",
+    episode: SAT_EPISODE,
+    folder: SAT_FOLDER,
+    width: 1920,
+    height: 1080,
+    boards: SAT_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: satFileName(b),
+      scene: b.scene, variant: satVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
   // D249/D253 (D228): شخصيات «دفاتر الزمن» الثماني بلا ملامح — ٣ مناهج × (الصف + ٦ مشاهد من 024 بنصها حرفًا)
