@@ -25,6 +25,7 @@ import { AlleyWorld, alleyWorldSample, alleyWorldSampleEn, alleyWorldSeconds } f
 import { JazariMachine, jazariMachineSample, jazariMachineSampleEn, jazariMachineSeconds } from "../zubdat/world/JazariMachine";
 import { ReaderNotebook, readerNotebookSample, readerNotebookSampleEn, readerNotebookSeconds } from "../zubdat/notebook/ReaderNotebook";
 import { HistoryCharsShot, historyCharsShotSample, historyCharsShotSampleEn, historyCharsShotSeconds } from "../dafatir/historyChars/HistoryCharsShot";
+import { RealScenesShot, realScenesShotSample, realScenesShotSampleEn, realScenesShotSeconds } from "../zubdat/realScenes/RealScenesShot";
 import { InkMeaning, inkMeaningSample, inkMeaningSampleEn, inkMeaningSeconds } from "./InkMeaning";
 import { GlowStory, glowStorySample, glowStorySampleEn, glowStorySeconds } from "./GlowStory";
 import { Summary, summarySample, summarySampleEn, summarySeconds } from "./Summary";
@@ -64,6 +65,8 @@ export const sceneCatalog: Entry[] = [
   { id: "jazari-machine", component: JazariMachine, sample: jazariMachineSample, sampleEn: jazariMachineSampleEn, seconds: jazariMachineSeconds },
   { id: "reader-notebook", component: ReaderNotebook, sample: readerNotebookSample, sampleEn: readerNotebookSampleEn, seconds: readerNotebookSeconds },
   { id: "dafatir-history-characters", component: HistoryCharsShot, sample: historyCharsShotSample, sampleEn: historyCharsShotSampleEn, seconds: historyCharsShotSeconds },
+  // D281: «مشاهد حقيقية وحركة» لزبدة الكتب بنماذج المالك (D277/D228)
+  { id: "zubdat-real-scenes", component: RealScenesShot, sample: realScenesShotSample, sampleEn: realScenesShotSampleEn, seconds: realScenesShotSeconds },
   { id: "ink-meaning", component: InkMeaning, sample: inkMeaningSample, sampleEn: inkMeaningSampleEn, seconds: inkMeaningSeconds },
   { id: "sketch-board", component: SketchBoard, sample: sketchBoardSample, sampleEn: sketchBoardSampleEn, seconds: sketchBoardSeconds },
   { id: "kinetic-text", component: KineticText, sample: kineticTextSample, sampleEn: kineticTextSampleEn, seconds: kineticTextSeconds },

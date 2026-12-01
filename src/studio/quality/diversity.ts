@@ -39,6 +39,8 @@ export const COMPOSITION_FIELDS: Record<string, CompositionFields> = {
   "reader-notebook": { shot: [], layout: ["shot"] },
   // التاريخ بالشخصيات: كل لقطة (نموذج من الستوري بورد) تكوين
   "dafatir-history-characters": { shot: [], layout: ["shot"] },
+  // مشاهد حقيقية وحركة (زبدة الكتب): كل لقطة (نموذج من الستوري بورد) تكوين
+  "zubdat-real-scenes": { shot: [], layout: ["shot"] },
 };
 
 /**

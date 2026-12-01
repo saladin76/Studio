@@ -2,7 +2,7 @@
  * D277: ستوري بورد «مشاهد حقيقية وحركة» (زبدة الكتب، اتجاه المالك ١ ديسمبر: مشاهد حقيقية وموشن جرافيك، لا صفحات دفتر، ولا يد).
  * - اللوحات: أول ستة مشاهد من 002 بنص script.md حرفًا، ٣ نماذج لكل مشهد بثلاثة مناهج، «مقترح».
  * - كل نص على الشاشة منطوق في مشهده، والترجمة جزء من كلامه، ولا يد ولا شخص ولا تاج ولا عرش في الكود.
- * - لا تصل إلى الإنتاج: «zubdat-real-scenes» مقترح فيرفضه assertTemplatesApproved، ولا قالب ولا مدخل كتالوج بها.
+ * - اللوحات نفسها لا تصل إلى الإنتاج؛ قالب الإنتاج (D281) بلقطات نماذج المالك وحدها، «مقترح» حتى يضغط المالك اعتماده.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -64,26 +64,27 @@ describe("D277: لوحات «مشاهد حقيقية وحركة»", () => {
     expect(new Set(REAL_SCENES.map((s) => s.deskAngle))).toEqual(new Set(["top", "three-quarter"]));
   });
 
-  it("مسجَّلة «مقترح» في approvals.json بالنماذج نفسها، ولا اعتماد قبل اختيار المالك", () => {
+  it("مسجَّلة في approvals.json بالنماذج نفسها، ولا اعتماد إلا بزر المالك", () => {
     const a = loadApprovals();
-    expect(a.templates["zubdat-real-scenes"]?.status).toBe(PROPOSED);
-    expect(a.templates["zubdat-real-scenes"]?.approval).toBeUndefined();
+    if (a.templates["zubdat-real-scenes"]?.status === PROPOSED) expect(a.templates["zubdat-real-scenes"]?.approval).toBeUndefined();
     for (const s of [1, 2, 3, 4, 5, 6]) {
       const t = a.templates[`storyboard:${REAL_FOLDER}/مشهد-${s}`];
-      expect(t?.status).toBe(PROPOSED);
       expect(t?.storyboard).toBe(REAL_FOLDER);
       expect(t?.variants).toEqual(REAL_BOARDS.filter((b) => b.scene === s).map(realVariantName));
-      expect(t?.approval).toBeUndefined();
+      // الاعتماد بزر المالك وحده: «مقترح» بلا سجل، أو «معتمد من المالك» بسجله
+      if (t?.status === PROPOSED) expect(t?.approval).toBeUndefined();
+      else expect(t?.approval?.by).toBe("المالك");
     }
   });
 
-  it("لا تصل إلى الإنتاج: بوابة D228 ترفض «zubdat-real-scenes» ولوحاته، ولا قالب ولا مدخل كتالوج بها", () => {
-    const p = (template: string) => ({ chapters: [{ scenes: [{ id: "s1", template, props: {} }] }] }) as never;
-    expect(() => assertTemplatesApproved(p("zubdat-real-scenes"))).toThrow(/zubdat-real-scenes \(مقترح\)/);
+  it("D281: قالب الإنتاج بلقطات نماذج المالك وحدها، والبوابة ترفضه ولقطاته حتى يضغط المالك اعتمادها، واللوحات نفسها ليست قوالب", () => {
+    const p = (template: string, shot?: string) => ({ chapters: [{ scenes: [{ id: "s1", template, props: shot ? { shot } : {} }] }] }) as never;
+    const a = loadApprovals();
+    if (a.templates["zubdat-real-scenes"]?.status === PROPOSED) expect(() => assertTemplatesApproved(p("zubdat-real-scenes", "s1-a"))).toThrow(/zubdat-real-scenes/);
     expect(() => assertTemplatesApproved(p("storyboard-zubdat-real-s1-a"))).toThrow(/غير مسجَّل/);
-    expect(registryTemplateKeys().some((k) => /zubdat-real|realScenes/.test(k))).toBe(false);
-    expect(readFileSync(path.join(root, "src/remotion/scenes/catalog.ts"), "utf8")).not.toMatch(/RealScenes|realScenes/);
-    expect(readFileSync(path.join(root, "src/plan/templates.ts"), "utf8")).not.toMatch(/zubdat-real|realScenes/);
+    expect(registryTemplateKeys().filter((k) => /zubdat-real|realScenes/.test(k))).toEqual(
+      ["zubdat-real-scenes", "zubdat-real-scenes/s1-a", "zubdat-real-scenes/s2-a", "zubdat-real-scenes/s3-c", "zubdat-real-scenes/s4-c", "zubdat-real-scenes/s5-a", "zubdat-real-scenes/s6-a"]); // owner-pin-ok: اختيار المالك ١ ديسمبر (D281)
+    expect(readFileSync(path.join(root, "src/remotion/scenes/catalog.ts"), "utf8")).not.toMatch(/RealScenesBoard/);
   });
 
   it("Root يسجّل كل لوحة صورةً ثابتة، ومجموعة stills «zubdat-real» بها كلها ومجلدها", () => {

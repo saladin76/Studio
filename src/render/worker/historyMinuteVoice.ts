@@ -10,6 +10,7 @@
  * - لا يدخل الحلقة أبدًا: الملفات في مجلد التجربة (`<out>/voice/`) خارج voice/ الحلقة، ولا يُكتب sentences.json ولا index.json
  *   ولا السجل الموقّع ولا الحزمة. الجملة المولَّدة لا تُولَّد ثانية (يُعاد استعمال ملفها بالنص المرسل نفسه)، ولا يُحذف تسجيل مدفوع.
  * - التوقيت: كلمات كل مشهد من توقيت الصوت نفسه (alignment)، فيظهر كل عنصر عند كلمته المنطوقة، ومدة المشهد من صوته.
+ * - D281: الوحدة نفسها لكل دقيقة لها مواصفة (src/render/worker/trialMinutes.ts)، والنبرة من المواصفة (`tone`).
  */
 import path from "node:path";
 import { existsSync } from "node:fs";
@@ -52,12 +53,13 @@ export const loadSendCtx = async (scriptPath: string): Promise<SendCtx> => {
 };
 
 export const minuteModel = () => process.env.ELEVENLABS_MODEL_ID || config.voice.modelId;
-export const minuteTune = (model = minuteModel()) => voiceSettingsFor(undefined, MINUTE_VOICE_TONE, model)!;
+/** D281: النبرة لكل دقيقة من مواصفتها (src/render/worker/trialMinutes.ts)؛ الافتراضي نبرة «دفاتر الزمن» 001 */
+export const minuteTune = (model = minuteModel(), tone: Tone = MINUTE_VOICE_TONE) => voiceSettingsFor(undefined, tone, model)!;
 
 /** التقدير قبل أي طلب: الحروف المرسلة فعلًا (بأمر الأداء للنماذج التي تأخذه) والرصيد بسعر config.voice.creditsPerChar */
-export const estimateMinuteVoice = (plan: Plan, ctx: SendCtx, done: Record<string, MinuteVoiceTake> = {}) => {
+export const estimateMinuteVoice = (plan: Plan, ctx: SendCtx, done: Record<string, MinuteVoiceTake> = {}, tone: Tone = MINUTE_VOICE_TONE) => {
   const model = minuteModel();
-  const tune = minuteTune(model);
+  const tune = minuteTune(model, tone);
   const caps = capsFor(model);
   const rows: MinuteSend[] = minuteSentences(plan).map((s) => {
     const r = ctx.send(s.text);
@@ -66,7 +68,7 @@ export const estimateMinuteVoice = (plan: Plan, ctx: SendCtx, done: Record<strin
   });
   const pending = rows.filter((r) => done[r.key]?.sent !== r.send);
   const chars = pending.reduce((n, r) => n + r.chars, 0);
-  return { model, tone: MINUTE_VOICE_TONE, rows, pending, chars, credits: Math.ceil(chars * config.voice.creditsPerChar) };
+  return { model, tone, rows, pending, chars, credits: Math.ceil(chars * config.voice.creditsPerChar) };
 };
 
 export const minuteVoiceDir = (outDir: string) => path.join(outDir, "voice");
@@ -85,15 +87,16 @@ export const assertTrialOutside = (outDir: string, episodeDir: string) => {
  * يولّد جمل الدقيقة الناقصة بعد تأكيد الرصيد (confirmCredits يساوي التقدير حرفًا، وإلا لا طلب واحد)، جملةً جملة،
  * ويحفظ كل جملة فور توليدها (فانقطاع بعد جملة لا يضيّع ما دُفع، والتشغيل الثاني لا يعيد المدفوع).
  */
-export const generateMinuteVoice = async (plan: Plan, o: { outDir: string; episodeDir: string; ctx: SendCtx; client: ElevenLabsClient; confirmCredits: number | undefined; log?: (m: string) => void }) => {
+export const generateMinuteVoice = async (plan: Plan, o: { outDir: string; episodeDir: string; ctx: SendCtx; client: ElevenLabsClient; confirmCredits: number | undefined; log?: (m: string) => void;
+  /** D281: نبرة الدقيقة (مواصفتها)، والافتراضي «وثائقي رصين» */ tone?: Tone }) => {
   const log = o.log ?? (() => {});
   assertTrialOutside(o.outDir, o.episodeDir);
   const prev = await readMinuteVoice(o.outDir);
-  const est = estimateMinuteVoice(plan, o.ctx, prev?.takes ?? {});
+  const est = estimateMinuteVoice(plan, o.ctx, prev?.takes ?? {}, o.tone);
   if (!est.pending.length) { log("كل جمل الدقيقة مولَّدة من قبل؛ لا طلب جديد."); return prev!; }
   if (o.confirmCredits !== est.credits)
     throw new Error(`التوليد يحتاج تأكيد الرصيد حرفًا: ${est.pending.length} جملة، ${est.chars} حرفًا ≈ ${est.credits} رصيد. أعد الأمر مع --confirm-credits ${est.credits}`);
-  const tune = minuteTune(est.model);
+  const tune = minuteTune(est.model, est.tone);
   const speed = capsFor(est.model).speed === "post" ? (tune.speed ?? config.voice.speed) : 1;
   const dir = minuteVoiceDir(o.outDir);
   await mkdir(dir, { recursive: true });

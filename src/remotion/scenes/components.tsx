@@ -23,6 +23,7 @@ import { AlleyWorld } from "../balislam/world/AlleyWorld";
 import { JazariMachine } from "../zubdat/world/JazariMachine";
 import { ReaderNotebook } from "../zubdat/notebook/ReaderNotebook";
 import { HistoryCharsShot } from "../dafatir/historyChars/HistoryCharsShot";
+import { RealScenesShot } from "../zubdat/realScenes/RealScenesShot";
 import { InkMeaning } from "./InkMeaning";
 import { SketchBoard } from "./SketchBoard";
 import { BoardStory } from "./BoardStory";
@@ -162,6 +163,8 @@ const SceneTemplate: React.FC<{ scene: PlanScene } & Common> = ({ scene, themeId
       return <ReaderNotebook {...base} {...p} />;
     case "dafatir-history-characters":
       return <HistoryCharsShot {...base} shot={p.shot} />;
+    case "zubdat-real-scenes":
+      return <RealScenesShot {...base} shot={p.shot} />;
     case "ink-meaning":
       return <InkMeaning {...base} {...p} />;
     case "sketch-board":

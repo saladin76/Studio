@@ -21,12 +21,12 @@ const W = 1920, H = 1080;
 /** أعلى نطاق الترجمة: لا عنصر تحته إلا الترجمة */
 export const REAL_CAPTION_TOP = 900;
 
-const C = {
+export const C = {
   ink: "#111111", paper: "#FFFEFA", hl: "#E8F542", alert: "#FF6B4A", grey: "#6E6A64",
   wall: "#E9E4DA", wallDark: "#CFC8BB", stone: "#BDB5A7", floor: "#D9D2C4", shadow: "#2A2620",
   rug: "#2B2925", rugLine: "#E9E2D2", light: "rgba(255,240,205,0.55)",
 } as const;
-const F = { title: fontFamilies.bold, body: fontFamilies.clean, hadith: fontFamilies.scripture } as const;
+export const F = { title: fontFamilies.bold, body: fontFamilies.clean, hadith: fontFamilies.scripture } as const;
 
 // ───────────────────────── أدوات عامة ─────────────────────────
 const Defs: React.FC<{ id: string }> = ({ id }) => (
@@ -60,7 +60,7 @@ const Defs: React.FC<{ id: string }> = ({ id }) => (
 );
 
 type TxtProps = { x: number; y: number; size: number; font?: keyof typeof F; fill?: string; weight?: number; anchor?: "start" | "middle" | "end"; opacity?: number; children: string };
-const Txt: React.FC<TxtProps> = ({ x, y, size, font = "title", fill = C.ink, weight = 400, anchor = "middle", opacity = 1, children }) => (
+export const Txt: React.FC<TxtProps> = ({ x, y, size, font = "title", fill = C.ink, weight = 400, anchor = "middle", opacity = 1, children }) => (
   <text x={x} y={y} textAnchor={anchor} direction="rtl" opacity={opacity} style={{ fontFamily: F[font], fontSize: size, fontWeight: weight, fill }}>{children}</text>
 );
 
@@ -87,7 +87,7 @@ const Marked: React.FC<{ x: number; y: number; size: number; text: string; mark?
   );
 };
 
-const Check: React.FC<{ x: number; y: number; s?: number; c?: string }> = ({ x, y, s = 1, c = C.ink }) => (
+export const Check: React.FC<{ x: number; y: number; s?: number; c?: string }> = ({ x, y, s = 1, c = C.ink }) => (
   <path d={`M${x - 14 * s} ${y} L${x - 4 * s} ${y + 11 * s} L${x + 16 * s} ${y - 13 * s}`} stroke={c} strokeWidth={6 * s} fill="none" strokeLinecap="round" strokeLinejoin="round" />
 );
 
@@ -120,7 +120,7 @@ const HadithCard: React.FC<{ x: number; y: number; w: number; s: RealScene; id: 
 
 // ───────────────────────── «المكان والضوء» (أ) ─────────────────────────
 /** أقواس حائط القبلة أو القاعة: صف أقواس بأعمدة، على خط أرضية */
-const Arcade: React.FC<{ x0: number; x1: number; base: number; top: number; n: number; fill?: string; mihrab?: boolean; dark?: string }> = ({ x0, x1, base, top, n, fill = C.wallDark, mihrab, dark = "#B9B1A2" }) => {
+export const Arcade: React.FC<{ x0: number; x1: number; base: number; top: number; n: number; fill?: string; mihrab?: boolean; dark?: string }> = ({ x0, x1, base, top, n, fill = C.wallDark, mihrab, dark = "#B9B1A2" }) => {
   const step = (x1 - x0) / n, col = step * 0.14;
   return (
     <g>
@@ -147,7 +147,7 @@ const Beams: React.FC<{ id: string; xs: number[]; y0: number; drop: number; w?: 
 );
 
 /** سجادة صلاة فارغة بمنظور (رأسها بقوس المحراب)، بدرجات الحبر */
-const Rug: React.FC<{ cx: number; cy: number; w: number; h: number; k?: number; o?: number }> = ({ cx, cy, w, h, k = 0.8, o = 1 }) => {
+export const Rug: React.FC<{ cx: number; cy: number; w: number; h: number; k?: number; o?: number }> = ({ cx, cy, w, h, k = 0.8, o = 1 }) => {
   const tw = w * k, top = cy - h / 2, bot = cy + h / 2;
   const P = (fx: number, fy: number) => { const ww = tw + (w - tw) * fy; return `${cx + (fx - 0.5) * ww} ${top + h * fy}`; };
   const quad = (a: number, b: number, c: number, d: number) => `M${P(a, c)} L${P(b, c)} L${P(b, d)} L${P(a, d)} Z`;
@@ -548,8 +548,8 @@ const deskTop = (s: RealScene, id: string): React.ReactNode => {
 
 /** إسقاط المكتب بزاوية ثلاثة أرباع: X عرضي، وz عمق (١٫٨ قريب … ٥ آخر المكتب) */
 const YH = 160, KK = 1100;
-const proj = (X: number, z: number) => ({ x: 960 + X / z, y: YH + KK / z, s: 1.6 / z });
-const OnDesk: React.FC<{ X: number; z: number; rot?: number; id: string; children: React.ReactNode; stand?: boolean }> = ({ X, z, rot = 0, id, children, stand }) => {
+export const proj = (X: number, z: number) => ({ x: 960 + X / z, y: YH + KK / z, s: 1.6 / z });
+export const OnDesk: React.FC<{ X: number; z: number; rot?: number; id: string; children: React.ReactNode; stand?: boolean }> = ({ X, z, rot = 0, id, children, stand }) => {
   const p = proj(X, z);
   return (
     <g transform={`translate(${p.x} ${p.y}) scale(${p.s} ${stand ? p.s : p.s * 0.62}) rotate(${rot})`} filter={z > 3 ? `url(#${id}-far)` : undefined}>

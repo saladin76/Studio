@@ -35,6 +35,8 @@ export const templateMeta: Record<string, { family: TemplateFamily; only?: strin
   "horizon-shot": { family: "explain", only: ["dafatir-alzaman"] },
   // «التاريخ بالشخصيات» (D256/D259، بنماذج اختارها المالك وفق D228): حلقات التاريخ العام وحدها
   "dafatir-history-characters": { family: "story", only: ["dafatir-alzaman"] },
+  // «مشاهد حقيقية وحركة» (D277/D281، بنماذج اختارها المالك وفق D228): زبدة الكتب وحدها
+  "zubdat-real-scenes": { family: "explain", only: ["zubdat-alkutub"] },
   // «مكتب الرحّالة» (D194): العالم ثلاثي الأبعاد قالبًا للحلقات الجديدة (D191)
   "rahhala-desk": { family: "story", only: ["dafatir-alzaman"] },
   "alley-world": { family: "story", only: ["balislam"] },
