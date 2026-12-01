@@ -4,7 +4,8 @@
  * (و`worker-trial-history-minute` القديم اسمًا آخر لـ«التاريخ بالشخصيات»)، وsubmitTrialMinute في macJobs.ts.
  *
  * - «dafatir-history-characters» (D260/D271): أول جمل المشاهد الستة من 024، ونبرة «وثائقي رصين» (الأكثر في «دفاتر الزمن» 001).
- * - «zubdat-real-scenes» (D281): المشاهد الستة من 002 بنصها حرفًا (الآية لا تدخل كلام الدقيقة)، ونبرة حلقة «زبدة الكتب» 001
+ * - «zubdat-real-scenes» (D281، وقرار المالك ١ ديسمبر): أول ستة مشاهد من **001** المعتمدة بنصها حرفًا على لقطات المالك
+ *   (src/remotion/zubdat/realScenes/minute001.ts؛ لا من 002 لأنها مسودة، والآية لا تدخل كلام الدقيقة)، ونبرة 001 نفسها
  *   (plan.tone: «درامي»)، فلا نبرة جديدة تُخترع للتجربة.
  */
 import type { Plan } from "../../plan/types";
@@ -26,7 +27,7 @@ export const TRIAL_MINUTES: Record<string, TrialMinuteSpec> = {
     plan: async () => (await import("../../remotion/dafatir/historyChars/shots")).minutePlan(),
   },
   "zubdat-real-scenes": {
-    template: "zubdat-real-scenes", channel: "zubdat-alkutub", episode: "002", tone: "dramatic", nameAr: "مشاهد حقيقية وحركة",
+    template: "zubdat-real-scenes", channel: "zubdat-alkutub", episode: "001", tone: "dramatic", nameAr: "مشاهد حقيقية وحركة",
     plan: async () => (await import("../../remotion/zubdat/realScenes/shots")).rsMinutePlan(),
   },
 };

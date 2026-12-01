@@ -164,7 +164,7 @@ const SceneTemplate: React.FC<{ scene: PlanScene } & Common> = ({ scene, themeId
     case "dafatir-history-characters":
       return <HistoryCharsShot {...base} shot={p.shot} />;
     case "zubdat-real-scenes":
-      return <RealScenesShot {...base} shot={p.shot} />;
+      return <RealScenesShot {...base} shot={p.shot} content={p.content} />;
     case "ink-meaning":
       return <InkMeaning {...base} {...p} />;
     case "sketch-board":

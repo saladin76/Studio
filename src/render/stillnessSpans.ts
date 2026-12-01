@@ -76,7 +76,7 @@ export const intendedStillness = (plan: Plan, startSec: number, media?: Pick<Epi
         for (const [a, b] of duaRanges(tokens.length === words.length ? tokens : words.map((w) => w.word))) spans.push({ from: t + words[a]!.start / 30 - 0.25, to: t + words[b]!.end / 30 + 0.25, why: "دعاء" });
         // D281 «مشاهد حقيقية وحركة» (زبدة الكتب): بطاقة الحديث تظهر كاملة عند جملته وتبقى ساكنة إلى آخر المشهد (D214)
         if (s.template === RS_TEMPLATE) {
-          const r = rsHadithRange(shot, words.map((w) => w.word));
+          const r = rsHadithRange(shot, words.map((w) => w.word), s.props?.content);
           if (r) spans.push({ from: t + words[r[0]]!.start / 30 - 0.05, to: t + d, why: "حديث" });
         }
         // استشهاد بصري صامت (دفاتر الزمن V9، المراجعة 031): نافذة موثقة واحدة لا غير — من نهاية آخر كلمة منطوقة

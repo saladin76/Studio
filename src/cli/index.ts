@@ -1234,13 +1234,15 @@ program
  * D228/D271/D281: الدقيقة التجريبية لقالب بنماذج المالك على الويندوز (صامتة بترجمة، أو بصوت الراوي للتجربة بـ --voice).
  * بلا --confirm-credits يطبع الحروف والرصيد ولا يرسل شيئًا؛ والصوت في مجلد التجربة وحده (لا الحلقة ولا مخزن الجمل).
  */
-const trialMinuteAction = async (template: string, opts: { share: string; tag: string; out: string; voice?: boolean; confirmCredits?: string }) => {
+const trialMinuteAction = async (template: string, opts: { share: string; tag: string; out: string; voice?: boolean; confirmCredits?: string; voicePreset?: string }) => {
   const { submitTrialMinute } = await import("../render/worker/macJobs");
   const { trialMinuteSpec } = await import("../render/worker/trialMinutes");
   const { loadChannel } = await import("../channel/index");
   const spec = trialMinuteSpec(template, loadChannel().id);
+  const V = await import("../render/worker/historyMinuteVoice");
+  const preset = V.assertMinutePreset(opts.voicePreset);
+  if (opts.voicePreset && !opts.voice) throw new Error("--voice-preset مع --voice وحده (الدقيقة الصامتة بلا صوت).");
   if (opts.voice) {
-    const V = await import("../render/worker/historyMinuteVoice");
     const { resolveScriptPath } = await import("../script/episodes");
     const { assertEditorPassed } = await import("../studio/scriptPipelineStore");
     const scriptPath = await resolveScriptPath(spec.episode);
@@ -1248,32 +1250,35 @@ const trialMinuteAction = async (template: string, opts: { share: string; tag: s
     const out = path.resolve(opts.out);
     V.assertTrialOutside(out, path.dirname(scriptPath));
     const plan = await spec.plan();
-    const est = V.estimateMinuteVoice(plan, await V.loadSendCtx(scriptPath), (await V.readMinuteVoice(out))?.takes ?? {}, spec.tone);
-    console.log(`صوت الدقيقة (${est.model}، نبرة ${est.tone}): ${est.rows.length} جملة، الناقص ${est.pending.length} — ${est.chars} حرفًا ≈ ${est.credits} رصيد.`);
+    const est = V.estimateMinuteVoice(plan, await V.loadSendCtx(scriptPath), (await V.readMinuteVoice(out, preset))?.takes ?? {}, spec.tone, preset);
+    const sum = V.presetSummary(preset, est.model, spec.tone);
+    console.log(`إعداد «${preset}» (${V.minuteVoiceDir(out, preset)}): ثبات ${sum.stability}، تشابه ${sum.similarityBoost}، تعبير ${sum.style ?? "لا يقبله النموذج"}، سرعة ${sum.speed ?? "—"}، تمديد بعد التوليد ${sum.postTempo}، أمر أداء ${sum.direction ? `[${sum.direction}]` : "بلا"}.`);
+    console.log(`صوت الدقيقة (${est.model}، نبرة ${est.tone}، إعداد «${preset}»): ${est.rows.length} جملة، الناقص ${est.pending.length} — ${est.chars} حرفًا ≈ ${est.credits} رصيد.`);
     for (const r of est.pending) console.log(`  ${r.key} (${r.chars}): ${r.body}`);
     if (est.pending.length) {
-      if (opts.confirmCredits === undefined) { console.log(`لم يُرسل شيء. للتوليد ثم الإرسال: أعد الأمر نفسه مع --confirm-credits ${est.credits}`); return; }
+      if (opts.confirmCredits === undefined) { console.log(`لم يُرسل شيء. للتوليد ثم الإرسال: أعد الأمر نفسه (بـ --voice-preset ${preset}) مع --confirm-credits ${est.credits}`); return; }
       const { elevenLabsFromEnv } = await import("../voice/elevenlabs");
       const client = elevenLabsFromEnv();
       if (!client) throw new Error("مفاتيح ElevenLabs غير موجودة في .env (ELEVENLABS_API_KEY وصوت الراوي).");
-      await V.generateMinuteVoice(plan, { outDir: out, episodeDir: path.dirname(scriptPath), ctx: await V.loadSendCtx(scriptPath), client, tone: spec.tone,
+      await V.generateMinuteVoice(plan, { outDir: out, episodeDir: path.dirname(scriptPath), ctx: await V.loadSendCtx(scriptPath), client, tone: spec.tone, preset,
         confirmCredits: Number(opts.confirmCredits), log: (m) => console.log(m) });
     }
   }
-  const r = await submitTrialMinute(path.resolve(opts.share), { template, tag: opts.tag, outDir: path.resolve(opts.out), voice: opts.voice, log: (m) => console.log(m) });
+  const r = await submitTrialMinute(path.resolve(opts.share), { template, tag: opts.tag, outDir: path.resolve(opts.out), voice: opts.voice, voicePreset: preset, log: (m) => console.log(m) });
   console.log(`الدقيقة ${r.tag}: ${r.jobs.length} مهمة بالـcommit ${r.commit.slice(0, 8)}. للقراءة: bal worker-trial-collect --share ${opts.share} --out ${opts.out}`);
 };
 
 program
   .command("worker-trial-minute")
-  .description("D281: الدقيقة التجريبية لقالب بنماذج المالك على الويندوز (zubdat-real-scenes من 002، dafatir-history-characters من 024)؛ صامتة بترجمة أو بصوت الراوي للتجربة بـ --voice؛ لا تدخل الحزمة ولا السجل ولا مخزن الجمل، والماك لا يرندر")
+  .description("D281: الدقيقة التجريبية لقالب بنماذج المالك على الويندوز (zubdat-real-scenes من 001، dafatir-history-characters من 024)؛ صامتة بترجمة أو بصوت الراوي للتجربة بـ --voice؛ لا تدخل الحزمة ولا السجل ولا مخزن الجمل، والماك لا يرندر")
   .requiredOption("--template <id>", "القالب: zubdat-real-scenes أو dafatir-history-characters")
   .requiredOption("--share <path>", "المجلد المشترك على الماك، مثل /Volumes/bal-share")
   .requiredOption("--tag <tag>", "وسم التجربة، مثل zubdat-002-minute")
   .requiredOption("--out <dir>", "مجلد التجربة على الماك (سجلها وصوتها ونسخة المراجعة)")
   .option("--voice", "بصوت الراوي لجمل الدقيقة وحدها (تجربة بإذن المالك؛ لا تدخل الحلقة ولا مخزن الجمل). بلا --confirm-credits يطبع التكلفة فقط")
   .option("--confirm-credits <n>", "تأكيد رصيد التوليد حرفًا كما طبعه التقدير (بدونه لا طلب صوت واحد)")
-  .action(async (opts: { template: string; share: string; tag: string; out: string; voice?: boolean; confirmCredits?: string }) => trialMinuteAction(opts.template, opts));
+  .option("--voice-preset <studio|site>", "مع --voice: studio (إعدادات الاستوديو وأمر أداء النبرة، الافتراضي) أو site (تشابه 0.90، تعبير 0.40 إن قبله النموذج، سرعة 1.0 بلا تمديد، بلا أمر أداء)؛ لكلٍّ تقديره وتأكيده ومجلده")
+  .action(async (opts: { template: string; share: string; tag: string; out: string; voice?: boolean; confirmCredits?: string; voicePreset?: string }) => trialMinuteAction(opts.template, opts));
 
 program
   .command("worker-trial-history-minute")

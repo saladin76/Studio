@@ -23,7 +23,8 @@ export const voiceIdFor = (): string | undefined => {
 export type { Alignment, TtsResult } from "./provider";
 export { ElevenLabsError };
 
-export type Tune = { stability: number; style: number; speed: number; direction?: string };
+export type Tune = { stability: number; style: number; speed: number; direction?: string;
+  /** D281 (متابعة): تشابه الصوت لطلب بعينه (إعداد «الموقع» لتجربة الدقيقة)؛ بدونه config.voice.similarityBoost */ similarityBoost?: number };
 
 export type VoiceSettings = typeof config.voice;
 
@@ -68,7 +69,7 @@ export const createVoiceClient = (provider: VoiceProvider, opts: Omit<ElevenLabs
       model_id: model,
       voice_settings: {
         stability: stabilityFor(caps, tune.stability),
-        similarity_boost: s.similarityBoost,
+        similarity_boost: tune.similarityBoost ?? s.similarityBoost,
         ...(caps.style ? { style: tune.style } : {}),
         use_speaker_boost: s.speakerBoost,
         ...(caps.speed === "native" ? { speed: tune.speed } : {}),
