@@ -33,7 +33,8 @@ export const TemplateStoryboards: React.FC = () => {
         </p>
       ))}
       {data.storyboards.map((sb) => {
-        const keys = entries.filter(([, t]) => t.storyboard === sb.folder);
+        // D281/D280 production shot keys point at «storyboard:<folder>/مشهد-N»; older keys at the folder itself
+        const keys = entries.filter(([, t]) => t.storyboard === sb.folder || String(t.storyboard ?? "").startsWith(`storyboard:${sb.folder}/`));
         const scenes = [...new Set(sb.variants.map((v) => v.scene))].sort((a, b) => a - b);
         return (
           <article key={sb.folder} className="group">
