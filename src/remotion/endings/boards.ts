@@ -270,3 +270,60 @@ export const endFileName = (x: Pick<EndBoard, "element" | "variant">) => `${endV
 export const endElementSize = (e: EndElement) => (e === 1 ? { width: 1080, height: 1920 } : e === 4 ? { width: MARK_SIZE, height: MARK_SIZE } : { width: 1920, height: 1080 });
 /** مجموعة stills لكل عنصر (لكل مجموعة أبعاد واحدة): الإطار الأفقي، والشورت، والعلامة */
 export const endSetId = (ch: EndChannel, e: EndElement) => `endings-${END_CHANNELS[ch].slug}${e === 1 ? "-shorts" : e === 4 ? "-mark" : ""}`;
+
+/* ── D280: اختيار المالك (١ ديسمبر) وقوالب الإنتاج ── */
+
+/**
+ * النماذج التي اختارها المالك من ستوري بورد D276 لكل قناة (سُجّلت على مفاتيح «storyboard:نهايات-…/مشهد-N» في
+ * templates/approvals.json). «بالإسلام»: البطاقة «أ»، و«ج» لحلقات «ليلٌ هادئ» وحدها (themeId «night»)، والشعار نحاسي
+ * ثابت في كل العناصر بلا أخضر. «دفاتر الزمن»: الشعار المعتمد (الدفتر والشمس) كما هو. «زبدة الكتب»: بلا ورق مسطَّر أبدًا (D277).
+ */
+export const END_PICKS: Record<EndChannel, { card: EndVariant; cardNight?: EndVariant; closing: EndVariant; reminder: EndVariant; mark: EndVariant }> = {
+  balislam: { card: "a", cardNight: "c", closing: "c", reminder: "a", mark: "a" },
+  "dafatir-alzaman": { card: "b", closing: "b", reminder: "a", mark: "a" },
+  "zubdat-alkutub": { card: "b", closing: "b", reminder: "c", mark: "a" },
+};
+
+/**
+ * جملتا الراوي اللتان اختارهما المالك (تُكتبان على الشاشة كما ستُقالان). **لم تُسجَّلا بعد:** تمرّان على محرر المحتوى
+ * والمراجعة العلمية أولًا (D234؛ ملف المحرر «للمحرر-جمل-النهايات.md» والدفعة ٣٨)، ثم تُسجَّل كل جملة مرة واحدة بصوت
+ * المالك المستنسخ. إلى ذلك الحين البطاقة والختام صامتان.
+ */
+export const END_FINAL_SENTENCES: Record<EndChannel, { short: string; closing: string }> = {
+  balislam: { short: "تجد الحلقة كاملة على القناة.", closing: "شاركنا جوابك، والحلقة التالية بانتظارك." },
+  "dafatir-alzaman": { short: "الحلقة كاملة على القناة.", closing: "إن شدّتك هذه الصفحة من التاريخ، فالتي بعدها هنا." },
+  "zubdat-alkutub": { short: "الحلقة كاملة على القناة.", closing: "كتاب واحد في كل حلقة، والتالي هنا." },
+};
+/** النص على الشاشة: الجملة بلا نقطة آخرها */
+export const onScreen = (s: string) => s.replace(/[.]\s*$/, "");
+
+export type EndPart = "short-card" | "closing" | "reminder" | "mark";
+export const END_PARTS: EndPart[] = ["short-card", "closing", "reminder", "mark"];
+export const END_PART_ELEMENT: Record<EndPart, EndElement> = { "short-card": 1, closing: 2, reminder: 3, mark: 4 };
+/** مفتاح قالب الإنتاج لكل عنصر («مقترح» حتى يعتمده المالك بعد الدقيقة التجريبية؛ assertTemplatesApproved يفحصه) */
+export const endKey = (ch: EndChannel, part: EndPart) => `endings-${END_CHANNELS[ch].slug}/${part}`;
+/** ما يُرندر داخل الفيديو (العلامة المائية صورة تُرفع مرة في YouTube Studio، لا تدخل الفيديو) */
+export const RENDERED_PARTS: EndPart[] = ["short-card", "closing", "reminder"];
+
+/** نموذج البطاقة لحلقة: «ليلٌ هادئ» في «بالإسلام» بالنموذج «ج» */
+export const cardVariantFor = (ch: EndChannel, themeId?: string): EndVariant => (END_PICKS[ch].cardNight && themeId === "night" ? END_PICKS[ch].cardNight! : END_PICKS[ch].card);
+
+/** مدة بطاقة نهاية الشورت المضافة آخر النسخة العمودية (وآخر كل شورت يُقص منها) */
+export const SHORT_CARD_PROD_SEC = 2.5;
+export const isEndChannel = (c: unknown): c is EndChannel => typeof c === "string" && c in END_CHANNELS;
+
+/**
+ * بداية تذكير الاشتراك في الحلقة (بالثواني): أول لحظة بعد الثلث الأول وبعد الدقيقة الأولى لا تقع نافذته (٣ ث وهامش
+ * نصف ثانية من كل جانب) في سكون مقصود (آية، حديث، ذكر الله، دعاء، بسملة: توقير، القاعدة الثالثة)، وتنتهي قبل الختام.
+ * null = لا مكان له (حلقة قصيرة، أو كل ما بعد الثلث سكون).
+ */
+export const reminderPlacement = (episodeSec: number, quiet: { from: number; to: number }[], closingSec = CLOSING_SEC): number | null => {
+  const first = reminderStartSec(episodeSec);
+  if (first === null) return null;
+  const last = episodeSec - closingSec - REMINDER.durationSec;
+  for (let t = first; t <= last + 1e-9; t += 0.5) {
+    const a = t - 0.5, b = t + REMINDER.durationSec + 0.5;
+    if (!quiet.some((q) => q.from < b && a < q.to)) return Math.round(t * 1000) / 1000;
+  }
+  return null;
+};

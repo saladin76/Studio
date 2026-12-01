@@ -27,6 +27,9 @@ import { isAmbience, sceneSacredSpans, sfxGainAt, sfxTrim, speechSpans } from ".
 import { sfxFileNames } from "../../plan/sfxVariants";
 import { intendedStillness } from "../../render/stillnessSpans";
 import { ShortTitle } from "./ShortTitle";
+import { endingsLayout, type EndingsLayout } from "../../plan/endings";
+import { DemoBackdrop, DemoCardInset, DemoLabel, DemoWatermark, EndClosing, EndReminder, EndShortCard } from "../endings/production";
+import { END_CHANNELS, END_VARIANT_AR } from "../endings/boards";
 
 export type EpisodeProps = {
   plan: Plan;
@@ -152,6 +155,10 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
   const { plan, orientation } = props;
   const media = props.media ?? emptyMedia;
   const lang = langPack(plan.lang ?? props.channel?.language);
+  // D280: نهايات القناة (خطة مفعَّلة، الحلقة كاملة): البطاقة أو الختام بعد المشاهد، والتذكير فوقها
+  const body = bodyFrames(props);
+  const ends = endingsLayout(plan, orientation, props.chapter, config.video.fps, body,
+    () => intendedStillness(plan, introFramesFor(props.channel, plan, props.chapter) / config.video.fps, media, props.chapter));
   return (
     <Providers identity={props.identity} channel={props.channel} lang={lang.code}>
     <>
@@ -212,7 +219,9 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
           </Series.Sequence>
         );
       }); })()}
+      {ends ? endingsTail(ends, orientation, plan) : null}
     </Series>
+    {ends ? endingsOverlays(ends, body) : null}
     {orientation === "portrait" && props.shortTitle?.trim() ? (
       <ShortTitle text={props.shortTitle}
         quiet={intendedStillness(plan, introFramesFor(props.channel, plan, props.chapter) / config.video.fps, media, props.chapter)} />
@@ -222,12 +231,61 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
   );
 };
 
-export const episodeFrames = (props: Pick<EpisodeProps, "plan" | "chapter" | "media" | "channel">) => {
+/** إطارات الافتتاحية والمشاهد (بلا نهايات D280) */
+export const bodyFrames = (props: Pick<EpisodeProps, "plan" | "chapter" | "media" | "channel">) => {
   const media = props.media ?? emptyMedia;
   const shown = scenesOf(props).map((x) => x.scene);
   const overlap = seamPlan(shown, media, { channelId: props.plan.channel }).reduce((n, x) => n + x.overlapFrames, 0);
   return Math.max(1, introFramesFor(props.channel, props.plan, props.chapter) + shown.reduce((n, scene) => n + sceneFrames(scene, media), 0) - overlap);
 };
+
+/** مدة الفيديو: المشاهد ثم نهايات القناة إن فُعّلت للحلقة (D280؛ الاتجاه من التكوين، والعرضي افتراضيًا) */
+export const episodeFrames = (props: Pick<EpisodeProps, "plan" | "chapter" | "media" | "channel"> & { orientation?: Orientation }) => {
+  const body = bodyFrames(props);
+  return body + (endingsLayout(props.plan, props.orientation ?? "landscape", props.chapter, config.video.fps, body)?.tailFrames ?? 0);
+};
+
+const DEMO_NOTE = "تجربة · بلا صوت · لا تُنشر";
+/** D280: ما بعد المشاهد: بطاقة الشورت (العمودية) أو الختام (العرضية)، وفي الدقيقة التجريبية البطاقة مصغّرة ثم الختام */
+const endingsTail = (ends: EndingsLayout, orientation: Orientation, plan: Plan) => {
+  const ch = ends.channel;
+  const out: React.ReactNode[] = ends.backdropFrames ? [
+    <Series.Sequence key="end-backdrop" durationInFrames={ends.backdropFrames} name="الدقيقة: خلفية تمثيلية">
+      <DemoBackdrop channel={ch} />
+    </Series.Sequence>,
+  ] : [];
+  out.push(...ends.cards.map((v, i) => (
+    <Series.Sequence key={`end-card-${i}`} durationInFrames={ends.cardFrames} name={`نهاية: بطاقة الشورت ${END_VARIANT_AR[v]}`}>
+      {ends.demo
+        ? <DemoCardInset channel={ch} variant={v} label={`بطاقة نهاية الشورت «${END_VARIANT_AR[v]}» (آخر ٢٫٥ ث من كل شورت) · ${DEMO_NOTE}`} />
+        : <EndShortCard channel={ch} variant={v} />}
+    </Series.Sequence>
+  )));
+  if (ends.closingFrames && orientation === "landscape")
+    out.push(
+      <Series.Sequence key="end-closing" durationInFrames={ends.closingFrames} name="نهاية: ختام الحلقة">
+        <EndClosing channel={ch} credit={plan.endings?.reviewerCredit} themeId={plan.themeId} />
+        {ends.demo ? <DemoLabel text={`ختام الحلقة (آخر ٢٠ ث): المستطيل والدائرة فارغان ليضع يوتيوب فوقهما الفيديو التالي وزر الاشتراك · ${DEMO_NOTE}`} channel={ch} dark={ch !== "balislam"} /> : null}
+      </Series.Sequence>,
+    );
+  return out;
+};
+/** D280: فوق المشاهد: تذكير الاشتراك مرة واحدة (والعلامة المائية في الدقيقة التجريبية وحدها، يضعها يوتيوب في المنشور) */
+const endingsOverlays = (ends: EndingsLayout, body: number) => (
+  <>
+    {ends.watermark ? (
+      <Sequence durationInFrames={body + ends.backdropFrames} name="معاينة العلامة المائية">
+        <DemoWatermark channel={ends.channel} />
+        <DemoLabel text={`نهايات «${END_CHANNELS[ends.channel].nameAr}» · العلامة المائية أسفل اليمين يضعها يوتيوب · ${DEMO_NOTE}`} channel={ends.channel} dark />
+      </Sequence>
+    ) : null}
+    {ends.reminderFrom !== null ? (
+      <Sequence from={ends.reminderFrom} durationInFrames={ends.reminderFrames} name="نهاية: تذكير الاشتراك">
+        <EndReminder channel={ends.channel} />
+      </Sequence>
+    ) : null}
+  </>
+);
 
 /** بدايات الفصول بالثواني (لفصول وصف يوتيوب). */
 export const chapterStarts = (plan: Plan, media?: EpisodeMedia, channel?: ChannelInfo) => {

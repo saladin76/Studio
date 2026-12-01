@@ -1,5 +1,6 @@
 import path from "node:path";
 import { channelInfo } from "../channel/types";
+import config from "../../config.json";
 import { chaptersText, generatePublishKit, kitToMarkdown } from "./social";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
@@ -118,7 +119,13 @@ export const packageEpisode = async (opts: PackageOptions) => {
   const marks = savedKit?.long.chapters ?? undefined;
   // «راجعها علميًا» بإذن مكتوب مسجّل لهذه الحلقة وحدها (src/package/reviewer.ts)
   await writeFile(path.join(dir, "youtube.md"), buildYoutubeText(plan, script, media, channel, real, marks, savedKit?.long.reviewer));
-  await writeFile(path.join(dir, "publish-checklist.md"), publishChecklist(plan, hasVoice, channel));
+  // D280: شاشة النهاية من مدة الحلقة كما تُرندر (مع ختام القناة إن فُعّل)، و«فيديو ذو صلة» لكل شورت
+  const { episodeFrames } = await import("../remotion/scenes/Episode");
+  const { relatedVideoFor } = await import("./endScreen");
+  const episodeSec = episodeFrames({ plan, media, channel: channelInfo(channel) }) / config.video.fps;
+  await writeFile(path.join(dir, "publish-checklist.md"), publishChecklist(plan, hasVoice, channel, {
+    episodeSec, endScreen: savedKit?.long.endScreen,
+    shorts: savedKit ? savedKit.shorts.map((x, i) => ({ n: i + 1, related: relatedVideoFor(x, savedKit.long) })) : [] }));
   await writeFile(path.join(dir, `${id}-episode.${lang}.srt`), buildSrt(plan, scenesOf({ plan }).map((x) => x.scene), media, identity));
   if (stage === "shorts") {
     // شورت قديم رقمه أكبر من عدد المقاطع المحفوظة الآن (حذف المالك مقاطع): يُحذف بترجمته، فلا يبقى بجوار Master
@@ -144,7 +151,8 @@ export const packageEpisode = async (opts: PackageOptions) => {
       channel: channel.id, book: ((parseScript(script).frontmatter ?? {}) as { book?: string }).book, series: plan.series?.name,
       published: (await import("../editorial/aiPhrasesStore")).isPublishedEpisodeDir(path.dirname(scriptPath)) });
     if (kq.some((i) => i.level === "error")) throw new Error(kitBlockMessage(kq));
-    await writeFile(path.join(dir, "social.md"), kitToMarkdown(kit, plan.title, chaptersText(plan, media, channelInfo(loadChannel()), real, kit.long.chapters)));
+    await writeFile(path.join(dir, "social.md"), kitToMarkdown(kit, plan.title, chaptersText(plan, media, channelInfo(loadChannel()), real, kit.long.chapters),
+      { endScreen: (await import("./endScreen")).endScreenLines(plan, episodeSec, kit.long.endScreen) }));
     files.push("social.md");
   }
 

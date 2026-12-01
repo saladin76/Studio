@@ -167,7 +167,7 @@ export const aiPhrasesInText = (text: string, where: string, o: { channel?: stri
 
 /** حقول الحزمة الداخلية (ليست نصًا منشورًا) */
 const KIT_INTERNAL = new Set(["version", "status", "source", "generatedBy", "updatedAt", "angle", "chaptersNote", "note", "notes", "at", "from", "to",
-  "hook", "hookKind", "state", "episodeUrl", "url", "file", "id", "scene", "kind", "segments", "reviewer"]);
+  "hook", "hookKind", "state", "episodeUrl", "url", "file", "id", "scene", "kind", "segments", "reviewer", "endScreen", "relatedVideo"]);
 const DESCRIPTIVE = /(description|caption|pinnedComment|facebook)$/;
 const IDENTIFIER = /^[a-z0-9_.:/#@+{}-]+$/i;
 
@@ -245,6 +245,26 @@ export const aiPhrasesInScript = (script: string, o: { channel?: string } = {}):
     ...superlativeHits(sentences, "السكريبت"),
     ...questionHits(sentences, "السكريبت", HOOK_SENTENCES),
   ];
+};
+
+/**
+ * D280: نص الراوي في خطة بلا سكريبت (إعلان القناة 000-trailer، وما شابهه): عنوان الخطة ونص كل مشهد وأقوال الشخصيات
+ * فيه، بمعرّف المشهد مكانًا. لا تُفحص خطة لها script.md (نصها هو السكريبت نفسه، يُفحص هناك).
+ */
+export const aiPhrasesInPlan = (plan: unknown, o: { channel?: string } = {}): AiPhraseHit[] => {
+  const p = plan as { title?: unknown; chapters?: { scenes?: { id?: unknown; narration?: unknown }[] }[] } | null;
+  if (!p || !Array.isArray(p.chapters)) return [];
+  const out: AiPhraseHit[] = typeof p.title === "string" && p.title.trim() ? aiPhrasesInText(p.title, "plan.json: العنوان", o) : [];
+  const all: Sentence[] = [];
+  for (const c of p.chapters) for (const s of c.scenes ?? []) {
+    if (typeof s.narration !== "string" || !s.narration.trim()) continue;
+    const ss: Sentence[] = splitSentences(s.narration);
+    const where = `plan.json: المشهد ${String(s.id ?? "")}`;
+    // بداية الحلقة: أول ثلاث جمل من الخطة كلها
+    out.push(...phraseHits(ss, where, { channel: o.channel, startCount: Math.max(0, EPISODE_START_SENTENCES - all.length) }), ...superlativeHits(ss, where));
+    all.push(...ss);
+  }
+  return [...out, ...questionHits(all, "plan.json", HOOK_SENTENCES)];
 };
 
 export const blockingAiPhrases = (hits: readonly AiPhraseHit[]) => hits.filter((h) => h.level === "error");

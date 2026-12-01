@@ -68,6 +68,8 @@ export const planFromScenesFile = async (episode: string, o: { write?: boolean; 
   const ids = new Set(plan.chapters.flatMap((c) => c.scenes).map((s) => s.id));
   const kept = (previous?.shorts ?? []).filter((x) => [x.from, x.to, ...(x.segments ?? []).flatMap((p) => [p.from, p.to])].every((id) => ids.has(id)));
   if (kept.length) plan.shorts = kept.map((x) => ({ ...x }));
+  // D280: نهايات القناة المفعَّلة للحلقة تبقى
+  if (previous?.endings) plan.endings = { ...previous.endings };
   const problems = fromScenesProblems(report);
   const div = scriptPlanDivergence(plan, await planFromScriptOnly(scriptPath));
   for (const s of div.scenes) problems.push(`نص المشهد ${s.id} ليس في السكريبت كما هو`);

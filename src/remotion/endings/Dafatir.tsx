@@ -178,7 +178,7 @@ const Reminder: React.FC<{ v: EndVariant }> = ({ v }) => (
 );
 
 /* ── ٤) زر العلامة المائية (150×150، شفاف) ── */
-const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
+export const Mark: React.FC<{ v: EndVariant }> = ({ v }) => (
   <svg width={150} height={150} viewBox="0 0 150 150">
     {v === "a" ? (
       <>

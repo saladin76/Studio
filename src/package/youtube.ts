@@ -1,4 +1,5 @@
 import { seriesPublish } from "../channel/series";
+import { endScreenLines, type EndScreenSetup } from "./endScreen";
 import { reviewerLine, type ReviewerCredit } from "./reviewer";
 import { parseScript } from "../script/parse";
 import { parseAyahRef, surahNameFor } from "../script/quranMeta";
@@ -144,7 +145,9 @@ export const buildYoutubeText = (plan: Plan, script: string, media: EpisodeMedia
   ].join("\n");
 };
 
-export const publishChecklist = (plan: Plan, hasVoice: boolean, channel: ChannelConfig = defaultChannel) => `# قائمة النشر · ${channel.name} · ${plan.episode} · ${plan.title}
+export const publishChecklist = (plan: Plan, hasVoice: boolean, channel: ChannelConfig = defaultChannel,
+  /** D280: مدة الحلقة كما تُرندر، وإعداد شاشة النهاية من الحزمة، و«فيديو ذو صلة» لكل شورت */
+  ends: { episodeSec?: number | null; endScreen?: EndScreenSetup; shorts?: { n: number; related: string | null }[] } = {}) => `# قائمة النشر · ${channel.name} · ${plan.episode} · ${plan.title}
 
 لا يُنشر شيء لم تشاهده كاملًا بنفسك.
 
@@ -159,10 +162,11 @@ ${hasVoice ? "" : "- [ ] ⚠️ الصوت غير مكتمل (مشاهد بلا 
 - [ ] رفع ملف الترجمة العربية (.srt)
 - [ ] خيار «المحتوى المعدّل» في يوتيوب ستوديو: لا (الصوت صوتك أنت، والرسوم متحركة غير واقعية؛ سياسة يوتيوب لا تطلب الإفصاح في الحالتين)
 - [ ] لا شيء في العنوان أو الوصف أو الوسوم أو الصورة المصغّرة يشير إلى أدوات الإنتاج (تفحصه الحزمة تلقائيًا)
-- [ ] عناصر شاشة النهاية: فيديوان + زر الاشتراك في أماكنها المحددة في آخر 20 ثانية
+${endScreenLines(plan, ends.episodeSec ?? null, ends.endScreen).map((x) => `- [ ] ${x}`).join("\n")}
 - [ ] التوقيت: ${channel.youtube.postingTime}
 
 ## الشورتس
 - [ ] شورت يوميًا بنفس التوقيت حتى آخر شورت (أو كما في التقويم)
 - [ ] رابط الحلقة الكاملة في وصف كل شورت، وربط الشورت بالحلقة من خيار «الفيديو المرتبط»
+${(ends.shorts ?? []).map((x) => `- [ ] الشورت ${x.n} ← فيديو ذو صلة: ${x.related ?? "رابط الحلقة بعد نشرها"}`).join("\n")}
 `;

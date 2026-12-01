@@ -133,6 +133,8 @@ export const validateJob = (raw: unknown): WorkerJob => {
   const i = inp as WorkerJob["inputs"];
   if (typeof i.planSha256 !== "string" || !SHA256.test(i.planSha256) || planSha256(i.plan) !== i.planSha256) fail("بصمة الخطة لا تطابق الخطة.");
   if (!isObj(i.plan) || !Array.isArray((i.plan as Plan).chapters)) fail("الخطة غير صالحة.");
+  // D280: نهايات «الدقيقة التجريبية» لمهام التجربة وحدها (الإصدار 1 شورتس للاستوديو)
+  if ((i.plan as Plan).endings?.demo) fail("نهايات الدقيقة التجريبية لمهام التجربة وحدها (D280).");
   if (!isObj(i.media) || i.media.mode !== "static" || typeof i.media.base !== "string") fail("وصف الوسائط غير صالح.");
   const snap = snapshotHashOf(i.media.base);
   if (!snap || snap.channel !== raw.channel || snap.episode !== raw.episode || snap.hash !== parts[4]) fail("وصف الوسائط لا يطابق لقطتها.");
@@ -512,6 +514,8 @@ export const validateJobV2 = (raw: unknown): WorkerJobV2 => {
   const i = exactKeys(r.inputs, ["planSha256", "plan", "media", "narrationGain"], ["planSha256", "plan", "media", "narrationGain"], "مدخلات الرندر") as unknown as WorkerJobV2["inputs"];
   if (typeof i.planSha256 !== "string" || !SHA256.test(i.planSha256) || planSha256(i.plan) !== i.planSha256) fail("بصمة الخطة لا تطابق الخطة.");
   if (!isObj(i.plan) || !Array.isArray((i.plan as Plan).chapters)) fail("الخطة غير صالحة.");
+  // D280: نهايات «الدقيقة التجريبية» (قوالبها لم يعتمدها المالك بعد) لمهام التجربة وحدها، لا لمهمة تُستورد
+  if ((i.plan as Plan).endings?.demo && r.purpose !== "trial") fail("نهايات الدقيقة التجريبية لمهام التجربة وحدها (D280).");
   if (!isObj(i.media) || i.media.mode !== "static" || typeof i.media.base !== "string") fail("وصف الوسائط غير صالح.");
   const snap = snapshotHashOf(i.media.base);
   if (!snap || snap.channel !== r.channel || snap.episode !== r.episode || snap.hash !== parts[4]) fail("وصف الوسائط لا يطابق لقطتها.");

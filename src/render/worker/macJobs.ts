@@ -13,10 +13,12 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import config from "../../../config.json";
 import { resolveScriptPath } from "../../script/episodes";
-import { loadPlan } from "../../plan/io";
+import { loadPlan, planForRead } from "../../plan/io";
 import { prepareRenderMedia } from "../../plan/collect";
 import { cutPlans } from "../../plan/sceneCut";
 import { assertTemplatesApproved } from "../../plan/templateApproval";
+import { assertNoDemoEndings } from "../../plan/endings";
+import { END_CHANNELS, END_PICKS, isEndChannel } from "../../remotion/endings/boards";
 import { assertNoSilentQuoteScenes } from "../../plan/silentQuotes";
 import { assertCharacterPolicy } from "../../plan/characterPolicy";
 import { assertEditorPassed } from "../../studio/scriptPipelineStore";
@@ -41,7 +43,11 @@ export const JOIN_HEAD_TRIM_MAX_SEC = 4;
 
 const hash12 = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 12);
 const round3 = (x: number) => Math.round(x * 1000) / 1000;
-const secondsOf = (plan: Plan, media: EpisodeMedia, chapter?: number) => round3(episodeFrames({ plan, chapter, media, channel: channelInfo(loadChannel()) }) / fps);
+/** المدة كما يحسبها التكوين (ومعها نهايات D280 للحلقة كاملة بحسب الاتجاه: الختام عرضيًا، والبطاقة عموديًا) */
+const secondsOf = (plan: Plan, media: EpisodeMedia, chapter?: number, orientation: "landscape" | "portrait" = "landscape") =>
+  round3(episodeFrames({ plan, chapter, media, channel: channelInfo(loadChannel()), orientation }) / fps);
+/** الوصل قطع المشاهد وحدها: بلا نهايات (تُضاف في Master والنسخة العمودية) */
+const joinSecondsOf = (plan: Plan, media: EpisodeMedia) => secondsOf({ ...plan, endings: undefined }, media);
 
 /* ── حالة جهاز الرندر (للاستوديو والسطر) ── */
 
@@ -104,6 +110,8 @@ export const fullEpisodeInputs = async (ep: string, o: { requireApprovedQuran: b
   await assertEditorPassed(scriptPath);
   const plan = await loadPlan(ep);
   if (!plan) throw new Error("لا توجد خطة للحلقة.");
+  // D280: نهايات «الدقيقة التجريبية» لا تكون في plan.json (تبنيها الشيفرة لمهمة التجربة وحدها)
+  assertNoDemoEndings(plan, "plan.json");
   assertTemplatesApproved(plan);
   assertNoSilentQuoteScenes(plan);
   // D248: شخصيات «بالإسلام» بضوابطها الخمس
@@ -122,7 +130,7 @@ export const buildJoinJob = async (kind: "assembly" | "prefinal", inputs: Awaite
   const sha = planSha256(inputs.plan);
   return validateJobV2({
     ...baseFields(b), id: idFor(b, kind, "", { c: b.commit, sha, base: inputs.media.base, cuts }), kind, media: mediaRel, join: { cuts },
-    expected: { durationSec: secondsOf(inputs.plan, inputs.media), width: 1920, height: 1080 },
+    expected: { durationSec: joinSecondsOf(inputs.plan, inputs.media), width: 1920, height: 1080 },
     inputs: { planSha256: sha, plan: inputs.plan, media: inputs.media, narrationGain: inputs.narrationGain },
   });
 };
@@ -188,7 +196,7 @@ export const buildVerticalJob = async (ep: string, inputs: Awaited<ReturnType<ty
   return validateJobV2({
     ...baseFields(b), id: idFor(b, "vertical", "", { c: b.commit, sha, base: inputs.media.base, render, g: inputs.narrationGain }),
     kind: "vertical", media: mediaRel, render,
-    expected: { durationSec: secondsOf(inputs.plan, inputs.media), ...sizeFor("vertical", "portrait") },
+    expected: { durationSec: secondsOf(inputs.plan, inputs.media, undefined, "portrait"), ...sizeFor("vertical", "portrait") },
     inputs: { planSha256: sha, plan: inputs.plan, media: inputs.media, narrationGain: inputs.narrationGain },
   });
 };
@@ -400,6 +408,89 @@ export const submitHistoryMinute = async (share: string, o: { tag: string; outDi
   await writeFile(trialRecordFile(o.outDir), JSON.stringify(rec, null, 1) + "\n");
   log(`${fresh ? "أُرسلت" : "موجودة من قبل"}: ${job.id} (${job.expected.durationSec} ث، 1920×1080، ${voiced ? "بصوت الراوي (تجربة)" : "صامتة"} بترجمة على الشاشة)`);
   return rec;
+};
+
+/**
+ * D280 «دقيقة متحركة قبل الإنتاج» لنهايات القناة (D228 الخطوة ٤): مهمة «trial» واحدة 1080p أفقية على الويندوز، صامتة كلها
+ * (الجملتان لم تُسجَّلا: تمرّان على المحرر والمراجعة أولًا). مشاهد قليلة من حلقة القناة المرجعية (END_CHANNELS، بلا آية ولا
+ * حديث ولا صوت ولا مؤثرات، بمعرّفات «m-…» فلا يُنسخ صوتها) ~٣٠ ث، فوقها تذكير الاشتراك والعلامة المائية في ركنها كما يعرضها
+ * يوتيوب، ثم بطاقة الشورت مصغّرة (٣ ث لكل نموذج)، ثم الختام ٢٠ ث. `plan.endings.demo` يعفي مفاتيح النهايات «المقترحة» من
+ * بوابة القوالب في هذه المهمة وحدها (validateJobV2 يرفضها لغير التجربة)؛ وكل البوابات الأخرى كما هي.
+ */
+export const endingsMinutePlan = (full: Plan, o: { targetSec?: number; maxScenes?: number; backdropSec?: number } = {}): Plan => {
+  const target = o.targetSec ?? 25, max = o.maxScenes ?? 8;
+  if (!isEndChannel(full.channel)) throw new Error(`لا نهايات لقناة ${full.channel ?? "؟"}.`);
+  const skip = new Set(["verse-card", "hadith-card", "end-screen"]);
+  const picked: Plan["chapters"][number]["scenes"] = [];
+  let sec = 0;
+  for (const s of full.chapters.flatMap((c) => c.scenes)) {
+    if (picked.length >= max || sec >= target) break;
+    if (skip.has(s.template) || /^c\d+-end$/.test(s.id) || !s.narration?.trim()) continue;
+    if (/[﴿﴾]/.test(s.narration) || s.props?.verseKey || s.props?.verseText || s.ayahKey) continue;
+    const scene = { ...s, id: `m-${s.id}`, sfx: [] };
+    const d = episodeFrames({ plan: { ...full, intro: false, endings: undefined, chapters: [{ number: 1, title: "", scenes: [scene] }] } }) / fps;
+    // الدقيقة دقيقة: لا مشهد يتجاوز بها الهدف بأكثر من ٦ ثوانٍ (إلا الأول)
+    if (picked.length && sec + d > target + 6) continue;
+    picked.push(scene);
+    sec += d;
+  }
+  const ch = full.channel;
+  const cards = [END_PICKS[ch].card, ...(END_PICKS[ch].cardNight ? [END_PICKS[ch].cardNight] : [])];
+  // بلا مشاهد صالحة (لا خطة للحلقة المرجعية): خلفية تمثيلية بهوية القناة مكانها
+  const backdropSec = picked.length ? 0 : (o.backdropSec ?? target);
+  return {
+    ...full, intro: false, shorts: undefined,
+    endings: { enabledAt: new Date(0).toISOString(), by: "دقيقة تجريبية", demo: { reminderAtSec: Math.min(8, Math.max(3, Math.round((sec || backdropSec) * 0.3))), cards, watermark: true,
+      ...(backdropSec ? { backdropSec } : {}) } },
+    chapters: picked.length ? [{ number: 1, title: full.chapters[0]?.title ?? "", scenes: picked }] : [],
+  };
+};
+
+export const submitEndingsMinute = async (share: string, o: { tag: string; outDir: string; dryRun?: boolean; episode?: string; backdrop?: boolean; log?: (m: string) => void }) => {
+  const log = o.log ?? (() => {});
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(o.tag) || o.tag.length > 40) throw new Error("وسم التجربة: حروف لاتينية صغيرة وأرقام وشرطات.");
+  const channel = loadChannel().id;
+  if (!isEndChannel(channel)) throw new Error(`لا نهايات لقناة ${channel}.`);
+  // الحلقة المرجعية (مشاهدها خلف التذكير وحدها): حلقة القناة في الستوري بورد، أو حلقة يختارها المنفّذ مرّت بالمحرر
+  const ep = o.episode ?? END_CHANNELS[channel].episode.slice(0, 3);
+  const scriptPath = await resolveScriptPath(ep);
+  await assertEditorPassed(scriptPath);
+  // بلا plan.json: بيانات الحلقة وحدها بلا مشاهد (planForRead لا يكتب شيئًا)، فتأخذ الدقيقة خلفية تمثيلية
+  const { planMissing: _missing, ...shell } = await planForRead(ep);
+  const full = (await loadPlan(ep)) ?? { ...shell, chapters: [] };
+  const plan = endingsMinutePlan(full, o.backdrop ? { maxScenes: 0 } : {});
+  assertTemplatesApproved(plan);
+  assertNoSilentQuoteScenes(plan);
+  assertCharacterPolicy(plan);
+  const episodeFolder = path.basename(path.dirname(scriptPath));
+  // لقطة وسائط هذه الخطة: بلا صوت (المعرّفات m-…) ولا مؤثرات ولا تلاوة
+  const media = await prepareRenderMedia(ep, plan, { requireApprovedQuran: false });
+  if (Object.keys(media.voice).length || Object.keys(media.recitations).length || media.sfx.length) throw new Error("دقيقة النهايات: لقطة الوسائط فيها صوت، وهو غير متوقع.");
+  const render: RenderSpec = { orientation: "landscape", quality: "preview", scope: { all: true }, scenePreview: false, timingMode: "estimated" };
+  const durationSec = secondsOf(plan, media);
+  if (o.dryRun) {
+    log(`دقيقة نهايات «${END_CHANNELS[channel].nameAr}» (لم تُرسل): ${plan.chapters[0]?.scenes.map((s) => s.id).join("، ") || `خلفية تمثيلية ${plan.endings?.demo?.backdropSec} ث`} — ${durationSec} ث`);
+    return { plan, durationSec, rec: null };
+  }
+  const commit = await assertCommitMatchesWorkingTree(projectRoot, channel, episodeFolder);
+  await mkdir(o.outDir, { recursive: true });
+  const rec: TrialRecord = existsSync(trialRecordFile(o.outDir)) ? JSON.parse(await readFile(trialRecordFile(o.outDir), "utf8"))
+    : { tag: o.tag, episode: episodeFolder, channel, commit, submittedAt: new Date().toISOString(), jobs: [], submitted: {} };
+  if (rec.tag !== o.tag || rec.episode !== episodeFolder || rec.channel !== channel) throw new Error(`مجلد التجربة ${o.outDir} لتجربة أخرى (${rec.channel} ${rec.episode} ${rec.tag}).`);
+  const mediaRel = await publishSnapshot(share, media);
+  const b: Base = { channel, episodeFolder, commit, purpose: "trial", trial: o.tag, createdAt: new Date().toISOString() };
+  const sha = planSha256(plan);
+  const job = validateJobV2({
+    ...baseFields(b), id: idFor(b, "trial", "endings", { c: commit, sha, base: media.base, render }), kind: "trial", media: mediaRel, render,
+    expected: { durationSec, ...sizeFor("preview", "landscape") },
+    inputs: { planSha256: sha, plan, media, narrationGain: {} },
+  });
+  const fresh = await enqueue(share, job);
+  rec.submitted[job.id] = job;
+  if (!rec.jobs.some((j) => j.id === job.id)) rec.jobs.push({ id: job.id, kind: job.kind });
+  await writeFile(trialRecordFile(o.outDir), JSON.stringify(rec, null, 1) + "\n");
+  log(`${fresh ? "أُرسلت" : "موجودة من قبل"}: ${job.id} (${durationSec} ث، 1920×1080، صامتة) — نهايات «${END_CHANNELS[channel].nameAr}»`);
+  return { plan, durationSec, rec };
 };
 
 export type TrialRow = {

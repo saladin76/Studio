@@ -2,6 +2,7 @@
  * فحص جودة حزمة النشر قبل التصدير: العناوين العامة، والتكرار، والنصوص المبتورة، والوسوم الضعيفة.
  * الخطأ يمنع الحزمة (مثل فحص الآثار)، والتنبيه يظهر في الاستوديو للمراجعة البشرية، ومع كل منهما اقتراح إن أمكن.
  */
+import { endScreenIssues } from "./endScreen";
 import { normalizeArabic } from "../script/quranMeta";
 import type { PublishKit } from "./social";
 import { thumbnailIssues, type ThumbScene } from "./thumbnails";
@@ -110,6 +111,11 @@ export const kitIssues = (kit: PublishKit, ctx: { title?: string; scenes?: Thumb
   // رابط الحلقة في وصف كل شورت
   if (L.episodeUrl?.trim() && !isEpisodeUrl(L.episodeUrl)) err("رابط الحلقة", `«${L.episodeUrl}» ليس رابط فيديو يوتيوب (youtube.com/watch?v=… أو youtu.be/…).`);
   else if (kit.shorts.length && !L.episodeUrl?.trim()) warn("رابط الحلقة", "بعد نشر الحلقة ضع رابطها في الحزمة، فيدخل وصف كل شورت.");
+  // D280: إعداد شاشة النهاية، و«فيديو ذو صلة» لكل شورت (رابط يوتيوب إن كُتب)
+  for (const m of endScreenIssues(L.endScreen)) err("شاشة النهاية", m);
+  kit.shorts.forEach((x, i) => {
+    if (x.relatedVideo?.trim() && !isEpisodeUrl(x.relatedVideo)) err(`الشورت ${i + 1}: فيديو ذو صلة`, `«${x.relatedVideo}» ليس رابط فيديو يوتيوب.`);
+  });
   // فصول يوتيوب من حدود المشاهد الحقيقية (حين يختارها المالك؛ يلزمها توقيت المشاهد)
   if (L.chapters?.length && ctx.starts)
     for (const i of resolveChapters(L.chapters, ctx.starts).issues) (i.level === "error" ? err : warn)("يوتيوب: الفصول", i.message);

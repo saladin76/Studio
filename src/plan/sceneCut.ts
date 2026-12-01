@@ -8,7 +8,9 @@ import type { Plan } from "./types";
 
 export const cutPlans = (full: Plan, ids: string[], sceneDraft = true): { plan: Plan; mediaPlan: Plan } => {
   const opensEpisode = full.chapters[0]?.scenes[0]?.id === ids[0];
-  const plan: Plan = { ...full, ...(sceneDraft && !opensEpisode ? { intro: false } : {}),
+  // D280: قطعة المشهد بلا نهايات القناة (تُضاف في Master والنسخة العمودية وحدهما)
+  const { endings: _endings, ...rest } = full;
+  const plan: Plan = { ...rest, ...(sceneDraft && !opensEpisode ? { intro: false } : {}),
     chapters: full.chapters.map((c) => ({ ...c, scenes: c.scenes.filter((s) => ids.includes(s.id)) })).filter((c) => c.scenes.length) };
   return { plan, mediaPlan: plan };
 };
