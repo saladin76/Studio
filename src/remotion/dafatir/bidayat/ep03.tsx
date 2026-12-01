@@ -31,14 +31,16 @@ const Night: React.FC<{ p?: number; dark?: number }> = ({ p = 1, dark = 0 }) => 
   );
 };
 
-/** موقد: حلقة حجارة ونار هادئة صغيرة (q اشتعاله، tone لون ناره، dim خبوّه) */
-const Hearth: React.FC<{ x: number; y?: number; q: number; t: number; tone?: string; dim?: number; s?: number }> = ({ x, y = HY, q, t, tone = C.ember, dim = 0, s = 1 }) => {
+/** D285: دفء المواقد على «الناس» في c2-s11 (زيادة نصف قطر الوهج ونسبة إضاءته عند glow = 1) */
+export const HEARTH_GLOW = { r: 0.7, o: 0.3 } as const;
+/** موقد: حلقة حجارة ونار هادئة صغيرة (q اشتعاله، tone لون ناره، dim خبوّه، glow دفء وهجه) */
+const Hearth: React.FC<{ x: number; y?: number; q: number; t: number; tone?: string; dim?: number; s?: number; glow?: number }> = ({ x, y = HY, q, t, tone = C.ember, dim = 0, s = 1, glow = 0 }) => {
   if (q <= 0) return null;
   const flick = 1 + 0.06 * Math.sin(t * 9 + x);
   const fire = q * (1 - 0.75 * dim) * flick;
   return (
     <g opacity={Math.min(1, q * 1.6)} transform={`translate(${x} ${y - 4}) scale(${s})`}>
-      <circle cx={0} cy={-12} r={44 * (1 - 0.6 * dim)} fill={tone} opacity={0.22 * q} />
+      <circle cx={0} cy={-12} r={44 * (1 - 0.6 * dim) * (1 + HEARTH_GLOW.r * glow)} fill={tone} opacity={(0.22 + HEARTH_GLOW.o * glow) * q} />
       <g transform="scale(0.42)">
         <g style={{ filter: "none" }}>
           <Fire q={fire} />
@@ -178,22 +180,27 @@ const HearthsSpread = reverent((q) => {
 });
 
 // ─── c2-s11: أمة واحدة ───
+/** D285: «أمة واحدة» على اليسرى (الحجم ومدة الكتابة بالثواني) */
+export const ONE_UMMA_WORD = { size: 84, d: 0.7 } as const;
 const OneUmma = reverent((q) => {
   const k = cueKit(q, ["أمرهم"]);
   const { t } = k;
-  const warm = k.on(0, "الناس", 0.8);
+  // D285 (بطاقة جودة تجميع 002: شاشة واقفة ٣٣٠٫٧–٣٣٦٫٢، c2-s11 كله تحت «النساء ١» على اليمنى): تغيّر لون النار وحده وتكبير ١٠٪
+  // لا يقطع سكون مقياس البطاقة؛ الآن «الناس» ← وهج المواقد يتسع ويدفأ في نصف ثانية (HEARTH_GLOW)، و«أمة واحدة» ← تُكتب أكبر
+  // (ONE_UMMA_WORD) في زمن أقصر مع القوس على كلمتها
+  const warm = k.on(0, "الناس", 0.5);
   const arc = k.draw(0, "أمة", 1.4);
-  const word = k.draw(0, "أمة", 1.0);
+  const word = k.draw(0, "أمة", ONE_UMMA_WORD.d);
   const cam = k.cam(NEUTRAL, [[0, "أول", { cx: 1500, cy: 560, s: 1.3 }, 1.0], [0, "أمة", NEUTRAL, 1.2]]);
   const both = (
     <g>
       <Night />
-      {HX.map((x, i) => <Hearth key={i} x={x} q={1} t={t} tone={warm > 0.5 ? C.gold : C.ember} s={1 + 0.1 * warm} />)}
+      {HX.map((x, i) => <Hearth key={i} x={x} q={1} t={t} tone={warm > 0.5 ? C.gold : C.ember} s={1 + 0.1 * warm} glow={warm} />)}
       <Arc p={arc} />
     </g>
   );
   // D270: «أمة واحدة» على الصفحة اليسرى: اليمنى تحت بطاقة «النساء ١» المستمرة من c2-s10 طوال c2-s11 تقريبًا، فكانت تُكتب تحتها ولا تُرى
-  return <Leaf q={q} id="b3ou" cam={cam} L={<g>{both}<Write id="b3ou-w" x={555} y={300} size={60} p={word} label="أمة واحدة" color={C.page} /></g>} R={both} />;
+  return <Leaf q={q} id="b3ou" cam={cam} L={<g>{both}<Write id="b3ou-w" x={555} y={300} size={ONE_UMMA_WORD.size} p={word} label="أمة واحدة" color={C.page} /></g>} R={both} />;
 });
 
 /** الليل بالمواقد والقوس على الصفحة (خلفية الحاشية) */
@@ -207,6 +214,27 @@ const NightArc: React.FC<{ t: number; arc?: number; gap?: number; mixed?: number
 
 /** D270: ورقة الأثر (c2-s15 وc2-s16) على الصفحة اليمنى تحت سؤال «على أي شيء؟» */
 const NOTE = { x: 1365, y: 610, w: 660, h: 460, tabX: 1745 } as const;
+/** D285: صف «بين نوح وآدم» أسفل الورقة (من مركزها): آدم يمينًا (الأقدم يمينًا كالمواقد) ونوح يسارًا والخط بينهما، و«عشرة قرون» أكبر */
+export const MARGIN_ROWS = { y: 105, span: 170, nameX: 245, nameSize: 64, tenSize: 80, tenD: 0.6 } as const;
+
+/** D285: «بين نوح وآدم عليهما السلام» على ورقة الأثر: خط بسهمين والاسمان على طرفيه و«عليهما السلام» فوق الخط (c2-s15 يكتبها على كلماتها، وc2-s16 كاملة فلا تقفز عند القطع) */
+const NamesRow: React.FC<{ between: number; adam: number; nuh: number; salam: number }> = ({ between, adam, nuh, salam }) => {
+  const R = MARGIN_ROWS;
+  return (
+    <g>
+      <Ink d={`M${R.span} ${R.y} H${-R.span}`} p={between} w={10} c={C.ink} />
+      {between > 0.98 ? (
+        <g stroke={C.ink} strokeWidth={10} strokeLinecap="round" fill="none">
+          <path d={`M${R.span - 26} ${R.y - 20} L${R.span} ${R.y} L${R.span - 26} ${R.y + 20}`} />
+          <path d={`M${-R.span + 26} ${R.y - 20} L${-R.span} ${R.y} L${-R.span + 26} ${R.y + 20}`} />
+        </g>
+      ) : null}
+      <Write id="b3mn-a" x={R.nameX} y={R.y + 26} size={R.nameSize} p={adam} label="آدم" font="amiri" />
+      <Write id="b3mn-n" x={-R.nameX} y={R.y + 26} size={R.nameSize} p={nuh} label="نوح" font="amiri" />
+      <Write id="b3mn-s" x={0} y={R.y - 22} size={30} p={salam} label="عليهما السلام" font="amiri" />
+    </g>
+  );
+};
 
 // ─── c2-s14 / c2-s15: ورقة الحاشية (أثر ابن عباس بنص المراجعة العلمية، الدفعة ٥ البند ١١٢: بلا «ثم اختلفوا» في القول) ───
 const MarginNote = reverent((q) => {
@@ -217,7 +245,12 @@ const MarginNote = reverent((q) => {
   const tab = k.on(1, "عباس");
   // الدفعة ١٨ البند ٣٩٧: «وجاء في أثرٍ عن ابن عباس رضي الله عنهما أن بين نوح وآدم عليهما السلام عشرة قرون…» بلا «قال»: السطر المسطّر على «أثر»
   const line = k.draw(1, "أثر", 0.9);
-  const l1 = k.draw(1, "عشرة", 0.9), l2 = k.draw(1, "شريعة", 1.0);
+  // D285 (بطاقة جودة تجميع 002: شاشة واقفة ٣٤٣٫٠–٣٥٢٫٢ في c2-s15 تحت «البقرة ٢١٣ (جزء)» على اليسرى ٩٫٧٩ ث): بين لسان «ابن عباس»
+  // و«عشرة قرون» أربع ثوانٍ بلا حدث، و«عشرة قرون» بخط ٥٠ لا يقطع سكون مقياس البطاقة. الآن «بين» ← خط بسهمين على الورقة،
+  // و«نوح» و«وآدم» ← الاسمان مكتوبين على طرفيه (لا هيئة، D253)، و«عشرة» ← «عشرة قرون» أكبر وأسرع (MARGIN_ROWS)
+  const between = k.draw(1, "بين", 0.4);
+  const nuh = k.draw(1, "نوح", 0.45), adam = k.draw(1, "وآدم", 0.45), salam = k.draw(1, "عليهما", 0.6);
+  const l1 = k.draw(1, "عشرة", MARGIN_ROWS.tenD), l2 = k.draw(1, "شريعة", 1.0);
   const cam = k.cam(NEUTRAL, [
     [0, "شيء", { cx: 1300, cy: 420, s: 1.2 }, 1.0],
     [1, "وجاء", { cx: 1365, cy: 560, s: 1.15 }, 1.0],
@@ -232,8 +265,9 @@ const MarginNote = reverent((q) => {
       R={<g>{bg}<Write id="b3mn-q" x={1365} y={300} size={54} p={ask} label="على أي شيء؟" color={C.page} />
         <Sheet x={NOTE.x} y={NOTE.y} w={NOTE.w} h={NOTE.h} q={sheet} rot={-1.5}>
           <BlankLine x={0} y={-150} w={480} p={line} />
-          <Write id="b3mn-1" x={0} y={-60} size={50} p={l1} label="عشرة قرون" />
+          <Write id="b3mn-1" x={0} y={-60} size={MARGIN_ROWS.tenSize} p={l1} label="عشرة قرون" />
           <Write id="b3mn-2" x={0} y={40} size={50} p={l2} label="على شريعة من الحق" />
+          <NamesRow between={between} adam={adam} nuh={nuh} salam={salam} />
         </Sheet>
         <Tab x={NOTE.tabX} y={NOTE.y - NOTE.h / 2 - 4} q={tab} label="ابن عباس رضي الله عنهما" />
       </g>} />
@@ -259,8 +293,9 @@ const OneThenMany = reverent((q) => {
       R={<g>{bg}<Txt x={1365} y={300} size={44} q={one * (1 - 0.6 * split)} color={C.page} font="amiri">التوحيد</Txt>
         <g opacity={1 - away} transform={`translate(${500 * away} 0)`}>
           <Sheet x={NOTE.x} y={NOTE.y} w={NOTE.w} h={NOTE.h} q={1} rot={-1.5}>
-            <Txt x={0} y={-60} size={50} q={1} font="amiri">عشرة قرون</Txt>
+            <Txt x={0} y={-60} size={MARGIN_ROWS.tenSize} q={1} font="amiri">عشرة قرون</Txt>
             <Txt x={0} y={40} size={50} q={1} font="amiri">على شريعة من الحق</Txt>
+            <NamesRow between={1} adam={1} nuh={1} salam={1} />
           </Sheet>
           <Tab x={NOTE.tabX} y={NOTE.y - NOTE.h / 2 - 4} q={1} label="ابن عباس رضي الله عنهما" />
           <Tab x={NOTE.tabX} y={NOTE.y + NOTE.h / 2 - 80} q={athar} label="أثر موقوف عن ابن عباس رضي الله عنهما" color={C.ink} />
