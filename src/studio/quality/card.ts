@@ -64,7 +64,7 @@ const pauseItem = (id: string, label: string, need: string, r: PauseReport | und
 export const silenceItem = (m: FileMeasurements | null) =>
   pauseItem("long-silence", "لا سكوت أطول من ثانية", `لا سكوت فوق ${ar(SILENCE_MAX_SEC, 0)} ث`, m?.silence, "سكوت يُشعر المشاهد بأن الفيديو انتهى (طلب المالك ٢٤ نوفمبر)");
 export const frozenItem = (m: FileMeasurements | null) =>
-  pauseItem("frozen-screen", "لا شاشة واقفة أطول من ٣ ثوانٍ", `لا شاشة واقفة فوق ${ar(FREEZE_MAX_SEC, 0)} ث إلا بطاقة آية تحتها تلاوة`, m?.frozen, "صورة المشهد واقفة (وآية بلا تلاوة معتمدة لا تُعفى)");
+  pauseItem("frozen-screen", "لا شاشة واقفة أطول من ٣ ثوانٍ", `لا شاشة واقفة فوق ${ar(FREEZE_MAX_SEC, 0)} ث إلا بطاقة آية أو حديث، ومشهد فيه ذكر لله (D286)`, m?.frozen, "صورة المشهد واقفة");
 export const blankItem = (m: FileMeasurements | null) =>
   pauseItem("blank-frame", "لا إطار شبه فارغ أثناء الكلام", `لا إطار شبه فارغ فوق ${ar(BLANK_MAX_SEC, 0)} ث والراوي يتكلم`, m?.blank, "الراوي يتكلم والصفحة شبه فارغة (لا عنوان ولا رسم)");
 const later = (id: string, label: string, need: string, who: string): CardItem => ({ id, label, status: "later", need, reason: `يُبنى في ${who}؛ لا يمنع حتى يُبنى.` });

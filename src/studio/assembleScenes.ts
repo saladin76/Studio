@@ -63,6 +63,24 @@ export const leadingSilence = async (file: string): Promise<number> => {
   return m && Number(m[1]) < 0.05 ? Number(m[2]) : 0;
 };
 
+/** D286 (قرار المالك ١ ديسمبر): ثوانٍ من الهواء تبقى بعد آخر كلمة في الحلقة (بطاقة الجودة: لا سكوت فوق ثانية). */
+export const TAIL_AIR = 0.6;
+/** لا يُقص الذيل إلا إن زاد سكوته على هذا. */
+export const TAIL_TRIM_FROM = 0.9;
+/** كم يُقص من ذيل الحلقة المجمّعة، بمعرفة السكوت بعد آخر كلمة. */
+export const tailTrimFor = (silence: number) => (silence > TAIL_TRIM_FROM ? Math.round((silence - TAIL_AIR) * 1000) / 1000 : 0);
+/** السكوت حتى نهاية صوت الملف (-45 dB، ٠٫٣ ث على الأقل) بالثواني، و٠ إن انتهى بكلام. */
+export const trailingSilence = async (file: string, duration: number): Promise<number> => {
+  const from = Math.max(0, duration - 15);
+  const r = await exec("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(from), "-i", file, "-af", "silencedetect=n=-45dB:d=0.3", "-f", "null", "-"], { maxBuffer: 8 * 1024 * 1024 }).catch((e: { stderr?: string }) => ({ stderr: e.stderr ?? "" }));
+  const starts = [...String(r.stderr).matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Number(m[1]));
+  const ends = [...String(r.stderr).matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+  // سكوت يمتد إلى النهاية: بداية بلا نهاية بعدها (أو نهايته عند آخر الملف)
+  if (starts.length > ends.length) return Math.max(0, duration - from - starts[starts.length - 1]!);
+  const last = starts.length - 1;
+  return last >= 0 && from + ends[last]! >= duration - 0.05 ? Math.max(0, ends[last]! - starts[last]!) : 0;
+};
+
 /** KI-123: at most this many scene cuts are decoded together in one picture pass of the join. */
 export const JOIN_CHUNK_CUTS = 8;
 /** Consecutive [from, to) ranges covering every cut exactly once, each of at most `max` cuts, as even as possible. */
@@ -155,6 +173,9 @@ export const joinSceneCuts = async (episode: string, cuts: Cut[], tempVideo: str
   // KI-091 (D155): the episode starts speaking. «دفاتر الزمن 001» opened on 3.5 s of silence inside its first scene;
   // whatever its cause, the joined head is trimmed (picture and sound together) to HEAD_AIR before the first word.
   const head = list[0]?.narration?.trim() ? headTrimFor(await leadingSilence(cuts[0]!.file)) : 0;
+  // D286: ذيل الحلقة يُقص إلى TAIL_AIR بعد آخر كلمة (الصورة والصوت معًا)، فلا يُعاد رندر المشهد الأخير لسكوته
+  const lastCut = cuts[cuts.length - 1]!;
+  const tail = list[list.length - 1]?.narration?.trim() ? Math.min(tailTrimFor(await trailingSilence(lastCut.file, real[cuts.length - 1]!)), Math.max(0, total - head - 1)) : 0;
   const q = qualitySpec("preview");
   // KI-123: the join runs in bounded passes — the picture in chunks of at most JOIN_CHUNK_CUTS cuts, the sound in one pass
   // that never decodes a picture, and a light final pass over the chunks — never one graph over every scene: that graph
@@ -198,9 +219,10 @@ export const joinSceneCuts = async (episode: string, cuts: Cut[], tempVideo: str
     const g: string[] = parts.map((_, k) => `[${k}:v:0]settb=AVTB,fps=${fps},format=yuv420p,setsar=1[v${k}]`);
     g.push(...videoChain(parts.length, (k) => seams[chunks[k]![0] - 1]!.dissolveFrames, (k) => starts[chunks[k]![0]]!, fps));
     g.push(`[${parts.length}:a:0]anull[aout]`);
-    if (head > 0) {
+    if (head > 0 || tail > 0) {
       for (let k = 0; k < g.length; k++) g[k] = g[k]!.replace("[vout]", "[vjoin]").replace("[aout]", "[ajoin]");
-      g.push(`[vjoin]trim=start=${f6(head)},setpts=PTS-STARTPTS[vout]`, `[ajoin]atrim=start=${f6(head)},asetpts=PTS-STARTPTS[aout]`);
+      const end = f6(total - tail);
+      g.push(`[vjoin]trim=start=${f6(head)}:end=${end},setpts=PTS-STARTPTS[vout]`, `[ajoin]atrim=start=${f6(head)}:end=${end},asetpts=PTS-STARTPTS[aout]`);
     }
     await runJoinPass(script, g, [...parts, sound], [
       "-map", "[vout]", "-map", "[aout]",
@@ -217,8 +239,8 @@ export const joinSceneCuts = async (episode: string, cuts: Cut[], tempVideo: str
   const { normalizeProgramLoudness } = await import("./quality/normalize");
   const program = await normalizeProgramLoudness(tempVideo, q.audioBitrate);
   await verifyVideoEvidence(tempVideo, base.width, base.height);
-  const sceneSeconds = Object.fromEntries(cuts.map((c, i) => [c.sceneId, (i + 1 < cuts.length ? starts[i + 1]! - starts[i]! : real[i]!) - (i === 0 ? head : 0)]));
-  return { fps, sceneSeconds, headTrimmed: head, seams: seams.map((x, i) => ({ ...x, at: Math.round((starts[i + 1]! - head) * 1000) / 1000 })),
+  const sceneSeconds = Object.fromEntries(cuts.map((c, i) => [c.sceneId, (i + 1 < cuts.length ? starts[i + 1]! - starts[i]! : real[i]! - tail) - (i === 0 ? head : 0)]));
+  return { fps, sceneSeconds, headTrimmed: head, tailTrimmed: tail, seams: seams.map((x, i) => ({ ...x, at: Math.round((starts[i + 1]! - head) * 1000) / 1000 })),
     loudness: { target: loud.target, gain: loud.gain }, program };
 };
 

@@ -25,7 +25,7 @@ import { channelInfo } from "../src/channel/types";
 import { HorizonShot, type HorizonShotProps } from "../src/remotion/scenes/HorizonShot";
 import { CROW_FEATHER, HALTED_STAMP, OFFER_DROP, OFFER_SLIDE } from "../src/remotion/dafatir/bidayat/ep02";
 import { HEARTH_GLOW, MARGIN_ROWS, ONE_UMMA_WORD } from "../src/remotion/dafatir/bidayat/ep03";
-import { sceneSeconds } from "../src/plan/duration";
+import { tailTrimFor } from "../src/studio/assembleScenes";
 import type { Plan } from "../src/plan/types";
 
 const FPS = 30;
@@ -135,14 +135,13 @@ describe("D285: c2-s15 — «بين نوح وآدم» على ورقة الأثر
   });
 });
 
-describe("D285: c2-s39 — آخر الحلقة بلا سكوت فوق ثانية", () => {
-  it("مدة المشهد ٧٫٧ (بدل ٨٫٥ بذيل lib-compare)، فالسكوت بعد آخر كلمة أقل من ثانية", () => {
-    const s = sceneOf("c2-s39");
-    const words = [{ word: "التعليقات.", start: 5.976, end: 7.016 }];
-    const media = { voice: { "c2-s39": { file: "x.wav", hash: "x", text: s.narration.trim(), duration: 7.186, words } }, recitations: {} } as never;
-    const sec = sceneSeconds(s, media);
-    expect(sec).toBeCloseTo(7.7, 2); // owner-pin-ok: مدة المشهد التي يضعها هذا الإصلاح
-    // السكوت في التجميع بدأ ٠٫١٤ قبل نهاية آخر كلمة (عتبة −٤٥ dB)
-    expect(sec - (7.016 - 0.14)).toBeLessThan(1);
+describe("D286: سكوت آخر الحلقة يُقص في التجميع لا بإعادة رندر c2-s39 (قرار المالك ١ ديسمبر)", () => {
+  it("c2-s39 بمدته المعتمدة في الخطة (لا durationSec يدوي)، والتجميع يقص الذيل إلى ٠٫٦ ث بعد آخر كلمة", () => {
+    expect(sceneOf("c2-s39").durationSec).toBeUndefined();
+    // المقيس على ملف المشهد المعتمد: ١٫٧٠٩ ث سكوت في آخره، فيُقص ١٫١٠٩ ويبقى ٠٫٦
+    expect(tailTrimFor(1.709)).toBeCloseTo(1.109, 3); // owner-pin-ok: قيمة محسوبة من سكوت مقيس، لا محتوى المالك
+    expect(1.709 - tailTrimFor(1.709)).toBeLessThan(1);
+    // ما دون العتبة لا يُمس
+    expect(tailTrimFor(0.85)).toBe(0); // owner-pin-ok: عتبة القص
   });
 });
