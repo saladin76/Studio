@@ -329,8 +329,8 @@ const DEMO_BG: Record<EndChannel, string> = { balislam: "#E7DCCB", "dafatir-alza
 const DEMO_INK: Record<EndChannel, string> = { balislam: "#2E3A2A", "dafatir-alzaman": "#F3E9DA", "zubdat-alkutub": "#FFFFFF" };
 
 /** سطر صغير يسمّي العنصر في الدقيقة (للمالك وحده) */
-export const DemoLabel: React.FC<{ text: string; channel: EndChannel; dark?: boolean }> = ({ text, channel, dark }) => (
-  <div style={{ position: "absolute", right: 40, top: 30, padding: "8px 18px", borderRadius: 12, background: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.75)", color: dark ? "#FFFFFF" : DEMO_INK[channel],
+export const DemoLabel: React.FC<{ text: string; channel: EndChannel; dark?: boolean; bottom?: boolean }> = ({ text, channel, dark, bottom }) => (
+  <div style={{ position: "absolute", ...(bottom ? { left: 40, bottom: 40 } : { right: 40, top: 30 }), padding: "8px 18px", borderRadius: 12, background: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.75)", color: dark ? "#FFFFFF" : DEMO_INK[channel],
     fontFamily: fontFamilies.body, fontSize: 26, fontWeight: 600, ...RTL }}>{text}</div>
 );
 
@@ -355,7 +355,7 @@ export const DemoBackdrop: React.FC<{ channel: EndChannel }> = ({ channel }) => 
         <circle cx={960 + drift} cy={500} r={90} fill={B.gold} opacity={0.35} />
         <rect x={760} y={640} width={400} height={300} rx={20} fill={B.copper} opacity={0.18} />
       </svg>
-      <DemoLabel text="خلفية تمثيلية مكان مشهد من الحلقة · تجربة · بلا صوت · لا تُنشر" channel={channel} />
+      <DemoLabel text="خلفية تمثيلية مكان مشهد من الحلقة" channel={channel} bottom />
     </AbsoluteFill>
   );
   return (
@@ -363,7 +363,7 @@ export const DemoBackdrop: React.FC<{ channel: EndChannel }> = ({ channel }) => 
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
         <circle cx={1300 + drift} cy={480} r={90} fill={channel === "dafatir-alzaman" ? D.sun : Z.white} opacity={0.35} />
       </svg>
-      <DemoLabel text="خلفية تمثيلية مكان مشهد من الحلقة · تجربة · بلا صوت · لا تُنشر" channel={channel} dark />
+      <DemoLabel text="خلفية تمثيلية مكان مشهد من الحلقة" channel={channel} dark bottom />
     </AbsoluteFill>
   );
 };
