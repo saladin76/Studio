@@ -3,7 +3,7 @@
  * (مفاتيح «مقترح» حتى يعتمدها المالك بعد الدقيقة التجريبية)، والقص (البطاقة آخر كل شورت)، وبيانات النشر، وعبارات الختام.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   CLOSING_SEC, END_CHANNELS, END_CHANNEL_IDS, END_FINAL_SENTENCES, END_PICKS, END_SLOTS, REMINDER, SHORT_CARD_PROD_SEC, ctaIssues, endKey,
@@ -133,6 +133,13 @@ describe("D280: التكوين", () => {
     }
     expect(readFileSync(path.join(root, "brand/identity/approved.ts"), "utf8")).not.toMatch(/motifs: \["ruled"\]/);
     expect(readFileSync(path.join(root, "brand/themes/types.ts"), "utf8")).not.toContain('"ruled"');
+    // ١ ديسمبر (طلب المالك): ولا في سلاسل حلقاتها ولا خططها (series.json وplan*.json) — كانت باقية «ruled» من قبل D277
+    const eps = path.join(root, "channels/zubdat-alkutub/episodes");
+    for (const ep of readdirSync(eps, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) {
+      for (const f of readdirSync(path.join(eps, ep)).filter((x) => /^(series|plan.*)\.json$/.test(x))) {
+        expect(readFileSync(path.join(eps, ep, f), "utf8"), `${ep}/${f}`).not.toMatch(/"motif":\s*"ruled"/);
+      }
+    }
   });
   it("قطعة المشهد بلا نهايات (تُراجع في Master والنسخة العمودية)", () => {
     expect(cutPlans(planOf("balislam", 3, ENDINGS), ["c1-s2"]).plan.endings).toBeUndefined();
