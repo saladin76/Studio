@@ -1291,6 +1291,50 @@ program
   .action(async (opts: { share: string; tag: string; out: string; voice?: boolean; confirmCredits?: string }) => trialMinuteAction("dafatir-history-characters", opts));
 
 program
+  .command("worker-trial-endings-minute")
+  .description("D280: دقيقة نهايات القناة التجريبية على الويندوز (صامتة): مشاهد قليلة من حلقة القناة المرجعية بتذكير الاشتراك والعلامة المائية، ثم بطاقة الشورت مصغّرة، ثم الختام ٢٠ ث؛ لا تدخل الحزمة ولا السجل، والماك لا يرندر")
+  .requiredOption("--share <path>", "المجلد المشترك على الماك، مثل /Volumes/bal-share")
+  .requiredOption("--tag <tag>", "وسم التجربة، مثل endings-minute-balislam")
+  .requiredOption("--out <dir>", "مجلد التجربة على الماك (سجلها والدقيقة بعد الاستلام)")
+  .option("--dry-run", "يبني خطة الدقيقة ويفحصها ويطبع مدتها، ولا يرسل شيئًا")
+  .option("--episode <n>", "الحلقة المرجعية لمشاهد الخلفية (الافتراضي حلقة القناة في ستوري بورد النهايات؛ يجب أن تكون مرّت بالمحرر)")
+  .option("--backdrop", "خلفية تمثيلية بهوية القناة مكان مشاهد الحلقة (بلا مشاهد من حلقة قائمة)")
+  .option("--probe-pass", "تمريرة المشاهد وحدها (بلا نهايات ولا تسميات) ليفحصها مسبار ركن التذكير؛ تُستلم بـ worker-trial-collect")
+  .option("--probe <file>", "فيديو تمريرة المشاهد: يختار منه المسبار لحظة التذكير وركنه فلا يغطي نصًّا (إلزامي لدقيقة بمشاهد حلقة)")
+  .action(async (opts: { share: string; tag: string; out: string; dryRun?: boolean; episode?: string; backdrop?: boolean; probePass?: boolean; probe?: string }) => {
+    const { submitEndingsMinute } = await import("../render/worker/macJobs");
+    const r = await submitEndingsMinute(path.resolve(opts.share), { tag: opts.tag, outDir: path.resolve(opts.out), dryRun: opts.dryRun, episode: opts.episode, backdrop: opts.backdrop,
+      probePass: opts.probePass, probe: opts.probe ? path.resolve(opts.probe) : undefined, log: (m) => console.log(m) });
+    if (r.rec) console.log(`الدقيقة ${r.rec.tag}: ${r.rec.jobs.length} مهمة بالـcommit ${r.rec.commit.slice(0, 8)}. للقراءة: bal worker-trial-collect --share ${opts.share} --out ${opts.out}`);
+  });
+
+program
+  .command("endings")
+  .description("D280: نهايات القناة لحلقة «من الإنتاج الجاي» (بطاقة آخر الشورت، وختام ٢٠ ث لشاشة النهاية، وتذكير اشتراك صامت): بلا خيار تعرض الحالة؛ --enable يفعّلها (ويحل الختام محل شاشة النهاية القديمة)، --disable يلغيها. المنشورة لا تُمس، ولا رندر قبل اعتماد المالك لقوالبها")
+  .argument("<episode>", "رقم الحلقة")
+  .option("--enable", "فعّل نهايات القناة لهذه الحلقة")
+  .option("--disable", "ألغِ نهايات القناة لهذه الحلقة")
+  .option("--by <name>", "من فعّلها", "المالك")
+  .action(async (episode: string, opts: { enable?: boolean; disable?: boolean; by: string }) => {
+    if (opts.enable && opts.disable) throw new Error("--enable أو --disable، لا الاثنان.");
+    const { loadPlan } = await import("../plan/io");
+    const { endingsTemplateKeys } = await import("../plan/endings");
+    const { keyApproved, loadApprovals } = await import("../plan/templateApproval");
+    if (opts.enable || opts.disable) {
+      const { setEpisodeEndings } = await import("../plan/endingsStore");
+      const r = await setEpisodeEndings(episode, { enable: Boolean(opts.enable), by: opts.by });
+      console.log(!r.changed ? `لا تغيير: نهايات ${r.episode} ${r.enabled ? "مفعَّلة" : "غير مفعَّلة"} من قبل.`
+        : `${r.enabled ? "فُعّلت" : "أُلغيت"} نهايات القناة لـ${r.episode}${r.removedScene ? `، وحُذفت شاشة النهاية القديمة ${r.removedScene}` : ""}${r.movedCredit ? "، ونُقل «راجعها علميًا» إلى الختام" : ""}. تغيّرت الخطة: التجميع وMaster يُعادان.`);
+    }
+    const plan = await loadPlan(episode);
+    if (!plan) return;
+    const keys = endingsTemplateKeys(plan);
+    const a = loadApprovals();
+    console.log(plan.endings ? `النهايات مفعَّلة (${plan.endings.by}، ${plan.endings.enabledAt.slice(0, 10)}). القوالب: ${keys.map((k) => `${k} ${keyApproved(a, k, plan.channel) ? "معتمد" : "غير معتمد بعد (لا رندر)"}`).join("، ")}`
+      : "النهايات غير مفعَّلة لهذه الحلقة (تبقى كما كانت).");
+  });
+
+program
   .command("worker-trial-collect")
   .description("D232: نتائج التجربة وأوقاتها بعد التحقق (البصمة والصيغة والأبعاد والمدة والأثر)؛ ينسخ نسخ المراجعة 1080p وحدها")
   .requiredOption("--share <path>", "المجلد المشترك على الماك")
@@ -1328,7 +1372,8 @@ program
     const share = path.resolve(opts.share);
     const id = opts.job ?? (await S.findStillsDone(share, set));
     if (!id) throw new Error(`لا نتيجة منتهية للمجموعة ${set} بعد في done/ (bal worker-status --share ${opts.share}).`);
-    await S.collectStills(share, id, path.resolve(opts.out ?? path.join(storyboardsRoot(), def.folder)), { log: (m) => console.log(m) });
+    // D280: صور الإنتاج (العلامة المائية) في «للمراجعة/<المجلد>» لا تحت «ستوري-بورد»
+    await S.collectStills(share, id, path.resolve(opts.out ?? path.join(def.noManifest ? path.dirname(storyboardsRoot()) : storyboardsRoot(), def.folder)), { log: (m) => console.log(m) });
   });
 
 program

@@ -41,6 +41,8 @@ import { FL_STILLS, FeaturelessBoard } from "./dafatir/characters/FeaturelessBoa
 import { HC_STILLS, HistoryCharsBoard } from "./dafatir/historyChars/HistoryCharsBoard";
 import { FP_STILLS, FigureSheetBoard } from "./dafatir/figureSheet/FigureSheetBoard";
 import { END_STILLS, EndingsBoard } from "./endings/EndingsBoard";
+import { EndWatermark } from "./endings/production";
+import { END_CHANNEL_IDS, END_CHANNELS, MARK_SIZE } from "./endings/boards";
 
 import { VB_STILLS, VerticalNotebookBoard } from "./dafatir/vertical/VerticalNotebookBoard";
 
@@ -185,6 +187,8 @@ export const RemotionRoot: React.FC = () => (
     {FP_STILLS.map((s) => <Still key={s.id} id={s.id} component={FigureSheetBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* D276 (مقترح): «نهايات القنوات» — بطاقة الشورت وختام الحلقة وتذكير الاشتراك وزر العلامة المائية، صور للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
     {END_STILLS.map((s) => <Still key={s.id} id={s.id} component={EndingsBoard} {...s.size} defaultProps={s.props} />)}
+    {/* D280: زر العلامة المائية المعتمد لكل قناة (صورة إنتاج 150×150 شفافة، مهمة stills «endings-watermark-…») */}
+    {END_CHANNEL_IDS.map((ch) => <Still key={`wm-${ch}`} id={`storyboard-endings-watermark-${END_CHANNELS[ch].slug}`} component={EndWatermark} width={MARK_SIZE} height={MARK_SIZE} defaultProps={{ channel: ch }} />)}
     <Still id="thumbnail" component={Thumbnail} width={1280} height={720} defaultProps={{ themeId: "paper" as const, title: "لماذا نؤجّل ما نعرف أنه مهم؟", highlight: "نعرف أنه مهم", element: "hourglass-patience" }} />
     {/* نسخة المراجعة البصرية (الأمر 014): بملء الإطار، بلا صوت، ولا تُنشر */}
     <Composition id="review-014-landscape" component={ReviewReel014} durationInFrames={review014Frames()} fps={config.video.fps} {...sizes.landscape} defaultProps={{ orientation: "landscape" as const }} />

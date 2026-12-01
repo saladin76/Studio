@@ -121,7 +121,7 @@ describe("D248 scene gate", () => {
     expect(i).toMatchObject({ level: "error", sceneId: "c1-s1", early: true });
     const src = (f: string) => readFileSync(path.join(repo, f), "utf8");
     expect(src("src/render/episode.ts")).toMatch(/assertCharacterPolicy\(plan\);/);
-    expect(src("src/render/worker/macJobs.ts").match(/assertCharacterPolicy\(plan\);/g)?.length).toBe(3);
+    expect(src("src/render/worker/macJobs.ts").match(/assertCharacterPolicy\(plan\);/g)?.length).toBe(4); // + D280 دقيقة النهايات
   });
 });
 

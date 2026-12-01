@@ -78,7 +78,7 @@ export const SketchBoard: React.FC<SketchBoardProps> = (props) => {
   const paper = useTheme("paper");
   const pal = usePalette("paper");
   const chalk = board === "green";
-  const boardColor = chalk ? paper.colors.primary : paper.motif === "ruled" ? paper.colors.bg : paper.colors.surface;
+  const boardColor = chalk ? paper.colors.primary : paper.motif === "highlighter" ? paper.colors.bg : paper.colors.surface;
   const inkColor = chalk ? paper.colors.surface : paper.colors.ink;
   const accent = chalk ? paper.colors.highlight : paper.colors.primary;
   const elPal = inkPalette(pal, boardColor, inkColor, accent);
@@ -249,7 +249,8 @@ export const SketchBoard: React.FC<SketchBoardProps> = (props) => {
       durationInFrames={durationInFrames}
     >
       {/* إطار السبورة الخفيف */}
-      {paper.motif === "ruled" ? <BoardPaper motif="ruled" ink={inkColor} margin={paper.colors.secondary} dark={chalk} rtl={rtl} /> : <div style={{ position: "absolute", inset: portrait ? 28 : 22, border: `3px solid ${inkColor}`, borderRadius: 26, opacity: chalk ? 0.12 : 0.07 }} />}
+      {/* D280: «زبدة الكتب» (highlighter: بلا زخرفة خلفية): ورقة بيضاء صافية بلا سطور ولا إطار */}
+      {paper.motif === "highlighter" ? null : <div style={{ position: "absolute", inset: portrait ? 28 : 22, border: `3px solid ${inkColor}`, borderRadius: 26, opacity: chalk ? 0.12 : 0.07 }} />}
       {chalk ? <div style={{ position: "absolute", inset: 0, background: `radial-gradient(ellipse at 50% 40%, ${paper.colors.surface}14, transparent 70%)` }} /> : null}
 
       <div style={{ position: "absolute", inset: 0, ...camStyle }}>

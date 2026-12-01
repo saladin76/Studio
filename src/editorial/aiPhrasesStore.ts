@@ -5,11 +5,11 @@
  */
 import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { channelPaths } from "../channel";
 import { listScriptEpisodeDirs } from "../script/episodes";
 import { isTrialEpisode } from "../channel/trialEpisode";
-import { aiPhrasesInKit, aiPhrasesInScript, formatAiPhraseHit, type AiPhraseHit } from "./aiPhrases";
+import { aiPhrasesInKit, aiPhrasesInPlan, aiPhrasesInScript, formatAiPhraseHit, type AiPhraseHit } from "./aiPhrases";
 
 export type EpisodeAiPhrases = { channel: string; episode: string; folder: string; published: boolean; trial: boolean; hits: AiPhraseHit[] };
 
@@ -28,6 +28,9 @@ export const scriptAiPhrases = async (scriptPath: string, channel?: string): Pro
 export const scanEpisodeAiPhrases = async (epDir: string, channel: string): Promise<EpisodeAiPhrases> => {
   const folder = path.basename(epDir);
   const hits: AiPhraseHit[] = [...await scriptAiPhrases(path.join(epDir, "script.md"), channel)];
+  // D280: خطة بلا سكريبت (إعلان القناة 000-trailer): نص الراوي في plan.json نفسه
+  if (!existsSync(path.join(epDir, "script.md")) && existsSync(path.join(epDir, "plan.json")))
+    hits.push(...aiPhrasesInPlan(json(path.join(epDir, "plan.json")), { channel }));
   for (const name of ["publish.json", "publish.draft.json"]) {
     const f = path.join(epDir, name);
     if (!existsSync(f)) continue;
@@ -40,7 +43,9 @@ export const scanEpisodeAiPhrases = async (epDir: string, channel: string): Prom
 /** كل حلقات القناة الحالية (أو حلقة واحدة) */
 export const scanChannelAiPhrases = async (channel: string, episode?: string): Promise<EpisodeAiPhrases[]> => {
   const dir = channelPaths(channel).episodes;
-  const eps = (await listScriptEpisodeDirs(dir)).filter((e) => !episode || e.startsWith(`${episode}-`) || e === episode);
+  // D280: ومعها مجلدات الخطط بلا سكريبت (إعلان القناة) — كل نص يسمعه المشاهد
+  const planOnly = existsSync(dir) ? (await readdir(dir)).filter((d) => /^\d{3}-/.test(d) && !existsSync(path.join(dir, d, "script.md")) && existsSync(path.join(dir, d, "plan.json"))) : [];
+  const eps = [...new Set([...(await listScriptEpisodeDirs(dir)), ...planOnly])].sort().filter((e) => !episode || e.startsWith(`${episode}-`) || e === episode);
   if (episode && !eps.length) throw new Error(`الحلقة ${episode} غير موجودة في هذه القناة.`);
   const out: EpisodeAiPhrases[] = [];
   for (const e of eps) out.push(await scanEpisodeAiPhrases(path.join(dir, e), channel));

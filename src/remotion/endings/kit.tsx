@@ -46,8 +46,14 @@ export const Box: React.FC<{ x: number; y: number; w: number; h: number; childre
 export const CLOSING_TEXT: Record<EndVariant, { x: number; y: number; w: number; h: number; align: "center" | "flex-start" }> = {
   a: { x: 260, y: 110, w: 1400, h: 400, align: "center" },
   b: { x: 980, y: 140, w: 844, h: 800, align: "flex-start" },
-  c: { x: 260, y: 650, w: 1400, h: 330, align: "center" },
+  c: { x: 260, y: 706, w: 1400, h: 278, align: "center" },
 };
+
+/**
+ * D280: باب «بالإسلام» في الختام «ج»: قوس نصف دائرة (المركز على خط النابض) يحتوي مستطيل الحلقة التالية بهامش ٢٤ على الأقل
+ * (ملاحظة المالك: كان القوس يقطع جانبي المستطيل). x,y أعلى القوس، وw عرضه، وh من أعلاه إلى قاعدته.
+ */
+export const BAL_ARCH = { x: 432, y: 50, w: 880, h: 640 } as const;
 
 /** علامة + في دائرة */
 export const PlusBadge: React.FC<{ cx: number; cy: number; r: number; fill: string; ink: string; ring?: string }> = ({ cx, cy, r, fill, ink, ring }) => (

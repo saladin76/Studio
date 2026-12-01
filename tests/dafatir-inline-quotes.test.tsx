@@ -166,6 +166,6 @@ describe("بوابة D242: لا مشهد آية أو حديث صامت في «د
   it("قبل كل رندر وكل مهمة لجهاز الرندر", () => {
     const src = (f: string) => readFileSync(f, "utf8");
     expect(src("src/render/episode.ts")).toMatch(/assertTemplatesApproved\(plan\);\n\s*\/\/ D242[^\n]*\n\s*assertNoSilentQuoteScenes\(plan\);/);
-    expect(src("src/render/worker/macJobs.ts").match(/assertNoSilentQuoteScenes\(plan\);/g)).toHaveLength(3);
+    expect(src("src/render/worker/macJobs.ts").match(/assertNoSilentQuoteScenes\(plan\);/g)).toHaveLength(4); // + D280 دقيقة النهايات
   });
 });

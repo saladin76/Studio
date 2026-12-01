@@ -20,6 +20,7 @@ import { EPISODE_LINK_TOKEN, questionFrom, resolveEpisodeLink } from "./shortsLi
 import { chapterMarksText, sceneStartsFor, type ChapterMark } from "./chapters";
 import { isGenericTitle, repeatedSentences, truncation } from "./quality";
 import { withReviewerLine, type ReviewerCredit } from "./reviewer";
+import { relatedVideoLine } from "./endScreen";
 
 export type Platform = "youtube" | "youtubeShorts" | "instagram" | "facebook";
 
@@ -44,9 +45,13 @@ export type LongKit = {
   playlist?: string;
   /** «راجعها علميًا»: اسم المراجع، ولا يظهر في الوصف ولا في آخر الفيديو إلا بإذنه المكتوب لهذه الحلقة (src/package/reviewer.ts) */
   reviewer?: ReviewerCredit;
+  /** D280: إعداد شاشة النهاية للحلقة (عنصر الفيديو في المستطيل وزر الاشتراك في الدائرة؛ src/package/endScreen.ts) */
+  endScreen?: import("./endScreen").EndScreenSetup;
 };
 export type ShortKit = {
   chapter: number;
+  /** D280: «فيديو ذو صلة» للشورت في YouTube Studio: الحلقة كاملة؛ غيابه = رابط الحلقة (long.episodeUrl) */
+  relatedVideo?: string;
   youtube: { title: string; description: string; hashtags: string[] };
   instagram: { caption: string; hashtags: string[] };
   facebook: { caption: string; hashtags: string[] };
@@ -282,7 +287,7 @@ export const kitKeywords = (plan: Plan): string[] =>
   keywordsOf(`${plan.title} ${plan.title} ${plan.chapters.map((c) => `${c.title} ${c.scenes.map((s) => s.narration).join(" ")}`).join(" ")}`, [], 10);
 
 /** نسخة نصية للحزمة (تُضاف لملفات النشر). */
-export const kitToMarkdown = (kit: PublishKit, title: string, chapters = ""): string => {
+export const kitToMarkdown = (kit: PublishKit, title: string, chapters = "", extra: { endScreen?: string[] } = {}): string => {
   const b = (s: string) => ["```", s, "```"].join("\n");
   const L = kit.long;
   const out = [
@@ -303,6 +308,7 @@ export const kitToMarkdown = (kit: PublishKit, title: string, chapters = ""): st
     "### تعليق مثبّت",
     b(L.pinnedComment),
     "",
+    ...(extra.endScreen?.length ? ["### شاشة النهاية", ...extra.endScreen.map((x) => `- ${x}`), ""] : []),
     ...(L.thumbnails
       ? ["### الأغلفة الثلاثة (Test & Compare)", ...conceptOrder(L.thumbnails).map((c, i) => `${i + 1}. ${THUMB_KIND_LABEL[c.kind]}: ${c.text.trim() || "(بلا كلمات)"}${c.kind === "scene" && c.sceneId ? ` — لقطة من ${c.sceneId}` : ""}`)]
       : ["### نص الصورة المصغّرة", ...L.thumbnailTexts.map((t) => `- ${t}`)]),
@@ -317,6 +323,7 @@ export const kitToMarkdown = (kit: PublishKit, title: string, chapters = ""): st
       "",
       "### يوتيوب شورتس",
       `**العنوان:** ${s.youtube.title}`,
+      relatedVideoLine(s, L),
       b(resolveEpisodeLink(s.youtube.description, L.episodeUrl)),
       "",
       "### إنستجرام ريلز",

@@ -13,6 +13,7 @@ import type { EpisodeMedia } from "../../plan/media";
 import type { Plan, PlanScene } from "../../plan/types";
 import type { ShortSegment } from "../../plan/shorts";
 import type { CutSpec } from "./protocol";
+import { endingsLayout } from "../../plan/endings";
 
 export const VERTICAL_FPS = (config as { video: { fps: number } }).video.fps;
 
@@ -68,6 +69,17 @@ export const cutRangesFor = (spans: SceneSpan[], seg: Pick<ShortSegment, "sceneI
   for (let i = 1; i < ranges.length; i++)
     if (ranges[i]!.from < ranges[i - 1]!.to) throw new Error("أجزاء الشورت متداخلة أو بغير ترتيب الحلقة.");
   return ranges;
+};
+
+/**
+ * D280: مقاطع قص الشورت ومعها بطاقة نهاية الشورت إن فُعّلت نهايات الحلقة: البطاقة آخر النسخة العمودية (بعد آخر مشهد)،
+ * فتُضاف مقطعًا أخيرًا لكل شورت (بلا رندر جديد ولا صوت جديد). خطة بلا نهايات = المقاطع كما كانت حرفًا.
+ */
+export const cutRangesWithCard = (plan: Pick<Plan, "channel" | "endings" | "themeId">, spans: SceneSpan[], seg: Pick<ShortSegment, "sceneIds" | "parts">, fps = VERTICAL_FPS): CutSpec["ranges"] => {
+  const ranges = cutRangesFor(spans, seg);
+  const card = endingsLayout(plan, "portrait", undefined, fps, 0)?.tailFrames ?? 0;
+  const end = spans[spans.length - 1]?.end;
+  return card && end !== undefined ? [...ranges, { from: end, to: end + card }] : ranges;
 };
 
 export const cutSeconds = (ranges: CutSpec["ranges"], fps = VERTICAL_FPS) => Math.round((ranges.reduce((n, r) => n + r.to - r.from, 0) / fps) * 1000) / 1000;

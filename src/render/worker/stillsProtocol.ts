@@ -24,7 +24,7 @@ import { SAT_BOARDS, SAT_EPISODE, SAT_FOLDER, satFileName, satVariantName } from
 import { FL_BOARDS, FL_EPISODE, FL_FOLDER, flFileName, flVariantName } from "../../remotion/dafatir/characters/boards";
 import { HC_BOARDS, HC_EPISODE, HC_FOLDER, hcFileName, hcVariantName } from "../../remotion/dafatir/historyChars/boards";
 import { FP_BOARDS, FP_EPISODE, FP_FOLDER, fpFileName, fpVariantName } from "../../remotion/dafatir/figureSheet/boards";
-import { END_BOARDS, END_CHANNELS, END_CHANNEL_IDS, endElementSize, endFileName, endSetId, endVariantName, type EndElement } from "../../remotion/endings/boards";
+import { END_BOARDS, END_CHANNELS, END_CHANNEL_IDS, END_PICKS, END_VARIANT_AR, MARK_SIZE, endElementSize, endFileName, endSetId, endVariantName, type EndChannel, type EndElement } from "../../remotion/endings/boards";
 import { git, headCommit } from "./git";
 import { ensureQueue, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
 
@@ -40,6 +40,8 @@ export type StoryboardSet = {
    * storyboard.json بنماذج المجموعات الأخرى للمجلد نفسه بدل أن يمحوها، و«بانتظارك» لا يطلب فيه ستة مشاهد.
    */
   elements?: true;
+  /** D280: صور إنتاج (العلامة المائية) تُكتب بأسمائها وحدها، بلا storyboard.json (ليست ستوري بورد ينتظر اختيارًا) */
+  noManifest?: true;
   boards: { composition: string; file: string; arabicFile: string; scene: number; variant: string; title: string; motion: string; why: string }[];
 };
 
@@ -169,7 +171,24 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
   // D276 (مقترح): «نهايات القنوات» — ثلاث مجموعات لكل قناة بأبعاد عناصرها (الشورت 1080×1920، والإطار 1920×1080،
   // والعلامة المائية 150×150) في مجلد واحد للقناة
   ...endingSets(),
+  // D280: زر العلامة المائية المعتمد لكل قناة (النموذج الذي اختاره المالك من مشهد-4) صورة إنتاج 150×150 شفافة، إلى
+  // ~/Desktop/للمراجعة/علامة-مائية/<القناة>.png (تُرفع مرة في YouTube Studio ← التخصيص ← العلامة المائية)
+  ...watermarkSets(),
 };
+
+export function watermarkSetId(ch: EndChannel) { return `endings-watermark-${END_CHANNELS[ch].slug}`; }
+function watermarkSets(): Record<string, StoryboardSet> {
+  const out: Record<string, StoryboardSet> = {};
+  for (const ch of END_CHANNEL_IDS) {
+    const composition = `storyboard-${watermarkSetId(ch)}`;
+    out[watermarkSetId(ch)] = {
+      channel: ch, episode: END_CHANNELS[ch].episode, folder: "علامة-مائية", width: MARK_SIZE, height: MARK_SIZE, noManifest: true,
+      boards: [{ composition, file: `${watermarkSetId(ch)}.png`, arabicFile: `${ch}.png`, scene: 4, variant: `علامة-مائية-${END_VARIANT_AR[END_PICKS[ch].mark]}`,
+        title: `زر الاشتراك للعلامة المائية («${END_CHANNELS[ch].nameAr}»، النموذج ${END_VARIANT_AR[END_PICKS[ch].mark]})`, motion: "صورة ثابتة شفافة 150×150", why: "اختيار المالك (D280)" }],
+    };
+  }
+  return out;
+}
 
 function endingSets(): Record<string, StoryboardSet> {
   const out: Record<string, StoryboardSet> = {};
@@ -379,7 +398,9 @@ export const collectStills = async (share: string, id: string, outDir: string, o
   }
   const manifest = set.boards.filter((b) => job.stills.some((s) => s.composition === b.composition))
     .map((b) => ({ scene: b.scene, variant: b.variant, file: b.arabicFile, title: b.title, motion: b.motion, why: b.why }));
-  if (set.elements) {
+  if (set.noManifest) {
+    // D280: صورة إنتاج بلا بيان
+  } else if (set.elements) {
     // D276: نماذج المجموعات الأخرى للمجلد نفسه تبقى (ملفاتها من تلك المجموعات وحدها، والقديم غير المسجَّل يسقط)
     const siblings = new Set(Object.values(STORYBOARD_SETS).filter((x) => x !== set && x.folder === set.folder).flatMap((x) => x.boards.map((b) => b.arabicFile)));
     let previous: typeof manifest = [];
