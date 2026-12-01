@@ -178,13 +178,13 @@ describe("D281: قالب «zubdat-real-scenes» بنماذج المالك", () =
       const starts = rsCueStarts(RS_SHOTS.find((x) => x.id === s.props.shot)!.cues, words, []);
       expect(Object.values(starts).every((v) => v !== null && v >= 0)).toBe(true);
     }
-    // الدقيقة من 001: لا بطاقة حديث أبدًا، والسكون عند ذكر الله وحده (المشهدان ٢ و٥: «الله» آخرهما)
-    minute().forEach((s, i) => {
+    // الدقيقة من 001: لا بطاقة حديث أبدًا، والسكون عند ذكر الله وحده (نافذة لكل «الله» في النص)
+    minute().forEach((s) => {
       FRAMES = Math.round(s.durationSec! * 30);
       const words = sceneWords(s.narration, undefined, 30, FRAMES);
       expect(rsHadithRange(s.props.shot, words.map((x) => x.w), s.props.content), s.id).toBeNull();
       expect(render(s.narration, s.props.shot!, FRAMES - 1, false, s.props.content)).not.toContain("data-hadith-card");
-      expect(rsStillWindows(s.props.shot, s.narration, words, s.durationSec!, s.props.content).length, s.id).toBe([1, 4].includes(i) ? 1 : 0);
+      expect(rsStillWindows(s.props.shot, s.narration, words, s.durationSec!, s.props.content).length, s.id).toBe(words.filter((w) => /الله/.test(normalizeArabic(w.w))).length);
       const spans = intendedStillness({ ...rsMinutePlan(), chapters: [{ number: 1, title: "", scenes: [s] }] }, 0);
       expect(spans.some((x) => x.why === "حديث"), s.id).toBe(false);
     });
@@ -196,9 +196,9 @@ describe("D281: الدقيقة التجريبية من 001 (قرار المال�
     const sc = minute();
     const script = readFileSync(path.resolve(__dirname, "..", "channels/zubdat-alkutub/episodes", RS_MINUTE_001_FOLDER, "script.md"), "utf8");
     // ١أ، ٤ج، ٣ج، ٣ج، ٦أ، ٢أ (٥أ لا يقابله معنى في المشاهد الستة الأولى من 001)
-    expect(sc.map((s) => s.props.shot)).toEqual(["s1-a", "s4-c", "s3-c", "s3-c", "s6-a", "s2-a"]);
+    expect(sc.map((s) => s.props.shot)).toEqual(["s1-a", "s4-c", "s3-c", "s3-c", "s6-a", "s2-a"]); // owner-pin-ok: خريطة اللقطات في الكود (minute001.ts)
     expect(sc.map((s) => s.props.content)).toEqual(RS_MINUTE_001.map((x) => x.key));
-    expect(rsMinutePlan().episode).toBe("001");
+    expect(rsMinutePlan().episode).toBe("001"); // owner-pin-ok: قرار المالك ١ ديسمبر: الدقيقة من 001
     sc.forEach((s, i) => {
       expect(s.template).toBe(RS_TEMPLATE);
       expect(s.narration).toBe(ep001.chapters.flatMap((c) => c.scenes)[i]!.narration);
