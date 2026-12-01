@@ -251,8 +251,14 @@
           "line": 75,
           "props": {
             "shot": "lib-gloss",
+            "lead": "من أين جاءت هذه الأرقام؟",
+            "leadWord": "من",
+            "tafsir": "منها ما يُروى عن أهل الكتاب",
             "tafsirWord": "الأرقام",
-            "tafsirLabel": "نقله بعض المفسرين"
+            "tafsirLabel": "نقله بعض المفسرين",
+            "tafsirLabelWord": "ونقله",
+            "tafsirSource": "في كتب التفسير",
+            "tafsirSourceWord": "في"
           },
           "sfx": []
         },

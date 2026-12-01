@@ -135,7 +135,7 @@ export const libAnchors = (shot: string, p: Record<string, string | undefined>):
     case "lib-term":
       return [...leadAnchors(p), p.termWord || firstWord(p.term), ...f("subWord"), ...f("sourceWord"), ...f("noteWord")].filter(Boolean);
     case "lib-gloss":
-      return [...leadAnchors(p), ...f("matnWord"), ...f("tafsirWord"), ...f("noteWord"), ...f("refWord"), ...f("refSubWord")];
+      return [...leadAnchors(p), ...f("matnWord"), ...f("tafsirWord"), ...f("tafsirLabelWord"), ...f("tafsirSourceWord"), ...f("noteWord"), ...f("refWord"), ...f("refSubWord")];
     case "lib-compare":
       return [...leadAnchors(p), ...(p.title ? [p.titleWord || firstWord(p.title)] : []), ...f("aWord"), ...f("bWord"), ...f("joinWord"), ...f("verdictWord")];
     case "verse-tag":
@@ -444,6 +444,16 @@ const Term: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
  * أو نص مصدر غير قرآني قصير (matn) في إطار حبر بمصدره. الصفحة اليسرى للحاشية (tafsir) بلسانها الأحمر ومصدرها،
  * وتحتها تعليق القناة (note) بإطار متقطع وحبر خفيف. الكاميرا تتبع القراءة من الأصل إلى الحاشية إلى التعليق.
  */
+/**
+ * خط أساس سطر lead في lib-gloss: فوق الأصل (ref/matn) أعلى الصفحة اليمنى كما كان (D242)؛ وبلا أصل في وسط الصفحة اليمنى الفارغة،
+ * لأن أعلاها يقع بالكادر المقرَّب فوق مساحة المقياس (أعلى ١٢٪) كما في D273 (D282: 006 c1-s24).
+ */
+export const glossLeadY = (i: number, hasOrigin: boolean) => (hasOrigin ? 250 - i * 70 : 440 + i * 70);
+/**
+ * أعلى بطاقة الحاشية (عالم الدفتر): y ٢٣٠ وتحتها التعليق (note) كما كانت؛ وحين تكون الحاشية وحدها (بلا أصل ولا تعليق)
+ * تنزل إلى y ٣٣٠ فيقع لسانها الأحمر (٤٢ فوقها) داخل مساحة المقياس بالكادر المقرَّب (D282: 006 c1-s24؛ كان فوقها كما في D273).
+ */
+export const glossCardTop = (p: Record<string, string | undefined>) => (p.ref || p.matn || p.note ? 230 : 330);
 const Gloss: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const q = cues(tl, { keepTop: Boolean(p.head) });
   const mA = q.safe(q.at(p.matnWord, 0.4) - 0.05, 0.6);
@@ -457,6 +467,10 @@ const Gloss: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const oSub = p.refSubWord ? prog(t, rsA, rsA + 0.5, easeOut) : undefined;
   const leads = leadTimes(q, p, t);
   const card = prog(t, tA, tA + 0.6, easeOut);
+  // D282: لسان الحاشية ومصدرها عند كلمتيهما إن سُمّيتا (tafsirLabelWord/tafsirSourceWord)، كلمةً كلمة؛ وبلاهما كما كانا (مع البطاقة، والمصدر بعدها بقليل)
+  const lA = p.tafsir && p.tafsirLabelWord ? q.safe(q.at(p.tafsirLabelWord, tA + 1.2) - 0.05, 0.5) : tA;
+  const sA = p.tafsir && p.tafsirSourceWord ? q.safe(q.at(p.tafsirSourceWord, lA + 1.2) - 0.05, 0.5) : Infinity;
+  const tab = p.tafsirLabelWord ? prog(t, lA, lA + 0.4, easeOut) : 1;
   const note = prog(t, nA, nA + 0.6, easeOut);
   const cam = q.cam(t, { cx: 1365, cy: 500, s: 1.08 }, [
     ...(Number.isFinite(tA) ? [{ a: tA - 0.3, b: tA + 0.7, cx: 560, cy: 480, s: 1.1 }] : []),
@@ -466,7 +480,7 @@ const Gloss: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const R = (
     <g>
       <Head p={p} />
-      {leads.map((l, i) => <WriteIn key={i} id={`lgl${i}`} x={1365} y={250 - i * 70} size={54} p={l.p} label={l.text} color={C.inkSoft} />)}
+      {leads.map((l, i) => <WriteIn key={i} id={`lgl${i}`} x={1365} y={glossLeadY(i, Boolean(p.ref || p.matn))} size={54} p={l.p} label={l.text} color={C.inkSoft} />)}
       {p.ref ? <VerseRefPanel refText={p.ref} o={matn} oRef={oRef} oSub={oSub} /> : null}
       {!p.ref && p.matn ? <Ink d="M1690 300 H1040 V620 H1690 Z" w={3.5} p={matn} c={C.ink} /> : null}
     </g>
@@ -482,10 +496,16 @@ const Gloss: React.FC<ShotProps> = ({ t, tl, dur, exit, from, p }) => {
   const htmlL = (
     <>
       {p.tafsir ? (
-        <div style={{ position: "absolute", left: 250, top: 230, width: 620, minHeight: 300, padding: "54px 34px 60px", boxSizing: "border-box", background: "#FFFAF0", border: "3px solid rgba(74,46,31,0.6)", borderRadius: 8, boxShadow: "0 16px 32px rgba(43,30,20,0.25)", opacity: card, transform: `translate(${(1 - card) * -40}px, 0) rotate(${-1.2 + 1.2 * card}deg)`, direction: "rtl" }}>
-          <div style={{ position: "absolute", right: 24, top: -42, padding: "4px 18px 8px", background: C.ribbon, color: C.page, fontFamily: Tajawal, fontWeight: 700, fontSize: 28, borderRadius: "6px 6px 0 0" }}>{p.tafsirLabel ?? "حاشية"}</div>
+        <div style={{ position: "absolute", left: 250, top: glossCardTop(p), width: 620, minHeight: 300, padding: "54px 34px 60px", boxSizing: "border-box", background: "#FFFAF0", border: "3px solid rgba(74,46,31,0.6)", borderRadius: 8, boxShadow: "0 16px 32px rgba(43,30,20,0.25)", opacity: card, transform: `translate(${(1 - card) * -40}px, 0) rotate(${-1.2 + 1.2 * card}deg)`, direction: "rtl" }}>
+          <div style={{ position: "absolute", right: 24, top: -42, padding: "4px 18px 8px", background: C.ribbon, color: C.page, fontFamily: Tajawal, fontWeight: 700, fontSize: 28, borderRadius: "6px 6px 0 0", opacity: tab, transform: `translateY(${(1 - tab) * 14}px)` }}>
+            {p.tafsirLabelWord ? <Flow now={t} items={wordTimes(p.tafsirLabel ?? "حاشية", tl, lA + 0.05)} style={{ position: "relative" }} /> : p.tafsirLabel ?? "حاشية"}
+          </div>
           <Flow now={t} items={wordTimes(p.tafsir, tl, tA + 0.15)} style={{ position: "relative", fontFamily: Tajawal, fontWeight: 500, fontSize: 44, lineHeight: 1.45, color: C.inkText, textAlign: "right" }} />
-          <div style={{ position: "absolute", right: 34, bottom: 20, fontFamily: Tajawal, fontWeight: 500, fontSize: 26, color: C.inkSoft, opacity: prog(t, tA + 0.9, tA + 1.4) }}>{p.tafsirSource ?? ""}</div>
+          {p.tafsirSourceWord ? (
+            <Flow now={t} items={wordTimes(p.tafsirSource ?? "", tl, sA + 0.05)} style={{ left: "auto", right: 34, bottom: 20, fontFamily: Tajawal, fontWeight: 500, fontSize: 30, color: C.inkSoft }} />
+          ) : (
+            <div style={{ position: "absolute", right: 34, bottom: 20, fontFamily: Tajawal, fontWeight: 500, fontSize: 26, color: C.inkSoft, opacity: prog(t, tA + 0.9, tA + 1.4) }}>{p.tafsirSource ?? ""}</div>
+          )}
         </div>
       ) : null}
       {p.note ? (
