@@ -4,6 +4,7 @@ import { Icon } from "../ui/icons";
 import { Num, arDigits, episodeTitle } from "../ui/format";
 import { groupEpisodes } from "../tabs/seriesView";
 import { SyncBadge } from "../ui/SyncBadge";
+import { WorkerShareBadge } from "../ui/WorkerShareBadge";
 import { NotesBadge } from "../ui/NotesBadge";
 import { WorkSessionControl } from "../ui/WorkSessionControl";
 
@@ -70,6 +71,7 @@ export const TopBar: React.FC<Props> = (p) => {
       <div className="ms-me">
         <WorkSessionControl />
         <NotesBadge />
+        <WorkerShareBadge />
         <SyncBadge hasUnsaved={!!p.save && (p.save.unsaved || p.save.state !== "saved")} />
         {saveLabel ? <span className={`ms-save${p.save!.state === "error" ? " is-err" : saveLabel !== "محفوظ على جهازك" ? " is-dirty" : ""}`} role="status">{saveLabel}</span> : null}
         <button type="button" className="ms-ibtn" onClick={p.onToggleScheme} aria-pressed={p.scheme === "dark"}

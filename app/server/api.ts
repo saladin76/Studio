@@ -167,9 +167,11 @@ export const balApi = (): Plugin => ({
       .then((r) => { if (r.moved.length || r.skipped.length) console.log(`[studio] ${r.moved.length ? "legacy records archived" : "legacy records left in place"}: ${r.moved.length} moved, ${r.skipped.length} left.`); })
       .catch((e) => console.error("[studio] legacy migration:", (e as Error).message));
     // D244 البند ٥: نسخة يومية للسجل الموقّع لكل الحلقات على المجلد المشترك (backups/ledger/، آخر ٣٠)؛ تُفحص كل ساعة
-    if (!process.env.VITEST) void load("/src/studio/ledgerBackup.ts").then((m) => {
+    // D284: لا وصول إلى المجلد المشترك قبل فحصه في عملية منفصلة بمهلة ١٠ ث (shareReach)؛ المعلّق لا يوقف التشغيل
+    if (!process.env.VITEST) void Promise.all([load("/src/studio/ledgerBackup.ts"), load("/src/render/worker/shareReach.ts")]).then(([m, reach]) => {
       const share = process.env.BAL_SHARE || "/Volumes/bal-share";
-      const tick = () => m.dailyLedgerBackup(root, share).then((d: string | null) => { if (d) console.log(`[studio] ledger backup: ${d}`); }).catch(() => {});
+      const tick = () => reach.shareConnected(share).then((ok: boolean) => ok ? m.dailyLedgerBackup(root, share) : null)
+        .then((d: string | null) => { if (d) console.log(`[studio] ledger backup: ${d}`); }).catch(() => {});
       void tick();
       setInterval(tick, 60 * 60 * 1000).unref?.();
     }).catch((e) => console.error("[studio] ledger backup:", (e as Error).message));
@@ -213,7 +215,8 @@ export const balApi = (): Plugin => ({
             },
           });
         }
-        const st = await progress.sceneWorkerStatus(scriptPath, { share });
+        const { shareReach } = await load("/src/render/worker/shareReach.ts");
+        const st = await progress.sceneWorkerStatus(scriptPath, { share, reach: (await shareReach(share)).state });
         if (st.needsImport && Date.now() - (sceneImportFailed.get(key) ?? 0) >= SCENE_IMPORT_RETRY_MS) {
           sceneWorkerImporting.add(key);
           try {
@@ -229,6 +232,32 @@ export const balApi = (): Plugin => ({
       });
     });
     sceneWorker.start();
+    // D284: المجلد المشترك يُفحص في الخلفية (عملية منفصلة بمهلة ١٠ ث) فلا يوقف التشغيل ولا الخادم إن علِق، و«خطة الطابور»
+    // المحفوظة على الماك (out/worker-studio/queue-plan.json) يُرسل منها كل دقيقة ما تحقق شرطه بالأوامر القائمة وكل بواباتها.
+    if (!process.env.VITEST) void Promise.all([load("/src/render/worker/shareReach.ts"), load("/src/render/worker/queuePlan.ts"), load("/src/studio/sceneToWorker.ts")])
+      .then(([reach, plan, toWorker]) => {
+        const share: string = toWorker.studioSharePath();
+        reach.startShareMonitor(share);
+        let planBusy = false;
+        const planTick = async () => {
+          if (planBusy) return;
+          planBusy = true;
+          try { await plan.runQueuePlan({ share, log: (m: string) => console.log(`[studio] ${m}`) }); }
+          catch (e) { console.warn(`[studio] queue plan: ${(e as Error).message}`); }
+          finally { planBusy = false; }
+        };
+        setInterval(() => void planTick(), plan.QUEUE_PLAN_TICK_MS).unref?.();
+      })
+      .catch((e) => console.error("[studio] share monitor / queue plan:", (e as Error).message));
+    // D284: scripts/studio.mjs asks the studio on the port who it is when lsof does not answer (a hung share), so an older
+    // studio of this folder is still closed without lsof. Loopback only; the pid and this folder, nothing else.
+    server.middlewares.use((req, res, next) => {
+      if (req.url !== "/__bal/instance") return next();
+      const ra = req.socket?.remoteAddress ?? "";
+      if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ra)) { res.statusCode = 403; return res.end(); }
+      res.setHeader("content-type", "application/json; charset=utf-8");
+      res.end(JSON.stringify({ pid: process.pid, root }));
+    });
     server.middlewares.use(async (req, res, next) => {
       // Anti-framing on API responses too (H1); the HTML/assets get it from studioSecurityHeaders().
       applyStudioSecurityHeaders(res);
@@ -518,8 +547,10 @@ export const balApi = (): Plugin => ({
             if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
             const progress = await load("/src/studio/sceneWorkerProgress.ts");
             const toWorker = await load("/src/studio/sceneToWorker.ts");
+            const { shareReach } = await load("/src/render/worker/shareReach.ts");
+            const share: string = toWorker.studioSharePath();
             const st = await progress.sceneWorkerStatus(scriptPath, {
-              share: toWorker.studioSharePath(), sync: contentSync.state, importing: sceneWorkerImporting.has(`${ch}/${ep}`),
+              share, sync: contentSync.state, importing: sceneWorkerImporting.has(`${ch}/${ep}`), reach: (await shareReach(share)).state,
             });
             if (st.inFlight || st.needsImport) sceneWorker.watch(ch, ep);
             return send(res, 200, st);

@@ -76,6 +76,7 @@ exports[`server route inventory (work ٨) > the route conditions of app/server a
   "parts[0] === "voice-sample"",
   "parts[0] === "weekly" & parts.length === 1 & req.method === "GET"",
   "parts[0] === "weekly" & parts[1] === "build" & req.method === "POST"",
+  "parts[0] === "worker-share" & parts.length === 1 & req.method === "GET"",
   "parts[1]",
   "parts[1]",
   "parts[1]",

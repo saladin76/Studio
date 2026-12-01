@@ -311,6 +311,8 @@ export type SceneWorkerRead = {
   worker: { mounted: boolean; online: boolean; busy: boolean; job?: string; at?: string };
   inFlight: boolean; needsImport: boolean;
 };
+/** GET /api/worker-share (D284; src/render/worker/shareReach.ts): the shared folder of the render worker, probed with a 10 s limit */
+export type WorkerShareRead = { relevant: boolean; state: "connected" | "not-mounted" | "hung"; at?: string; message: string; label?: string };
 /** GET /api/episodes/:id/shorts */
 export type ShortsRead = { saved: PlanShort[] | null; suggested: PlanShort[]; scenes: ShortsScene[]; divisions: number; titleMax: number };
 
@@ -540,6 +542,8 @@ export const api = {
   applyUpdate: () => call<{ ok: boolean; message: string; reinstalled?: boolean; restart?: boolean; conflicts?: UpdateConflict[] }>("/api/update", { method: "POST", json: {} }),
   /** D101: حالة «كل الأماكن نسخة واحدة» (الحفظ الآلي في main واستقبال التحديثات) */
   syncStatus: () => call<SyncStatus>("/api/sync"),
+  /** D284: «الويندوز مش متصل» (read only) */
+  workerShare: () => call<WorkerShareRead>("/api/worker-share"),
   /** D112: a page error, written to .studio/errors.jsonl on this device (app/server/errors.ts) */
   reportError: (b: { kind: "render" | "window" | "rejection"; message: string; stack?: string; componentStack?: string; label?: string;
     route?: string; channel?: string; episode?: string; sceneId?: string }) => call<{ id: string; message: string }>("/api/errors", { method: "POST", json: b }),
