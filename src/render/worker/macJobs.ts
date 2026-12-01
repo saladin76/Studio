@@ -499,8 +499,11 @@ export const submitEndingsMinute = async (share: string, o: { tag: string; outDi
     if (!o.probe) throw new Error("الدقيقة بمشاهد حلقة: أرسل تمريرة المشاهد أولًا (--probe-pass)، ثم أعد الأمر مع --probe <ملفها>.");
     const { reminderSlotInVideo } = await import("../reminderProbe");
     const body = secondsOf({ ...base0, endings: undefined }, emptyMedia);
+    // ولا فوق سكون مقصود (ذكر الله، آية، دعاء) كما في الحلقة (توقير، القاعدة الثالثة)
+    const { intendedStillness } = await import("../stillnessSpans");
+    const quiet = intendedStillness({ ...base0, endings: undefined }, 0, emptyMedia);
     const candidates: number[] = [];
-    for (let t = 3; t + 3 <= body - 0.5; t += 0.5) candidates.push(t);
+    for (let t = 3; t + 3 <= body - 0.5; t += 0.5) if (!quiet.some((q) => q.from < t + 3.5 && t - 0.5 < q.to)) candidates.push(t);
     const slot = await reminderSlotInVideo(o.probe, channel, candidates);
     log(slot ? `مسبار الركن: التذكير عند ${slot.atSec} ث في الركن ${slot.corner === "top-left" ? "الأعلى الأيسر" : "الأعلى الأيمن"}` : "مسبار الركن: لا ركن خالٍ من النص؛ بلا تذكير");
     plan = endingsMinutePlan(full, { reminder: slot });
