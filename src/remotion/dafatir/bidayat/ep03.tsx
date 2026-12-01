@@ -15,6 +15,7 @@ import {
 const HY = 600;
 /** مواضع المواقد على خط الأفق (من اليمين: الأقدم) */
 const HX = [1620, 1460, 1300, 1150, 1010, 860, 720, 580, 440, 290];
+const HX_MIN = Math.min(...HX), HX_MAX = Math.max(...HX);
 const COLD = "#6E7FA0";
 
 /** ليل الدفتر: الورق بظل أزرق داكن، وأفق منخفض، ونجوم قليلة ثابتة */
@@ -182,6 +183,8 @@ const HearthsSpread = reverent((q) => {
 // ─── c2-s11: أمة واحدة ───
 /** D285: «أمة واحدة» على اليسرى (الحجم ومدة الكتابة بالثواني) */
 export const ONE_UMMA_WORD = { size: 84, d: 0.7 } as const;
+/** D289: موجة الوهج على المواقد (الفاصل بالثواني وتكبير الموقد) واتصالها شريطًا واحدًا على «أمة» في c2-s11 */
+export const ONE_UMMA_JOIN = { step: 0.18, pulse: 0.35 } as const;
 const OneUmma = reverent((q) => {
   const k = cueKit(q, ["أمرهم"]);
   const { t } = k;
@@ -191,11 +194,16 @@ const OneUmma = reverent((q) => {
   const warm = k.on(0, "الناس", 0.5);
   const arc = k.draw(0, "أمة", 1.4);
   const word = k.draw(0, "أمة", ONE_UMMA_WORD.d);
+  // D289 (رندر الويندوز ١ ديسمبر بعد D285: c2-s11 ‏٢٩٪ وشاشة واقفة ٢٫٨–٦٫٠ ث تحت «النساء ١»، والكاميرا مقفلة D217):
+  // «كانوا في أول أمرهم» ← وهج يمر على المواقد واحدًا بعد واحد (الناس معًا من أول أمرهم)؛ «أمة واحدة» ← تتصل الأوهاج في شريط دافئ واحد
+  const wave = (i: number) => { const a = k.at("كانوا") + i * ONE_UMMA_JOIN.step; return t < a ? 0 : t < a + 0.35 ? (t - a) / 0.35 : t < a + 0.7 ? 1 - (t - a - 0.35) / 0.35 : 0; };
+  const join = prog(t, k.at("أمة") - 0.05, k.at("أمة") + 0.6);
   const cam = k.cam(NEUTRAL, [[0, "أول", { cx: 1500, cy: 560, s: 1.3 }, 1.0], [0, "أمة", NEUTRAL, 1.2]]);
   const both = (
     <g>
       <Night />
-      {HX.map((x, i) => <Hearth key={i} x={x} q={1} t={t} tone={warm > 0.5 ? C.gold : C.ember} s={1 + 0.1 * warm} glow={warm} />)}
+      {join > 0 ? <rect x={mix((HX_MIN + HX_MAX) / 2, HX_MIN - 70, join)} y={HY - 70} width={mix(0, HX_MAX - HX_MIN + 140, join)} height={110} rx={55} fill={C.gold} opacity={0.38 * join} /> : null}
+      {HX.map((x, i) => <Hearth key={i} x={x} q={1} t={t} tone={warm > 0.5 ? C.gold : C.ember} s={1 + 0.1 * warm + ONE_UMMA_JOIN.pulse * wave(i)} glow={Math.min(1.6, warm + wave(i))} />)}
       <Arc p={arc} />
     </g>
   );

@@ -430,7 +430,7 @@
             "carrySide": "r",
             "carrySeconds": "6.53",
             "carryAuto": "1",
-            "drawRev": "D285"
+            "drawRev": "D289"
           },
           "sfx": [],
           "tone": "calm",
@@ -623,7 +623,7 @@
             "carryRef": "4:1",
             "carryFrom": "c2-s10",
             "carrySeconds": "6.13",
-            "drawRev": "D285"
+            "drawRev": "D289"
           },
           "sfx": []
         },
