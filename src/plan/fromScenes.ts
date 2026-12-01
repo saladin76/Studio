@@ -440,6 +440,10 @@ export const planFromScenes = (input: FromScenesInput): { plan: Plan; report: Fr
   if (input.owner) {
     const own = new Map(input.owner.chapters.flatMap((c) => c.scenes).map((s) => [s.id, ownerQuoteProps(s.props)]));
     for (const s of scenes) Object.assign(s.props, own.get(s.id) ?? {});
+    // D285: المدة اليدوية لمشهد بعينه (durationSec، KI-068: قيمة المالك تُحترم) تبقى عند إعادة البناء — 002 c2-s39 ‏٧٫٧ ث
+    // (آخر الحلقة بلا سكوت فوق ثانية بعد آخر كلمة، بدل ذيل lib-compare)؛ لا تُشتق من scenes.md فلا يمحوها الأمر
+    const dur = new Map(input.owner.chapters.flatMap((c) => c.scenes).filter((s) => (s.durationSec ?? 0) > 0).map((s) => [s.id, s.durationSec!]));
+    for (const s of scenes) if (dur.has(s.id)) s.durationSec = dur.get(s.id);
   }
   const inline = attachWithCarries(scenes, input.media, base.channel, input.quran);
   scenes.splice(0, scenes.length, ...inline.scenes);
