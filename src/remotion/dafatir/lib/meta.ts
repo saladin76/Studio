@@ -54,7 +54,7 @@ export const LIB_UI: Record<string, { fields: string[]; library: true }> = {
   "verse-tag": { fields: ["ref", "tagWord", "lead", "leadWord"], library: true },
   pending: { fields: ["idea", "batch"], library: true },
   "lib-term": { fields: ["lead", "leadWord", "term", "termWord", "sub", "subWord", "kind", "source", "sourceWord", "note", "noteWord"], library: true },
-  "lib-gloss": { fields: ["lead", "leadWord", "ref", "refWord", "refSubWord", "matn", "matnWord", "matnLabel", "matnSource", "tafsir", "tafsirWord", "tafsirLabel", "tafsirSource", "note", "noteWord"], library: true },
+  "lib-gloss": { fields: ["lead", "leadWord", "ref", "refWord", "refSubWord", "matn", "matnWord", "matnLabel", "matnSource", "tafsir", "tafsirWord", "tafsirLabel", "tafsirLabelWord", "tafsirSource", "tafsirSourceWord", "note", "noteWord"], library: true },
   "lib-compare": { fields: ["lead", "leadWord", "title", "titleWord", "aLabel", "aText", "aWord", "bLabel", "bText", "bWord", "verdict", "joinWord", "verdictText", "verdictWord"], library: true },
   "lib-timeline": { fields: ["items", "title", "titleWord"], library: true },
   "lib-evidence": { fields: ["items", "limit", "limitWord"], library: true },

@@ -358,17 +358,22 @@ export const submitVerticalTrialScenes = async (ep: string, share: string, o: { 
  * سجلها في outDir وحده (`worker-trial-collect --out` نفسه). البوابات كلها قبل الإرسال: المحرر (D234)، واعتماد القوالب
  * (D228: القالب ولقطاته «معتمد من المالك»)، والآيات الصامتة، والشخصيات؛ ويعيد العامل فحصها في قلب الرندر.
  */
-export const submitHistoryMinute = async (share: string, o: { tag: string; outDir: string; log?: (m: string) => void;
-  /** D271: بصوت الراوي المولَّد للتجربة وحدها (مجلد التجربة voice/، historyMinuteVoice.ts)، لا صوت الحلقة */ voice?: boolean }) => {
+export const submitHistoryMinute = (share: string, o: { tag: string; outDir: string; log?: (m: string) => void;
+  /** D271: بصوت الراوي المولَّد للتجربة وحدها (مجلد التجربة voice/، historyMinuteVoice.ts)، لا صوت الحلقة */ voice?: boolean }) =>
+  submitTrialMinute(share, { ...o, template: "dafatir-history-characters" });
+
+/**
+ * D281: الدقيقة التجريبية لأي قالب له مواصفة في trialMinutes.ts («التاريخ بالشخصيات» من 024، و«مشاهد حقيقية وحركة» من 002)،
+ * بالبوابات نفسها كلها قبل الإرسال، ومهمة «trial» واحدة 1080p أفقية لا تدخل الحزمة ولا السجل الموقّع.
+ */
+export const submitTrialMinute = async (share: string, o: { template: string; tag: string; outDir: string; log?: (m: string) => void; voice?: boolean }) => {
   const log = o.log ?? (() => {});
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(o.tag) || o.tag.length > 40) throw new Error("وسم التجربة: حروف لاتينية صغيرة وأرقام وشرطات.");
-  const { minutePlan } = await import("../../remotion/dafatir/historyChars/shots");
-  const { HC_EPISODE } = await import("../../remotion/dafatir/historyChars/boards");
-  if (loadChannel().id !== "dafatir-alzaman") throw new Error("الدقيقة التجريبية لـ«دفاتر الزمن»: npx bal -c dafatir-alzaman …");
-  const ep = HC_EPISODE.slice(0, 3);
+  const spec = (await import("./trialMinutes")).trialMinuteSpec(o.template, loadChannel().id);
+  const ep = spec.episode;
   const scriptPath = await resolveScriptPath(ep);
   await assertEditorPassed(scriptPath);
-  let plan = minutePlan();
+  let plan = await spec.plan();
   // D271: الدقيقة المصوَّتة: المدة والكلمات من صوت التجربة نفسه (لا من صوت الحلقة، ولا يُكتب شيء في مجلدها)
   const voiced = o.voice ? await (await import("./historyMinuteVoice")).composeMinuteVoice(plan, o.outDir) : null;
   if (voiced) plan = voiced.plan;
