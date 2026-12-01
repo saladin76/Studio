@@ -42,5 +42,5 @@ export type Theme = {
     outfit?: "robe" | "modern";
   };
   /** زخرفة الخلفية؛ لكل قناة زخارفها (brand/identity/approved.ts ← motifs)؛ «none» للقناة الجديدة قبل اعتماد هويتها */
-  motif: "ink-lines" | "house-circles" | "stars" | "arches" | "girih" | "horizon" | "ruled" | "none";
+  motif: "ink-lines" | "house-circles" | "stars" | "arches" | "girih" | "horizon" | "highlighter" | "none";
 };

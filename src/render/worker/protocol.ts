@@ -344,6 +344,8 @@ export type RenderSpec = {
   x264Preset?: TrialX264Preset;
   bundleCache?: boolean;
   chunkFrames?: number;
+  /** D280: موضع تذكير الاشتراك وركنه من مسبار الركن على الماك (Master والتجربة وحدهما) */
+  endingsReminder?: { atSec: number; corner: "top-left" | "top-right" };
 };
 export const TRIAL_X264_PRESETS = ["medium", "slow"] as const;
 export type TrialX264Preset = (typeof TRIAL_X264_PRESETS)[number];
@@ -439,7 +441,7 @@ export const validateJobV2 = (raw: unknown): WorkerJobV2 => {
   if (kind !== "cut" && r.cut !== undefined) fail("القص للنوع cut وحده.");
   if (RENDER_KINDS.includes(kind)) {
     if (r.join !== undefined) fail("الوصل لأنواع الوصل وحدها.");
-    const s = exactKeys(r.render, ["orientation", "quality", "scope", "scenePreview", "timingMode", "shortTitle", "draftMarks", "concurrency", "review1080", "x264Preset", "bundleCache", "chunkFrames"],
+    const s = exactKeys(r.render, ["orientation", "quality", "scope", "scenePreview", "timingMode", "shortTitle", "draftMarks", "concurrency", "review1080", "x264Preset", "bundleCache", "chunkFrames", "endingsReminder"],
       ["orientation", "quality", "scope", "scenePreview", "timingMode"], "مواصفات الرندر");
     if (s.orientation !== "landscape" && s.orientation !== "portrait") fail("الاتجاه غير صالح.");
     if (s.quality !== "preview" && s.quality !== "master" && s.quality !== "vertical") fail("الجودة غير صالحة.");
@@ -462,6 +464,12 @@ export const validateJobV2 = (raw: unknown): WorkerJobV2 => {
     if (s.x264Preset !== undefined && (r.purpose !== "trial" || kind !== "master" || !TRIAL_X264_PRESETS.includes(s.x264Preset as TrialX264Preset)))
       fail("إعداد x264 لـMaster التجارب وحده (medium أو slow).");
     if (s.bundleCache !== undefined && (r.purpose !== "trial" || s.bundleCache !== true)) fail("إعادة استعمال الحزمة للتجارب وحدها.");
+    if (s.endingsReminder !== undefined) {
+      const e = exactKeys(s.endingsReminder, ["atSec", "corner"], ["atSec", "corner"], "موضع التذكير") as { atSec: unknown; corner: unknown };
+      if (kind !== "master" && kind !== "trial") fail("موضع التذكير لـMaster والتجربة وحدهما.");
+      if (typeof e.atSec !== "number" || !Number.isFinite(e.atSec) || e.atSec < 0 || e.atSec > 4 * 3600) fail("لحظة التذكير غير صالحة.");
+      if (e.corner !== "top-left" && e.corner !== "top-right") fail("ركن التذكير غير صالح.");
+    }
     if (s.chunkFrames !== undefined && (r.purpose !== "trial" || kind !== "master" || !Number.isInteger(s.chunkFrames)
       || (s.chunkFrames as number) < CHUNK_FRAMES_MIN || (s.chunkFrames as number) > CHUNK_FRAMES_MAX))
       fail(`قطع Master لـMaster التجارب وحده (${CHUNK_FRAMES_MIN}…${CHUNK_FRAMES_MAX} إطارًا).`);

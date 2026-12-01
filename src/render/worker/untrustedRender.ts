@@ -212,6 +212,7 @@ export const renderWorkerJobV2 = async (share: string, raw: WorkerJobV2, log: (l
         // قطعة المشهد: الخطة نفسها مقصوصة على مشهدها (cutPlans على الماك)؛ وغيرها مقطع من الخطة
         ...("sceneIds" in scope && job.kind !== "scene" ? { segment: { sceneIds: scope.sceneIds } } : {}),
         ...(r.shortTitle ? { shortTitle: r.shortTitle } : {}),
+        ...(r.endingsReminder ? { endingsReminder: r.endingsReminder } : {}),
         ...(r.scenePreview ? { scenePreview: true } : {}),
         ...(r.draftMarks ? { draftMarks: r.draftMarks } : {}),
         ...(r.concurrency ? { concurrency: r.concurrency } : {}),

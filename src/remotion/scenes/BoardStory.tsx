@@ -60,7 +60,7 @@ export const BoardStory: React.FC<BoardStoryProps> = (props) => {
   const paper = useTheme("paper");
   const pal = usePalette("paper");
   const chalk = board === "green";
-  const boardColor = chalk ? paper.colors.primary : paper.motif === "ruled" ? paper.colors.bg : paper.colors.surface;
+  const boardColor = chalk ? paper.colors.primary : paper.motif === "highlighter" ? paper.colors.bg : paper.colors.surface;
   const inkColor = chalk ? paper.colors.surface : paper.colors.ink;
   const accent = chalk ? paper.colors.highlight : paper.colors.primary;
   /** الفسفوري للفكرة فقط: الكلمة المحورية لكل جملة لحظة نطقها */

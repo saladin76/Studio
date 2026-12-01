@@ -16,9 +16,9 @@ import { useBrandFonts } from "../useBrandFonts";
 import { ReviewerCreditLine } from "../scenes/ReviewerCredit";
 import type { ThemeId } from "../../../brand/themes/types";
 import {
-  END_FINAL_SENTENCES, END_PICKS, END_SLOTS, SUBSCRIBE_WORD, onScreen, type EndChannel, type EndVariant,
+  END_FINAL_SENTENCES, END_PICKS, END_SLOTS, SUBSCRIBE_WORD, onScreen, type EndChannel, type EndVariant, type ReminderCorner,
 } from "./boards";
-import { CLOSING_TEXT, RTL, ShortSafe, archPath } from "./kit";
+import { BAL_ARCH, CLOSING_TEXT, RTL, ShortSafe, archPath } from "./kit";
 import { Mark as BalislamMark } from "./Balislam";
 import { Mark as DafatirMark } from "./Dafatir";
 import { Mark as ZubdatMark } from "./Zubdat";
@@ -109,14 +109,16 @@ const BalClosing: React.FC<{ credit?: string; themeId: ThemeId }> = ({ credit, t
   const t = CLOSING_TEXT.c;
   const line = onScreen(END_FINAL_SENTENCES.balislam.closing);
   const glow = interpolate(f, [20, Math.max(21, durationInFrames - 30)], [0.12, 0.5], clamp);
-  // ستة مصابيح صغيرة على القوس تضيء واحدًا بعد واحد (الباب «يضيء»)، كل ثانية ونصف
-  const lamps = Array.from({ length: 7 }, (_, i) => { const a = Math.PI * (1 - i / 6); return [872 + 402 * Math.cos(a), 462 - 402 * Math.sin(a)] as const; });
+  // ملاحظة المالك: القوس أوسع من المستطيل ويحتويه بهامش (لا يقطع جانبيه)؛ BAL_ARCH مقيس على END_SLOTS.c في الاختبار
+  const A = BAL_ARCH, R = A.w / 2, cx = A.x + R, cy = A.y + R;
+  // سبعة مصابيح صغيرة على القوس تضيء واحدًا بعد واحد (الباب «يضيء»)، كل ثانية ونصف
+  const lamps = Array.from({ length: 7 }, (_, i) => { const a = Math.PI * (1 - i / 6); return [cx + R * Math.cos(a), cy - R * Math.sin(a)] as const; });
   return (
     <AbsoluteFill style={{ background: B.paper }}>
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
         <defs><radialGradient id="end-bal-door" cx="0.5" cy="0.55" r="0.6"><stop offset="0" stopColor={B.gold} stopOpacity={glow} /><stop offset="1" stopColor={B.gold} stopOpacity={0} /></radialGradient></defs>
-        <path d={archPath(470, 60, 804, 590)} fill="url(#end-bal-door)" stroke={B.copper} strokeWidth={8} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - k(f, 0, 26)} />
-        <path d="M400 650 H1344" stroke={B.copper} strokeWidth={6} strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - k(f, 10, 32)} />
+        <path d={archPath(A.x, A.y, A.w, A.h)} fill="url(#end-bal-door)" stroke={B.copper} strokeWidth={8} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - k(f, 0, 26)} />
+        <path d={`M${A.x - 60} ${A.y + A.h} H${A.x + A.w + 60}`} stroke={B.copper} strokeWidth={6} strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - k(f, 10, 32)} />
         {lamps.map(([x, y], i) => {
           const on = f >= 40 + i * 45 ? Math.min(1, (f - 40 - i * 45) / 10) : 0;
           return <path key={i} d={`M${x} ${y - 11} l9 11 l-9 11 l-9 -11 Z`} fill={B.gold} opacity={0.25 + 0.75 * on} />;
@@ -136,13 +138,13 @@ const BalClosing: React.FC<{ credit?: string; themeId: ThemeId }> = ({ credit, t
 };
 
 /** «أ» التذكير: مربع الشعار ينزل في الركن، وتنزلق منه شريحة «اشترك»، ثم تعود ويرتفع */
-const BalReminder: React.FC = () => {
+const BalReminder: React.FC<{ corner: ReminderCorner }> = ({ corner }) => {
   const f = useCurrentFrame();
   const { durationInFrames: d } = useVideoConfig();
   const drop = k(f, 0, 10) * (1 - k(f, d - 10, d));
   const slide = k(f, 10, 22) * (1 - k(f, d - 24, d - 12));
   return (
-    <div style={{ position: "absolute", left: 96, top: 72, height: 112, display: "flex", alignItems: "center", opacity: drop, transform: `translateY(${(1 - drop) * -60}px)`, ...RTL }}>
+    <div style={{ position: "absolute", ...(corner === "top-left" ? { left: 96 } : { right: 96 }), top: 72, height: 112, display: "flex", alignItems: "center", opacity: drop, transform: `translateY(${(1 - drop) * -60}px)`, ...RTL }}>
       <div style={{ position: "relative", zIndex: 1 }}><LogoMark size={104} colors={balLogo} /></div>
       <div style={{ marginRight: -18, overflow: "hidden", width: 18 + slide * 150, height: 76, borderRadius: "38px 0 0 38px", boxShadow: slide ? "0 8px 22px rgba(46,58,42,0.18)" : undefined }}>
         <div style={{ width: 168, height: 76, paddingRight: 34, boxSizing: "border-box", background: B.copper, color: B.cream, fontFamily: fontFamilies.heading, fontWeight: 700, fontSize: 46, display: "flex", alignItems: "center" }}>{SUBSCRIBE_WORD}</div>
@@ -164,7 +166,8 @@ const DafCard: React.FC = () => {
   const f = useCurrentFrame();
   const { durationInFrames: d } = useVideoConfig();
   const line = onScreen(END_FINAL_SENTENCES["dafatir-alzaman"].short);
-  const end = wordsEnd(line, 12, 6);
+  const textIn = k(f, 10, 22);
+  const end = 26;
   const sunY = interpolate(f, [0, d], [1120, 1200], clamp);
   const logoIn = k(f, 0, 14);
   return (
@@ -179,7 +182,8 @@ const DafCard: React.FC = () => {
       </svg>
       <ShortSafe gap={60}>
         <div style={{ opacity: logoIn, transform: `scale(${0.9 + 0.1 * logoIn})` }}><DafLogo size={170} /></div>
-        <Words text={line} from={12} every={6} style={{ fontFamily: AM, fontWeight: 700, fontSize: 92, lineHeight: 1.3, color: D.light, maxWidth: 720, justifyContent: "center" }} />
+        {/* ملاحظة المالك: الجملة تظهر كلها مرة واحدة (لا كلمة كلمة)، بخط أكبر قليلًا */}
+        <div style={{ fontFamily: AM, fontWeight: 700, fontSize: 104, lineHeight: 1.3, color: D.light, maxWidth: 760, textAlign: "center", opacity: textIn, transform: `translateY(${(1 - textIn) * 16}px)`, ...RTL }}>{line}</div>
         <div style={{ height: 260 }} />
       </ShortSafe>
     </AbsoluteFill>
@@ -219,13 +223,15 @@ const DafClosing: React.FC<{ credit?: string; themeId: ThemeId }> = ({ credit, t
 };
 
 /** «أ» التذكير: شريط التاريخ الأحمر ينزل من أعلى الركن كعلامة كتاب، عليه الشعار و«اشترك»، ثم يرتفع */
-const DafReminder: React.FC = () => {
+const DafReminder: React.FC<{ corner: ReminderCorner }> = ({ corner }) => {
   const f = useCurrentFrame();
   const { durationInFrames: d } = useVideoConfig();
   const p = k(f, 0, 12) * (1 - k(f, d - 14, d));
+  // الركن الأيمن: الشريط نفسه في المرآة (1920 − 150 − 110)
+  const dx = corner === "top-left" ? 0 : 1920 - 260 - 150;
   return (
     <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
-      <g transform={`translate(0 ${(p - 1) * 260})`}>
+      <g transform={`translate(${dx} ${(p - 1) * 260})`}>
         <path d="M150 0 H260 V250 L205 200.5 L150 250 Z" fill={D.red} />
         <g transform="translate(165 22)"><DafLogo size={80} /></g>
         <text x={205} y={160} textAnchor="middle" fontFamily={AM} fontWeight={700} fontSize={40} fill={D.light}>{SUBSCRIBE_WORD}</text>
@@ -285,13 +291,15 @@ const ZubClosing: React.FC<{ credit?: string; themeId: ThemeId }> = ({ credit, t
 };
 
 /** «ج» التذكير: شريط أسود مستدير ينزلق من الحافة عليه الشعار و«اشترك» (بلا فسفوري: ليس فكرة) */
-const ZubReminder: React.FC = () => {
+const ZubReminder: React.FC<{ corner: ReminderCorner }> = ({ corner }) => {
   const f = useCurrentFrame();
   const { durationInFrames: d } = useVideoConfig();
   const p = k(f, 0, 12) * (1 - k(f, d - 14, d));
+  const left = corner === "top-left";
   return (
-    <div style={{ position: "absolute", left: 96, top: 72, height: 112, display: "flex", alignItems: "center", transform: `translateX(${(p - 1) * 420}px)`, opacity: Math.min(1, p * 1.5) }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 14, background: Z.ink, borderRadius: 48, padding: "10px 34px 10px 14px", boxShadow: "0 8px 20px rgba(0,0,0,0.25)", ...RTL }}>
+    <div style={{ position: "absolute", ...(left ? { left: 96 } : { right: 96 }), top: 72, height: 112, display: "flex", alignItems: "center", transform: `translateX(${(p - 1) * (left ? 420 : -420)}px)`, opacity: Math.min(1, p * 1.5) }}>
+      {/* حافة بيضاء رفيعة (ملاحظة المالك): الشريط الأسود يُقرأ فوق المشاهد الداكنة */}
+      <div style={{ display: "flex", alignItems: "center", gap: 14, background: Z.ink, border: `3px solid ${Z.white}`, borderRadius: 48, padding: "10px 34px 10px 14px", boxShadow: "0 8px 20px rgba(0,0,0,0.25)", ...RTL }}>
         <div style={{ borderRadius: 40, overflow: "hidden", lineHeight: 0 }}><LogoMark size={76} colors={zubLogo} mark={ZUB_MARK} /></div>
         <span style={{ fontFamily: LZ, fontSize: 50, color: Z.white }}>{SUBSCRIBE_WORD}</span>
       </div>
@@ -312,9 +320,9 @@ export const EndClosing: React.FC<{ channel: EndChannel; credit?: string; themeI
   return channel === "balislam" ? <BalClosing credit={credit} themeId={themeId} /> : channel === "dafatir-alzaman" ? <DafClosing credit={credit} themeId={themeId} /> : <ZubClosing credit={credit} themeId={themeId} />;
 };
 /** تذكير الاشتراك فوق المشهد (٣ ثوانٍ، بلا صوت) */
-export const EndReminder: React.FC<{ channel: EndChannel }> = ({ channel }) => {
+export const EndReminder: React.FC<{ channel: EndChannel; corner?: ReminderCorner }> = ({ channel, corner = "top-left" }) => {
   useBrandFonts();
-  return <AbsoluteFill style={{ pointerEvents: "none" }}>{channel === "balislam" ? <BalReminder /> : channel === "dafatir-alzaman" ? <DafReminder /> : <ZubReminder />}</AbsoluteFill>;
+  return <AbsoluteFill style={{ pointerEvents: "none" }}>{channel === "balislam" ? <BalReminder corner={corner} /> : channel === "dafatir-alzaman" ? <DafReminder corner={corner} /> : <ZubReminder corner={corner} />}</AbsoluteFill>;
 };
 /** زر العلامة المائية (150×150 شفاف): النموذج المختار من الستوري بورد كما هو */
 export const EndWatermark: React.FC<{ channel: EndChannel }> = ({ channel }) => {
@@ -330,7 +338,8 @@ const DEMO_INK: Record<EndChannel, string> = { balislam: "#2E3A2A", "dafatir-alz
 
 /** سطر صغير يسمّي العنصر في الدقيقة (للمالك وحده) */
 export const DemoLabel: React.FC<{ text: string; channel: EndChannel; dark?: boolean; bottom?: boolean }> = ({ text, channel, dark, bottom }) => (
-  <div style={{ position: "absolute", ...(bottom ? { left: 40, bottom: 40 } : { right: 40, top: 30 }), padding: "8px 18px", borderRadius: 12, background: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.75)", color: dark ? "#FFFFFF" : DEMO_INK[channel],
+  // أعلى الوسط (لا في ركني التذكير)، أو أسفل اليسار
+  <div style={{ position: "absolute", ...(bottom ? { left: 40, bottom: 40 } : { left: "50%", top: 24, transform: "translateX(-50%)", maxWidth: 820, textAlign: "center" as const, fontSize: 22 }), padding: "8px 18px", borderRadius: 12, background: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.75)", color: dark ? "#FFFFFF" : DEMO_INK[channel],
     fontFamily: fontFamilies.body, fontSize: 26, fontWeight: 600, ...RTL }}>{text}</div>
 );
 

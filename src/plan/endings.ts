@@ -13,14 +13,15 @@
  */
 import type { Plan } from "./types";
 import {
-  CLOSING_SEC, REMINDER, RENDERED_PARTS, SHORT_CARD_PROD_SEC, cardVariantFor, endKey, isEndChannel, reminderPlacement,
-  type EndChannel, type EndVariant,
+  CLOSING_SEC, REMINDER, RENDERED_PARTS, SHORT_CARD_PROD_SEC, cardVariantFor, endKey, isEndChannel,
+  type EndChannel, type EndVariant, type ReminderCorner, type ReminderSlot,
 } from "../remotion/endings/boards";
 
 /** الدقيقة التجريبية وحدها (تبنيها الشيفرة؛ لا تُكتب في plan.json أبدًا) */
 export type EndingsDemo = {
-  /** لحظة التذكير في الدقيقة (في الحلقة: بعد الثلث الأول) */
-  reminderAtSec: number;
+  /** لحظة التذكير في الدقيقة (في الحلقة: بعد الثلث الأول)، وركنه بعد مسبار تمريرة المشاهد؛ null = لا ركن خالٍ فلا تذكير */
+  reminderAtSec: number | null;
+  reminderCorner?: ReminderCorner;
   /** نماذج بطاقة الشورت المعروضة مصغّرة داخل الإطار الأفقي، ٣ ثوانٍ لكل نموذج */
   cards: EndVariant[];
   /** العلامة المائية في ركنها كما يعرضها يوتيوب (للمعاينة وحدها) */
@@ -56,6 +57,7 @@ export type EndingsLayout = {
   closingFrames: number;
   /** أول إطار لتذكير الاشتراك، أو null */
   reminderFrom: number | null;
+  reminderCorner: ReminderCorner;
   reminderFrames: number;
   watermark: boolean;
   demo: boolean;
@@ -63,12 +65,13 @@ export type EndingsLayout = {
 };
 
 /**
- * ما يُضاف بعد مشاهد الحلقة وفوقها. bodyFrames: إطارات الافتتاحية والمشاهد (episodeFrames بلا النهايات)؛ quiet: نوافذ
- * السكون المقصود بالثواني (تُحسب عند الحاجة وحدها).
+ * ما يُضاف بعد مشاهد الحلقة وفوقها. bodyFrames: إطارات الافتتاحية والمشاهد (episodeFrames بلا النهايات)؛ reminder: موضع
+ * التذكير وركنه كما اختاره مسبار الركن قبل الرندر (src/render/reminderProbe.ts، يصل في مواصفات مهمة Master). بلاه لا تذكير
+ * أبدًا (لا يُرسم تذكير لم يُفحص ركنه: لا يغطي نصًّا).
  */
 export const endingsLayout = (
   plan: Pick<Plan, "channel" | "endings" | "themeId">, orientation: "landscape" | "portrait", chapter: number | undefined, fps: number,
-  bodyFrames: number, quiet: () => { from: number; to: number }[] = () => [],
+  bodyFrames: number, reminder?: ReminderSlot | null,
 ): EndingsLayout | null => {
   if (!endingsActive(plan, chapter)) return null;
   const channel = endingsChannel(plan)!;
@@ -77,16 +80,18 @@ export const endingsLayout = (
   if (demo) {
     if (orientation !== "landscape") return null;
     const cardFrames = Math.round(DEMO_CARD_SEC * fps), closingFrames = Math.round(CLOSING_SEC * fps), backdropFrames = Math.round((demo.backdropSec ?? 0) * fps);
-    return { channel, cards: [...demo.cards], cardFrames, backdropFrames, closingFrames, reminderFrom: Math.round(demo.reminderAtSec * fps), reminderFrames,
+    return { channel, cards: [...demo.cards], cardFrames, backdropFrames, closingFrames, reminderFrom: demo.reminderAtSec === null ? null : Math.round(demo.reminderAtSec * fps),
+      reminderCorner: demo.reminderCorner ?? "top-left", reminderFrames,
       watermark: demo.watermark, demo: true, tailFrames: backdropFrames + demo.cards.length * cardFrames + closingFrames };
   }
   if (orientation === "portrait") {
     const cardFrames = Math.round(SHORT_CARD_PROD_SEC * fps);
-    return { channel, cards: [cardVariantFor(channel, plan.themeId)], cardFrames, backdropFrames: 0, closingFrames: 0, reminderFrom: null, reminderFrames, watermark: false, demo: false, tailFrames: cardFrames };
+    return { channel, cards: [cardVariantFor(channel, plan.themeId)], cardFrames, backdropFrames: 0, closingFrames: 0, reminderFrom: null, reminderCorner: "top-left", reminderFrames, watermark: false, demo: false, tailFrames: cardFrames };
   }
   const closingFrames = Math.round(CLOSING_SEC * fps);
-  const at = reminderPlacement((bodyFrames + closingFrames) / fps, quiet());
-  return { channel, cards: [], cardFrames: 0, backdropFrames: 0, closingFrames, reminderFrom: at === null ? null : Math.round(at * fps), reminderFrames, watermark: false, demo: false, tailFrames: closingFrames };
+  // الموضع من المسبار، ولا يتجاوز بداية الختام
+  const at = reminder && (reminder.atSec + REMINDER.durationSec) * fps <= bodyFrames ? reminder.atSec : null;
+  return { channel, cards: [], cardFrames: 0, backdropFrames: 0, closingFrames, reminderFrom: at === null ? null : Math.round(at * fps), reminderCorner: reminder?.corner ?? "top-left", reminderFrames, watermark: false, demo: false, tailFrames: closingFrames };
 };
 
 /** إطارات ما يُضاف بعد المشاهد (للمدة: episodeFrames) */

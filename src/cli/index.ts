@@ -1294,9 +1294,12 @@ program
   .option("--dry-run", "يبني خطة الدقيقة ويفحصها ويطبع مدتها، ولا يرسل شيئًا")
   .option("--episode <n>", "الحلقة المرجعية لمشاهد الخلفية (الافتراضي حلقة القناة في ستوري بورد النهايات؛ يجب أن تكون مرّت بالمحرر)")
   .option("--backdrop", "خلفية تمثيلية بهوية القناة مكان مشاهد الحلقة (بلا مشاهد من حلقة قائمة)")
-  .action(async (opts: { share: string; tag: string; out: string; dryRun?: boolean; episode?: string; backdrop?: boolean }) => {
+  .option("--probe-pass", "تمريرة المشاهد وحدها (بلا نهايات ولا تسميات) ليفحصها مسبار ركن التذكير؛ تُستلم بـ worker-trial-collect")
+  .option("--probe <file>", "فيديو تمريرة المشاهد: يختار منه المسبار لحظة التذكير وركنه فلا يغطي نصًّا (إلزامي لدقيقة بمشاهد حلقة)")
+  .action(async (opts: { share: string; tag: string; out: string; dryRun?: boolean; episode?: string; backdrop?: boolean; probePass?: boolean; probe?: string }) => {
     const { submitEndingsMinute } = await import("../render/worker/macJobs");
-    const r = await submitEndingsMinute(path.resolve(opts.share), { tag: opts.tag, outDir: path.resolve(opts.out), dryRun: opts.dryRun, episode: opts.episode, backdrop: opts.backdrop, log: (m) => console.log(m) });
+    const r = await submitEndingsMinute(path.resolve(opts.share), { tag: opts.tag, outDir: path.resolve(opts.out), dryRun: opts.dryRun, episode: opts.episode, backdrop: opts.backdrop,
+      probePass: opts.probePass, probe: opts.probe ? path.resolve(opts.probe) : undefined, log: (m) => console.log(m) });
     if (r.rec) console.log(`الدقيقة ${r.rec.tag}: ${r.rec.jobs.length} مهمة بالـcommit ${r.rec.commit.slice(0, 8)}. للقراءة: bal worker-trial-collect --share ${opts.share} --out ${opts.out}`);
   });
 

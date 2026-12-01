@@ -17,8 +17,9 @@ import { loadPlan, planForRead } from "../../plan/io";
 import { prepareRenderMedia } from "../../plan/collect";
 import { cutPlans } from "../../plan/sceneCut";
 import { assertTemplatesApproved } from "../../plan/templateApproval";
-import { assertNoDemoEndings } from "../../plan/endings";
-import { END_CHANNELS, END_PICKS, isEndChannel } from "../../remotion/endings/boards";
+import { assertNoDemoEndings, endingsActive } from "../../plan/endings";
+import { emptyMedia } from "../../plan/media";
+import { END_CHANNELS, END_PICKS, isEndChannel, type ReminderSlot } from "../../remotion/endings/boards";
 import { assertNoSilentQuoteScenes } from "../../plan/silentQuotes";
 import { assertCharacterPolicy } from "../../plan/characterPolicy";
 import { assertEditorPassed } from "../../studio/scriptPipelineStore";
@@ -149,6 +150,24 @@ export const assertCutsOneMachine = async (share: string, cuts: { sceneId: strin
   return assertOneMachine(rows, what);
 };
 
+/**
+ * D280: موضع تذكير الاشتراك في Master لخطة بنهايات القناة: مسبار الركن على قطع المشاهد في previews/ (بلا نهايات) يختار
+ * أول لحظة جائزة يخلو فيها ركن من نص طوال الثواني الثلاث (الأيسر ثم الأيمن). لا ركن خالٍ = لا تذكير (لا يغطي نصًّا أبدًا).
+ */
+export const masterReminderSlot = async (inputs: Awaited<ReturnType<typeof fullEpisodeInputs>>) => {
+  const { plan, media } = inputs;
+  if (!endingsActive(plan) || !isEndChannel(plan.channel)) return undefined;
+  const { introFramesFor } = await import("../../remotion/scenes/ChannelIntro");
+  const { bodyFrames } = await import("../../remotion/scenes/Episode");
+  const { intendedStillness } = await import("../stillnessSpans");
+  const { reminderSlotFromScenes } = await import("../reminderProbe");
+  const info = channelInfo(loadChannel());
+  const introSec = introFramesFor(info, plan) / fps;
+  const slot = await reminderSlotFromScenes({ plan, media, previewsDir: path.join(path.dirname(inputs.scriptPath), "previews"), channel: plan.channel,
+    introSec, bodySec: bodyFrames({ plan, media, channel: info }) / fps, quiet: intendedStillness(plan, introSec, media) });
+  return slot ?? undefined;
+};
+
 /** Master 4K (ونسخة مراجعة 1080p بجوارها). فحوص المحتوى للنسخة النهائية قبل الإرسال (assertMasterReady). */
 export type SpeedTrial = { concurrency?: number; x264Preset?: TrialX264Preset; chunkFrames?: number };
 export const buildMasterJob = async (ep: string, inputs: Awaited<ReturnType<typeof fullEpisodeInputs>>, b: Base, share: string, o: SpeedTrial = {}): Promise<WorkerJobV2> => {
@@ -164,8 +183,10 @@ export const buildMasterJob = async (ep: string, inputs: Awaited<ReturnType<type
       throw new Error("لا Master على جهاز الرندر: مشاهد الحلقة رُندرت على الماك (D233: كل حلقة تُرندر كاملة على جهاز واحد). أعد رندر المشاهد على جهاز الرندر أولًا.");
   }
   const mediaRel = await publishSnapshot(share, inputs.media);
+  const endingsReminder = await masterReminderSlot(inputs);
   const render: RenderSpec = { orientation: "landscape", quality: "master", scope: { all: true }, scenePreview: false,
     timingMode: await voiceTimingMode(inputs.scriptPath, inputs.plan, inputs.media), review1080: true, ...(o.concurrency ? { concurrency: o.concurrency } : {}),
+    ...(endingsReminder ? { endingsReminder } : {}),
     ...(o.x264Preset ? { x264Preset: o.x264Preset } : {}), ...(o.chunkFrames ? { chunkFrames: o.chunkFrames } : {}) };
   const sha = planSha256(inputs.plan);
   const extra = [o.concurrency ? `c${o.concurrency}` : "", o.x264Preset ? `p${o.x264Preset}` : "", o.chunkFrames ? `k${o.chunkFrames}` : ""].filter(Boolean).join("-");
@@ -422,7 +443,8 @@ export const submitTrialMinute = async (share: string, o: { template: string; ta
  * يوتيوب، ثم بطاقة الشورت مصغّرة (٣ ث لكل نموذج)، ثم الختام ٢٠ ث. `plan.endings.demo` يعفي مفاتيح النهايات «المقترحة» من
  * بوابة القوالب في هذه المهمة وحدها (validateJobV2 يرفضها لغير التجربة)؛ وكل البوابات الأخرى كما هي.
  */
-export const endingsMinutePlan = (full: Plan, o: { targetSec?: number; maxScenes?: number; backdropSec?: number } = {}): Plan => {
+export const endingsMinutePlan = (full: Plan, o: { targetSec?: number; maxScenes?: number; backdropSec?: number;
+  /** موضع التذكير من مسبار تمريرة المشاهد (null = لا ركن خالٍ)؛ الخلفية التمثيلية بلا نص في الركنين فيكفيها الافتراضي */ reminder?: ReminderSlot | null } = {}): Plan => {
   const target = o.targetSec ?? 25, max = o.maxScenes ?? 8;
   if (!isEndChannel(full.channel)) throw new Error(`لا نهايات لقناة ${full.channel ?? "؟"}.`);
   const skip = new Set(["verse-card", "hadith-card", "end-screen"]);
@@ -445,13 +467,16 @@ export const endingsMinutePlan = (full: Plan, o: { targetSec?: number; maxScenes
   const backdropSec = picked.length ? 0 : (o.backdropSec ?? target);
   return {
     ...full, intro: false, shorts: undefined,
-    endings: { enabledAt: new Date(0).toISOString(), by: "دقيقة تجريبية", demo: { reminderAtSec: Math.min(8, Math.max(3, Math.round((sec || backdropSec) * 0.3))), cards, watermark: true,
+    endings: { enabledAt: new Date(0).toISOString(), by: "دقيقة تجريبية", demo: { ...(o.reminder !== undefined ? { reminderAtSec: o.reminder?.atSec ?? null, ...(o.reminder ? { reminderCorner: o.reminder.corner } : {}) }
+        : { reminderAtSec: Math.min(8, Math.max(3, Math.round((sec || backdropSec) * 0.3))) }), cards, watermark: true,
       ...(backdropSec ? { backdropSec } : {}) } },
     chapters: picked.length ? [{ number: 1, title: full.chapters[0]?.title ?? "", scenes: picked }] : [],
   };
 };
 
-export const submitEndingsMinute = async (share: string, o: { tag: string; outDir: string; dryRun?: boolean; episode?: string; backdrop?: boolean; log?: (m: string) => void }) => {
+export const submitEndingsMinute = async (share: string, o: { tag: string; outDir: string; dryRun?: boolean; episode?: string; backdrop?: boolean;
+  /** تمريرة المشاهد وحدها (بلا نهايات ولا تسميات) ليفحصها مسبار الركن */ probePass?: boolean;
+  /** فيديو تمريرة المشاهد (الخط الزمني نفسه) يختار منه المسبار موضع التذكير وركنه */ probe?: string; log?: (m: string) => void }) => {
   const log = o.log ?? (() => {});
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(o.tag) || o.tag.length > 40) throw new Error("وسم التجربة: حروف لاتينية صغيرة وأرقام وشرطات.");
   const channel = loadChannel().id;
@@ -463,7 +488,23 @@ export const submitEndingsMinute = async (share: string, o: { tag: string; outDi
   // بلا plan.json: بيانات الحلقة وحدها بلا مشاهد (planForRead لا يكتب شيئًا)، فتأخذ الدقيقة خلفية تمثيلية
   const { planMissing: _missing, ...shell } = await planForRead(ep);
   const full = (await loadPlan(ep)) ?? { ...shell, chapters: [] };
-  const plan = endingsMinutePlan(full, o.backdrop ? { maxScenes: 0 } : {});
+  const base0 = endingsMinutePlan(full, o.backdrop ? { maxScenes: 0 } : {});
+  const hasScenes = base0.chapters.length > 0;
+  let plan = base0;
+  if (o.probePass) {
+    if (!hasScenes) throw new Error("لا مشاهد في هذه الدقيقة (خلفية تمثيلية): لا تمريرة مسبار.");
+    plan = { ...base0, endings: undefined };
+  } else if (hasScenes) {
+    // D280 (ملاحظة المالك): لا تذكير فوق نص؛ الموضع والركن من مسبار تمريرة المشاهد نفسها
+    if (!o.probe) throw new Error("الدقيقة بمشاهد حلقة: أرسل تمريرة المشاهد أولًا (--probe-pass)، ثم أعد الأمر مع --probe <ملفها>.");
+    const { reminderSlotInVideo } = await import("../reminderProbe");
+    const body = secondsOf({ ...base0, endings: undefined }, emptyMedia);
+    const candidates: number[] = [];
+    for (let t = 3; t + 3 <= body - 0.5; t += 0.5) candidates.push(t);
+    const slot = await reminderSlotInVideo(o.probe, channel, candidates);
+    log(slot ? `مسبار الركن: التذكير عند ${slot.atSec} ث في الركن ${slot.corner === "top-left" ? "الأعلى الأيسر" : "الأعلى الأيمن"}` : "مسبار الركن: لا ركن خالٍ من النص؛ بلا تذكير");
+    plan = endingsMinutePlan(full, { reminder: slot });
+  }
   assertTemplatesApproved(plan);
   assertNoSilentQuoteScenes(plan);
   assertCharacterPolicy(plan);
@@ -474,7 +515,7 @@ export const submitEndingsMinute = async (share: string, o: { tag: string; outDi
   const render: RenderSpec = { orientation: "landscape", quality: "preview", scope: { all: true }, scenePreview: false, timingMode: "estimated" };
   const durationSec = secondsOf(plan, media);
   if (o.dryRun) {
-    log(`دقيقة نهايات «${END_CHANNELS[channel].nameAr}» (لم تُرسل): ${plan.chapters[0]?.scenes.map((s) => s.id).join("، ") || `خلفية تمثيلية ${plan.endings?.demo?.backdropSec} ث`} — ${durationSec} ث`);
+    log(`${o.probePass ? "تمريرة المسبار" : "دقيقة"} نهايات «${END_CHANNELS[channel].nameAr}» (لم تُرسل): ${plan.chapters[0]?.scenes.map((s) => s.id).join("، ") || `خلفية تمثيلية ${plan.endings?.demo?.backdropSec} ث`} — ${durationSec} ث`);
     return { plan, durationSec, rec: null };
   }
   const commit = await assertCommitMatchesWorkingTree(projectRoot, channel, episodeFolder);
@@ -486,7 +527,7 @@ export const submitEndingsMinute = async (share: string, o: { tag: string; outDi
   const b: Base = { channel, episodeFolder, commit, purpose: "trial", trial: o.tag, createdAt: new Date().toISOString() };
   const sha = planSha256(plan);
   const job = validateJobV2({
-    ...baseFields(b), id: idFor(b, "trial", "endings", { c: commit, sha, base: media.base, render }), kind: "trial", media: mediaRel, render,
+    ...baseFields(b), id: idFor(b, "trial", o.probePass ? "endings-probe" : "endings", { c: commit, sha, base: media.base, render }), kind: "trial", media: mediaRel, render,
     expected: { durationSec, ...sizeFor("preview", "landscape") },
     inputs: { planSha256: sha, plan, media, narrationGain: {} },
   });

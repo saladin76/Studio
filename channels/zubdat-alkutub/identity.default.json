@@ -40,7 +40,7 @@
         "cap": "#111111",
         "outfit": "modern"
       },
-      "motif": "ruled"
+      "motif": "highlighter"
     },
     "family": {
       "nameAr": "ورقة لاصقة",
@@ -81,7 +81,7 @@
         "cap": "#111111",
         "outfit": "modern"
       },
-      "motif": "ruled"
+      "motif": "highlighter"
     },
     "night": {
       "nameAr": "حبر أسود",
@@ -122,7 +122,7 @@
         "cap": "#FFFFFF",
         "outfit": "modern"
       },
-      "motif": "ruled"
+      "motif": "highlighter"
     },
     "warm": {
       "nameAr": "كتاب كلاسيكي",
@@ -163,7 +163,7 @@
         "cap": "#111111",
         "outfit": "modern"
       },
-      "motif": "ruled"
+      "motif": "highlighter"
     }
   },
   "palettes": {

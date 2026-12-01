@@ -57,6 +57,8 @@ export type EpisodeProps = {
    * (src/remotion/scenes/ShortTitle.tsx). لا يُرسم في الحلقة العرضية.
    */
   shortTitle?: string;
+  /** D280: موضع تذكير الاشتراك وركنه كما اختاره مسبار الركن قبل الرندر (مواصفات مهمة Master)؛ بلاه لا تذكير */
+  endingsReminder?: import("../endings/boards").ReminderSlot;
 };
 
 /** Small studio tag on a draft verse scene (never in a Master: renderEpisode refuses draftMarks there). */
@@ -157,8 +159,7 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
   const lang = langPack(plan.lang ?? props.channel?.language);
   // D280: نهايات القناة (خطة مفعَّلة، الحلقة كاملة): البطاقة أو الختام بعد المشاهد، والتذكير فوقها
   const body = bodyFrames(props);
-  const ends = endingsLayout(plan, orientation, props.chapter, config.video.fps, body,
-    () => intendedStillness(plan, introFramesFor(props.channel, plan, props.chapter) / config.video.fps, media, props.chapter));
+  const ends = endingsLayout(plan, orientation, props.chapter, config.video.fps, body, props.endingsReminder);
   return (
     <Providers identity={props.identity} channel={props.channel} lang={lang.code}>
     <>
@@ -281,7 +282,7 @@ const endingsOverlays = (ends: EndingsLayout, body: number) => (
     ) : null}
     {ends.reminderFrom !== null ? (
       <Sequence from={ends.reminderFrom} durationInFrames={ends.reminderFrames} name="نهاية: تذكير الاشتراك">
-        <EndReminder channel={ends.channel} />
+        <EndReminder channel={ends.channel} corner={ends.reminderCorner} />
       </Sequence>
     ) : null}
   </>

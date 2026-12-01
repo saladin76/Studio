@@ -55,7 +55,8 @@ export const END_SLOTS: Record<EndVariant, EndSlots> = {
   // ب «عمودان»: الجملة والشعار في عمود البداية (يمين)، والفيديو فوق ودائرة الاشتراك تحته في العمود الآخر
   b: { video: { x: 150, y: 140, w: 704, h: 396 }, subscribe: { cx: 502, cy: 760, d: 320 } },
   // ج «الفيديو في الوسط»: الفيديو في منتصف الإطار ودائرة الاشتراك بجانبه، والجملة تحتهما
-  c: { video: { x: 520, y: 200, w: 704, h: 396 }, subscribe: { cx: 1464, cy: 398, d: 320 } },
+  // (D280: نزل المستطيل داخل باب «بالإسلام» بهامش، ودائرة الاشتراك خارج القوس)
+  c: { video: { x: 520, y: 268, w: 704, h: 396 }, subscribe: { cx: 1500, cy: 466, d: 320 } },
 };
 
 /** بطاقة نهاية الشورت: ٢–٣ ثوانٍ في آخره */
@@ -317,13 +318,47 @@ export const isEndChannel = (c: unknown): c is EndChannel => typeof c === "strin
  * نصف ثانية من كل جانب) في سكون مقصود (آية، حديث، ذكر الله، دعاء، بسملة: توقير، القاعدة الثالثة)، وتنتهي قبل الختام.
  * null = لا مكان له (حلقة قصيرة، أو كل ما بعد الثلث سكون).
  */
-export const reminderPlacement = (episodeSec: number, quiet: { from: number; to: number }[], closingSec = CLOSING_SEC): number | null => {
+export const reminderPlacement = (episodeSec: number, quiet: { from: number; to: number }[], closingSec = CLOSING_SEC): number | null =>
+  reminderCandidates(episodeSec, quiet, closingSec)[0] ?? null;
+
+/** كل بدايات التذكير الجائزة بالترتيب (كل نصف ثانية): بعد الثلث الأول والدقيقة الأولى، خارج السكون المقصود، وقبل الختام */
+export const reminderCandidates = (episodeSec: number, quiet: { from: number; to: number }[], closingSec = CLOSING_SEC): number[] => {
   const first = reminderStartSec(episodeSec);
-  if (first === null) return null;
+  if (first === null) return [];
+  const out: number[] = [];
   const last = episodeSec - closingSec - REMINDER.durationSec;
   for (let t = first; t <= last + 1e-9; t += 0.5) {
     const a = t - 0.5, b = t + REMINDER.durationSec + 0.5;
-    if (!quiet.some((q) => q.from < b && a < q.to)) return Math.round(t * 1000) / 1000;
+    if (!quiet.some((q) => q.from < b && a < q.to)) out.push(Math.round(t * 1000) / 1000);
   }
+  return out;
+};
+
+/**
+ * D280 (ملاحظة المالك على الدقيقة: شريط «اشترك» غطّى عنوان «بداية الرحلة»): التذكير لا يغطي نصًّا أبدًا. ركنان جائزان،
+ * والأول الأعلى الأيسر؛ ومساحة كل قناة في الإطار 1920×1080 (ما يرسمه تذكيرها بهامش) يفحصها مسبار الركن قبل الرندر
+ * (src/render/reminderProbe.ts)، فإن لم يخلُ الركن طوال الثواني الثلاث أُخّر التذكير أو انتقل إلى الركن الآخر، وإلا فلا تذكير.
+ */
+export type ReminderCorner = "top-left" | "top-right";
+export const REMINDER_CORNERS: ReminderCorner[] = ["top-left", "top-right"];
+export const REMINDER_FOOTPRINT: Record<EndChannel, { x: number; y: number; w: number; h: number }> = {
+  balislam: { x: 72, y: 48, w: 340, h: 160 },
+  "dafatir-alzaman": { x: 126, y: 0, w: 158, h: 276 },
+  "zubdat-alkutub": { x: 72, y: 48, w: 380, h: 160 },
+};
+/** مساحة التذكير في ركن بعينه (الأيمن مرآة الأيسر) */
+export const reminderBox = (ch: EndChannel, corner: ReminderCorner) => {
+  const f = REMINDER_FOOTPRINT[ch];
+  return corner === "top-left" ? f : { ...f, x: 1920 - f.x - f.w };
+};
+export type ReminderSlot = { atSec: number; corner: ReminderCorner };
+/** أول موضع يخلو فيه الركن (busy: هل في المساحة نص أو رسم في لحظة) — يُفحص أول التذكير ووسطه وآخره */
+export const findReminderSlot = async (candidates: number[], busy: (t: number, corner: ReminderCorner) => Promise<boolean>, samples = [0.1, 1.5, 2.9]): Promise<ReminderSlot | null> => {
+  for (const at of candidates)
+    for (const corner of REMINDER_CORNERS) {
+      let free = true;
+      for (const s of samples) if (await busy(at + s, corner)) { free = false; break; }
+      if (free) return { atSec: at, corner };
+    }
   return null;
 };

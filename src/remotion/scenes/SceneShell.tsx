@@ -21,6 +21,8 @@ const Motif: React.FC<{ t: Theme; w: number; h: number; frame: number; rtl: bool
   const reveal = fade(frame, 0, 24);
   switch (t.motif) {
     case "none":
+    // D280 (المالك، D277): «زبدة الكتب» بلا ورق مسطَّر في أي مكان: ورقة صافية، وضربة القلم المميِّز للفكرة وحدها
+    case "highlighter":
       return null;
     case "ink-lines": {
       const gap = 64;
@@ -91,20 +93,6 @@ const Motif: React.FC<{ t: Theme; w: number; h: number; frame: number; rtl: bool
           {Array.from({ length: n + 1 }, (_, i) => (
             <line key={i} x1={(i / n) * w} x2={(i / n) * w} y1={y} y2={y + (i % 3 === 0 ? 22 : 12)} stroke={c.ink} strokeOpacity={0.14 * reveal} strokeWidth={3} />
           ))}
-        </svg>
-      );
-    }
-    case "ruled": {
-      // ورقة مسطّرة بهامش (زبدة الكتب): الأصفر للفكرة فقط، فلا تظليل في الخلفية
-      const gap = 56;
-      const lines = Math.ceil(h / gap);
-      const mx = rtl ? w - 96 : 96;
-      return (
-        <svg width={w} height={h} style={{ position: "absolute", inset: 0 }}>
-          {Array.from({ length: lines }, (_, i) => (
-            <line key={i} x1={rtl ? w * (1 - reveal) : 0} x2={rtl ? w : w * reveal} y1={(i + 1) * gap} y2={(i + 1) * gap} stroke={c.ink} strokeOpacity={0.06} strokeWidth={2} />
-          ))}
-          <line x1={mx} x2={mx} y1={0} y2={h * reveal} stroke={c.secondary} strokeOpacity={0.25} strokeWidth={2} />
         </svg>
       );
     }

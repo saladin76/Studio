@@ -7,8 +7,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   CLOSING_SEC, END_CHANNELS, END_CHANNEL_IDS, END_FINAL_SENTENCES, END_PICKS, END_SLOTS, REMINDER, SHORT_CARD_PROD_SEC, ctaIssues, endKey,
-  cardVariantFor, onScreen, reminderPlacement, type EndChannel,
+  cardVariantFor, onScreen, reminderPlacement, reminderCandidates, findReminderSlot, reminderBox, type EndChannel,
 } from "../src/remotion/endings/boards";
+import { BAL_ARCH } from "../src/remotion/endings/kit";
 import { endingsLayout, endingsTemplateKeys, assertNoDemoEndings, type PlanEndings } from "../src/plan/endings";
 import { assertTemplatesApproved, loadApprovals, OWNER_APPROVED, PROPOSED, unapprovedScenes } from "../src/plan/templateApproval";
 import { bodyFrames, episodeFrames } from "../src/remotion/scenes/Episode";
@@ -79,10 +80,16 @@ describe("D280: التكوين", () => {
     const body = bodyFrames({ plan: p, media: emptyMedia });
     expect(episodeFrames({ plan: p, media: emptyMedia, orientation: "landscape" })).toBe(body + CLOSING_SEC * FPS);
     expect(episodeFrames({ plan: p, media: emptyMedia, orientation: "portrait" })).toBe(body + SHORT_CARD_PROD_SEC * FPS);
-    const L = endingsLayout(p, "landscape", undefined, FPS, body)!;
+    // بلا موضع من مسبار الركن: لا تذكير أبدًا (لا يُرسم تذكير لم يُفحص ركنه)
+    expect(endingsLayout(p, "landscape", undefined, FPS, body)!.reminderFrom).toBeNull();
+    const at = reminderPlacement((body + CLOSING_SEC * FPS) / FPS, [])!;
+    const L = endingsLayout(p, "landscape", undefined, FPS, body, { atSec: at, corner: "top-right" })!;
     const total = (body + L.closingFrames) / FPS;
     expect(L.reminderFrom! / FPS).toBeGreaterThanOrEqual(Math.max(60, total / 3));
     expect((L.reminderFrom! + L.reminderFrames) / FPS).toBeLessThanOrEqual(total - CLOSING_SEC);
+    expect(L.reminderCorner).toBe("top-right");
+    // موضع يدخل الختام يُرفض
+    expect(endingsLayout(p, "landscape", undefined, FPS, body, { atSec: body / FPS - 1, corner: "top-left" })!.reminderFrom).toBeNull();
     const P = endingsLayout(p, "portrait", undefined, FPS, body)!;
     expect([P.cards, P.closingFrames, P.reminderFrom]).toEqual([["b"], 0, null]);
   });
@@ -93,6 +100,39 @@ describe("D280: التكوين", () => {
     expect(at).toBeGreaterThanOrEqual(115.5);
     expect(reminderPlacement(80, [])).toBeNull();
     expect(REMINDER.sound).toBe(false);
+  });
+  it("ملاحظة المالك: التذكير لا يغطي نصًّا — يتأخر إلى أول ركن خالٍ أو ينتقل إلى الركن الآخر، وإلا فلا تذكير", async () => {
+    const calls: string[] = [];
+    // الأيسر مشغول حتى ١٠ ث، والأيمن مشغول دائمًا ← أول موضع ١٠ في الأيسر
+    const busy = async (t: number, c: string) => { calls.push(`${t}:${c}`); return c === "top-right" || t < 10; };
+    expect(await findReminderSlot([5, 7.5, 10, 12], busy)).toEqual({ atSec: 10, corner: "top-left" });
+    // الأيسر مشغول وسط النافذة وحده ← الأيمن الخالي في اللحظة نفسها
+    expect(await findReminderSlot([5], async (t, c) => c === "top-left" && t > 6)).toEqual({ atSec: 5, corner: "top-right" });
+    expect(await findReminderSlot([5, 6], async () => true)).toBeNull();
+    // الركن الأيمن مرآة الأيسر، داخل الإطار
+    for (const ch of END_CHANNEL_IDS) {
+      const l = reminderBox(ch, "top-left"), r = reminderBox(ch, "top-right");
+      expect(r.x + r.w).toBe(1920 - l.x);
+      expect(r.y).toBe(l.y);
+    }
+    expect(reminderCandidates(300, [{ from: 99, to: 110 }])[0]).toBe(110.5);
+  });
+  it("ملاحظة المالك: باب «بالإسلام» أوسع من مستطيل الحلقة التالية ويحتويه بهامش، ودائرة الاشتراك خارجه", () => {
+    const { video: v, subscribe: c } = END_SLOTS[END_PICKS.balislam.closing];
+    const R = BAL_ARCH.w / 2, cx = BAL_ARCH.x + R, cy = BAL_ARCH.y + R;
+    for (const [x, y] of [[v.x, v.y], [v.x + v.w, v.y]] as const) expect(Math.hypot(x - cx, y - cy)).toBeLessThanOrEqual(R - 20);
+    expect(v.x - BAL_ARCH.x).toBeGreaterThanOrEqual(20);
+    expect(BAL_ARCH.x + BAL_ARCH.w - (v.x + v.w)).toBeGreaterThanOrEqual(20);
+    expect(BAL_ARCH.y + BAL_ARCH.h).toBeGreaterThan(v.y + v.h);
+    expect(c.cx - c.d / 2).toBeGreaterThan(BAL_ARCH.x + BAL_ARCH.w + 10);
+  });
+  it("ملاحظة المالك (D277): لا «ruled» في هوية «زبدة الكتب» ولا سلاسلها ولا زخارفها المعتمدة", () => {
+    for (const f of ["identity.json", "identity.default.json"]) {
+      const id = JSON.parse(readFileSync(path.join(root, "channels/zubdat-alkutub", f), "utf8"));
+      expect(JSON.stringify(id)).not.toContain("ruled");
+    }
+    expect(readFileSync(path.join(root, "brand/identity/approved.ts"), "utf8")).not.toMatch(/motifs: \["ruled"\]/);
+    expect(readFileSync(path.join(root, "brand/themes/types.ts"), "utf8")).not.toContain('"ruled"');
   });
   it("قطعة المشهد بلا نهايات (تُراجع في Master والنسخة العمودية)", () => {
     expect(cutPlans(planOf("balislam", 3, ENDINGS), ["c1-s2"]).plan.endings).toBeUndefined();
