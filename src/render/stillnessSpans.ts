@@ -11,6 +11,7 @@ import { estimateTimings, splitWords } from "../remotion/scenes/timing";
 import { basmalaSpans } from "../voice/basmala";
 import { HZ_LEAD, HZ_META, hasHzQuote, hzQuote, hzSentences, verseWindow } from "../remotion/dafatir/horizon/meta";
 import { buildTimeline, timelineFromWords } from "../remotion/dafatir/horizon/timeline";
+import { RS_TEMPLATE, rsHadithRange } from "../remotion/zubdat/realScenes/shots";
 
 /**
  * السكون المقصود (قرار صاحب القناة، مراجعة G5 للحلقة 001 بزبدة الكتب): لا تُفرض حركة عند كلام الله
@@ -73,6 +74,11 @@ export const intendedStillness = (plan: Plan, startSec: number, media?: Pick<Epi
         // علامات الاقتباس من نص المشهد (توقيت الصوت قد يحذفها) إن تطابق عدد الكلمات
         const tokens = splitWords(s.narration);
         for (const [a, b] of duaRanges(tokens.length === words.length ? tokens : words.map((w) => w.word))) spans.push({ from: t + words[a]!.start / 30 - 0.25, to: t + words[b]!.end / 30 + 0.25, why: "دعاء" });
+        // D281 «مشاهد حقيقية وحركة» (زبدة الكتب): بطاقة الحديث تظهر كاملة عند جملته وتبقى ساكنة إلى آخر المشهد (D214)
+        if (s.template === RS_TEMPLATE) {
+          const r = rsHadithRange(shot, words.map((w) => w.word));
+          if (r) spans.push({ from: t + words[r[0]]!.start / 30 - 0.05, to: t + d, why: "حديث" });
+        }
         // استشهاد بصري صامت (دفاتر الزمن V9، المراجعة 031): نافذة موثقة واحدة لا غير — من نهاية آخر كلمة منطوقة
         // إلى نهاية زمن قراءة الآية المعروضة (verseWindow)، لا إلى نهاية المشهد؛ فذيل الخروج وما قبل آخر كلمة يُقاسان كالمعتاد.
         // محصورة في لقطات «خط الأفق» المسجلة (HZ_META) التي تحمل verseKey وverseText معًا؛ لا تمس قوالب القنوات الأخرى.

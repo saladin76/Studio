@@ -1,5 +1,6 @@
 import { lightingHelp } from "./lighting";
 import { HC_SHOTS, hcShotVariantName } from "../remotion/dafatir/historyChars/shots";
+import { RS_SHOTS, rsShotVariantName } from "../remotion/zubdat/realScenes/shots";
 import { INK_SHOTS } from "../remotion/zubdat/shots";
 import { HZ_META } from "../remotion/dafatir/horizon/meta";
 import { SHOTS } from "../remotion/illus/shots";
@@ -543,6 +544,23 @@ export const templateDefs: TemplateDef[] = [
     minSeconds: 4,
     fields: [
       { key: "shot", label: "اللقطة", type: "select", ui: "shot", options: HC_SHOTS.map((x) => ({ value: x.id, label: hcShotVariantName(x) })) },
+    ],
+  },
+  {
+    // «مشاهد حقيقية وحركة» (D277/D281) بقاعدة D228: لقطة لكل نموذج اختاره المالك من ستوري بورد «زبدة-مشاهد-حقيقية»
+    // (١أ، ٢أ، ٣ج، ٤ج، ٥أ، ٦أ؛ templates/approvals.json: zubdat-real-scenes/<اللقطة>)؛ المكان والضوء أساسًا، ومكتب القارئ
+    // بلا يد للحظات الكتاب والمثل، وكل عنصر لحظة نطق كلمته. لا شخص ولا يد ولا ما ينوب عن نبي أو صحابي (D253).
+    id: "zubdat-real-scenes",
+    nameAr: "مشاهد حقيقية وحركة",
+    useAr: "زبدة الكتب: مكان حقيقي بالضوء والكاميرا (المسجد، الممر، القاعة) أو مكتب القارئ بلا يد، والفسفوري تحت كلمة الفكرة وحدها؛ كل شيء يظهر لحظة نطق كلمته، وبطاقة الحديث ساكنة كاملة",
+    summaryAr: "مشاهد حقيقية وحركة: المكان والضوء، وكل شيء عند كلمته.",
+    shots: Object.fromEntries(RS_SHOTS.map((x) => [x.id, { title: `مشهد ${x.scene} ${rsShotVariantName(x).split("-").slice(2).join(" ")}`, fields: [] }])),
+    shotFields: [],
+    implemented: true,
+    baseSeconds: 8,
+    minSeconds: 4,
+    fields: [
+      { key: "shot", label: "اللقطة", type: "select", ui: "shot", options: RS_SHOTS.map((x) => ({ value: x.id, label: rsShotVariantName(x) })) },
     ],
   },
   {
