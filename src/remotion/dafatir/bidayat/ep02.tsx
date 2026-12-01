@@ -6,6 +6,7 @@
  */
 import React from "react";
 import { Lens } from "../lib/drawings";
+import { Stamp } from "../lib/compare";
 import { DateRibbon } from "../horizon/book";
 import {
   Arrow, C, CLAY, Cloth, Crow, DotFrame, Dot, EMBER, Feather, Field, GOLD_D, Globe, Grass, Horizon, Ink, Leaf, NEUTRAL, Q, Ring, Seal, Stone, Sun, Tab, Thread, Txt, Write, bounce, crackPath, cueKit, mix, prog, reverent, rng, type BdProps,
@@ -174,12 +175,12 @@ const Tell = reverent((q) => {
 /** الحجران والقربانان (مشترك بين المشاهد): الأيمن قُبل، والأيسر لم يُقبل */
 const STONE_R = 1350;
 const STONE_L = 570;
-const Offerings: React.FC<{ stones: number; stonesL?: number; cloths: number; windL?: number; t: number; shadeR?: number; dim?: number }> = ({ stones, stonesL = stones, cloths, windL = 0, t, shadeR = 0.25, dim = 1 }) => (
+const Offerings: React.FC<{ stones: number; stonesL?: number; cloths: number; windL?: number; t: number; shadeR?: number; dim?: number; slideR?: number; slideL?: number; drop?: number }> = ({ stones, stonesL = stones, cloths, windL = 0, t, shadeR = 0.25, dim = 1, slideR = 0, slideL = 0, drop }) => (
   <g opacity={dim}>
-    <Stone x={STONE_R} y={740} w={230} h={64} q={stones} shade={shadeR} />
-    <Stone x={STONE_L} y={740} w={230} h={64} q={stonesL} />
-    <Cloth x={STONE_R} y={706} q={cloths} />
-    <Cloth x={STONE_L} y={706} q={cloths} wind={windL} t={t} />
+    <Stone x={STONE_R + slideR} y={740} w={230} h={64} q={stones} shade={shadeR} />
+    <Stone x={STONE_L - slideL} y={740} w={230} h={64} q={stonesL} />
+    <Cloth x={STONE_R + slideR} y={706} q={cloths} drop={drop} />
+    <Cloth x={STONE_L - slideL} y={706} q={cloths} wind={windL} t={t} drop={drop} />
   </g>
 );
 
@@ -207,22 +208,41 @@ export const OFFERINGS_TEXT = { x: 1365, s10: [380, 470], s11: [400, 490] } as c
 export const OFFERINGS_ONE_RING = { x: STONE_R, y: 692, rx: 150, ry: 95 } as const;
 /** D279: حصة «قربان » من عرض «قربان أحدهما» (الكتابة من اليمين بقناع)، فتنتهي الكلمة الأولى قبل «أحدهما» */
 const ONE_SPLIT = 0.44;
+/**
+ * D285 (بطاقة جودة تجميع 002، ١ ديسمبر: «شاشة واقفة» ٧١٫٠–٨٠٫٧ عبر c1-s10 وc1-s11). مقياس البطاقة (freezedetect بعرض ٤٨٠ وعتبة ٠٫٠٠٣)
+ * لا تقطعه إلا حركة كبيرة متصلة: قيس على مقطع c1-s10 (8301d4ad07fa) ظهور حجر في مكانه ٣٫٣ بالألف (قطعة واحدة لا فجوة)، والقماشان ٣٫١،
+ * وسطر «من أبناء آدم» كله ١٫٩٥؛ والفجوة تحتاج تغيرًا ≥ ٦ بالألف في نصف ثانية. لذا:
+ * - «قرّب» ← الحجر الأيمن يُقرَّب من طرف الصفحة إلى موضعه (OFFER_SLIDE في نصف ثانية تقريبًا، أكثر من عرضه)، و«واحد» ← الأيسر كذلك من طرفها؛
+ * - «قربانًا» ← القماشان يُوضعان من أعلى (OFFER_DROP، أكثر من ارتفاعهما) قبل نافذة «الله» (٤٫٧١) لا داخلها؛
+ * - c1-s11: «فتقبّل» (٠٫٠٧، قبل نافذة «الله» ٠٫٥٤–١٫٤٤) ← دائرة الحبر حول القربان المقبول بخط أعرض (ONE_RING_W) تكتمل قبل النافذة،
+ *   فلا يمتد السكون من «قربانًا» عبر نافذتي الذكر والوصلة إلى ما بعد «قربان»؛ و«قربان» ← الكلمة كما في D279، و«ولم» ← تخفت الدائرة.
+ * لا هيئة للأخوين ولا يد (D253)، ولا نار ولا ضوء؛ و«قرّب» تقريب القربانين وحده بلا من يقرّبهما.
+ */
+export const OFFER_SLIDE = 260;
+export const OFFER_DROP = 150;
+export const ONE_RING_W = 16;
+export const ONE_RING_PULSE = 0.12;
 const OfferingsShot = reverent((q) => {
   const k = cueKit(q, ["ابنان", "فتقبل", "كيف"]);
   const { t, S } = k;
   const apart = k.on(0, "ابنان", 0.9);
   const stones = k.on(0, "قرب", 0.6);
   const stonesL = k.on(0, "واحد", 0.6);
-  const cloths = k.on(0, "قربانا", 0.6);
+  const cloths = k.on(0, "قربانا", 0.5);
+  // D285: التقريب والوضع حركة متصلة (المرحلة ٠ وحدها؛ بعدها في مواضعها)
+  const slideR = S === 0 ? OFFER_SLIDE * (1 - k.on(0, "قرب", 0.45)) : 0;
+  const slideL = S === 0 ? OFFER_SLIDE * (1 - k.on(0, "واحد", 0.45)) : 0;
   const twoW = S === 0 ? k.draw(0, "ابنان", 0.9) : 0;
   const ofAdam = S === 0 ? k.span(0, "من", "آدم", 1.0) : 0;
   // D279: «قربان» يُكتب على كلمته (نصف ثانية بعد سكون «الله»)، و«أحدهما» على كلمتها؛ كان السطر كله ممتدًا ١٫٥–٣٫٠ فلم يظهر في الثانية ١ إلا نقطة القلم
   const oneW = S === 1 ? ONE_SPLIT * k.draw(1, "قربان", 0.5) + (1 - ONE_SPLIT) * k.span(1, "أحدهما", "أحدهما", 0.8) : 0;
   const otherW = S === 1 ? k.span(1, "ولم", "الآخر", 1.0) : 0;
-  // D279: «قربان» ← الدائرة حول القربان المقبول، «ولم» ← تخفت (المرحلة ١ وحدها)
-  const oneRing = S === 1 ? k.draw(1, "قربان", 0.5) : 0;
+  // D285 (كان D279 على «قربان»): «فتقبّل» ← الدائرة حول القربان المقبول تكتمل قبل نافذة «الله»، «ولم» ← تخفت (المرحلة ١ وحدها)
+  const oneRing = S === 1 ? k.draw(1, "فتقبل", 0.45) : 0;
   const oneRingO = S === 1 ? 1 - k.on(1, "ولم", 0.45) : 0;
-  const yes = k.draw(1, "فتقبل", 0.6);
+  // «قربان» (أول كلمة بعد سكون «الله») ← الدائرة تنبض مرة حول القربان المعيَّن مع كتابة الكلمة
+  const onePulse = S === 1 ? bounce(t, k.at("قربان"), k.at("قربان") + 0.6) : 0;
+  const yes = k.draw(1, "فتقبل", 0.45);
   const no = k.draw(1, "يتقبل", 0.7);
   const qm = k.on(2, "كيف");
   const flashY = S === 2 ? bounce(t, k.at("تقبل"), k.at("تقبل") + 0.8) : 0;
@@ -237,7 +257,7 @@ const OfferingsShot = reverent((q) => {
   const both = (
     <g>
       <Horizon y={600} p={1} sky="plain" />
-      <Offerings stones={stones} stonesL={stonesL} cloths={cloths} t={t} />
+      <Offerings stones={stones} stonesL={stonesL} cloths={cloths} t={t} slideR={slideR} slideL={slideL} drop={S === 0 ? OFFER_DROP : 30} />
       <Dot x={mix(1060, 1180, apart)} y={700} q={1} r={11} />
       <Dot x={mix(860, 740, apart)} y={700} q={1} r={11} />
       <g transform={`translate(${STONE_R} 812) scale(${1 + 0.25 * flashY})`}>
@@ -245,7 +265,9 @@ const OfferingsShot = reverent((q) => {
       </g>
       <Ring x={STONE_L} y={812} r={22 * (1 + 0.25 * flashN)} p={no} w={5} />
       {oneRing > 0 && oneRingO > 0 ? (
-        <Ink d={`M${OFFERINGS_ONE_RING.x} ${OFFERINGS_ONE_RING.y - OFFERINGS_ONE_RING.ry} a${OFFERINGS_ONE_RING.rx} ${OFFERINGS_ONE_RING.ry} 0 1 1 -0.1 0`} p={oneRing} opacity={oneRingO} w={10} c={C.ink} />
+        <g transform={`translate(${OFFERINGS_ONE_RING.x} ${OFFERINGS_ONE_RING.y}) scale(${1 + ONE_RING_PULSE * onePulse}) translate(${-OFFERINGS_ONE_RING.x} ${-OFFERINGS_ONE_RING.y})`}>
+          <Ink d={`M${OFFERINGS_ONE_RING.x} ${OFFERINGS_ONE_RING.y - OFFERINGS_ONE_RING.ry} a${OFFERINGS_ONE_RING.rx} ${OFFERINGS_ONE_RING.ry} 0 1 1 -0.1 0`} p={oneRing} opacity={oneRingO} w={ONE_RING_W} c={C.ink} />
+        </g>
       ) : null}
       <Q x={1160} y={470} size={120} q={qm} />
       <Seal x={1160} y={330} q={seal} kind="لا نعلم" s={0.6} />
@@ -303,14 +325,17 @@ const WindCloth = reverent((q) => {
 });
 
 // ─── c1-s21 / c1-s22: الخط الذي وقف ───
+/** D285: ختم «ليس ضعفًا» على الصفحة اليمنى فوق سهم «علّته» (البطاقة على اليسرى) */
+export const HALTED_STAMP = { x: 1300, y: 360, w: 320 } as const;
 const HaltedStroke = reverent((q) => {
   const k = cueKit(q, ["الصالح", "ضعفا"]);
   const halo = k.on(0, "الصالح", 0.7);
   const line = k.draw(0, "يمد", 1.0);
   const bar = prog(line, 0.85, 1);
   const other = k.draw(0, "وإن", 1.0);
-  const weak = k.draw(1, "ضعفا", 0.8);
-  const under = k.draw(1, "ضعفا", 1.3);
+  // D285 (بطاقة جودة تجميع 002: شاشة واقفة ١١٦٫٥–١٢٠٫٢ في c1-s22، والبطاقة «المائدة ٢٨» على اليسرى حتى ٤٫٤٧): «ليس ضعفًا» كانت
+  // كتابة رفيعة لا يقطع بها مقياس البطاقة السكون؛ الآن حكم الراوي ختمٌ «ليس ضعفًا» يُختم على «ضعفًا» (Stamp المكتبة: يصغر من ١٫٦ ويستقيم)
+  const weak = k.on(1, "ضعفا", 0.5);
   const why = k.draw(1, "علته", 0.8);
   const cam = k.cam(NEUTRAL, [
     [0, "الصالح", { cx: 1220, cy: 600, s: 1.3 }, 1.0],
@@ -331,8 +356,7 @@ const HaltedStroke = reverent((q) => {
   return (
     <Leaf q={q} id="b2h" cam={cam} L={both}
       R={<g>{both}
-        <Write id="b2h-w" x={1300} y={380} size={56} p={weak} label="ليس ضعفًا" />
-        <Ink d="M1440 410 H1160" p={under} w={4} c={C.ink} />
+        <Stamp x={HALTED_STAMP.x} y={HALTED_STAMP.y} w={HALTED_STAMP.w} q={weak} label="ليس ضعفًا" color={C.ink} />
         <Arrow d="M1052 580 C1060 520 1100 480 1150 470" p={why} hx={1150} hy={470} ang={-10} />
         <Txt x={1230} y={480} size={34} q={why} color={C.inkSoft}>علّته:</Txt>
       </g>} />
@@ -531,6 +555,8 @@ const BareEarth = reverent((q) => {
   );
 });
 
+/** D285: ريشة الغراب في c1-s40 (المقياس والمدة بالثواني) */
+export const CROW_FEATHER = { s: 0.6, fall: 0.9 } as const;
 // ─── c1-s37 / c1-s38 / c1-s40: الغراب يحفر (نص المراجعة العلمية، الدفعة ٥: بلا «منقار ومخالب»، ولا دفن بعده) ───
 const CrowShot = reverent((q) => {
   const k = cueKit(q, ["فأرسل", "يحفر", "فتساءل"]);
@@ -542,7 +568,9 @@ const CrowShot = reverent((q) => {
   const claw = S === 1 ? bounce(t, k.at("التراب") + 0.35, k.at("التراب") + 1.15) : 0;
   const toward = k.draw(1, "ليريه", 1.0);
   const cover = k.draw(1, "يستر", 1.2);
-  const feather = S === 2 ? prog(t, k.at("الغراب", 1.4) - 0.05, k.at("الغراب", 1.4) + 1.4) : 0;
+  // D285 (بطاقة جودة تجميع 002: شاشة واقفة ٢٠٨٫٥–٢١٤٫٦ في c1-s40 تحت «المائدة ٣١» على اليمنى): ريشة الغراب على «الغراب» أكبر
+  // (CROW_FEATHER.s بدل ٠٫٣٢، كريشة c1-s1) وتسقط أسرع (CROW_FEATHER.fall)، فتقطع السكون بين طيران الغراب على «فتساءل» و«الندم»
+  const feather = S === 2 ? prog(t, k.at("الغراب", CROW_FEATHER.fall) - 0.05, k.at("الغراب", CROW_FEATHER.fall) + CROW_FEATHER.fall) : 0;
   const nadam = k.draw(2, "الندم", 0.9);
   const seal = k.on(2, "الندم", 0.6);
   const bob = S === 1 ? (Math.sin(t * 6) + 1) / 2 : 0;
@@ -572,7 +600,7 @@ const CrowShot = reverent((q) => {
       {[0, 1, 2].map((i) => <Ink key={i} d={`M${540 - i * 6} ${706 + i * 8} L${420 + i * 4} ${712 + i * 3}`} p={toward} w={2} c={C.inkSoft} />)}
       <ellipse cx={500} cy={716} rx={40} ry={9} fill="#4A3020" opacity={0.45 * (1 - cover)} />
       <ellipse cx={500} cy={714} rx={40 * cover} ry={8 * cover} fill={CLAY} opacity={0.6 * cover} />
-      <Feather x={660} y={mix(380, 716, feather)} s={0.32} q={feather} rot={-76} />
+      <Feather x={660} y={mix(380, 716, feather)} s={CROW_FEATHER.s} q={feather} rot={-76} />
       {S < 2 || away < 1 ? <Crow x={cx} y={cy} s={0.85} q={1} pose={pose} bob={bob} flap={(Math.sin(t * 9) + 1) / 2} /> : null}
       <Write id="b2c-n" x={620} y={560} size={60} p={nadam} label="الندم" />
       {/* D270: الختم ومرجعه على الصفحة اليسرى بجوار «الندم»: اليمنى تحت بطاقة «المائدة ٣١» المستمرة من c1-s38 طوال c1-s40 تقريبًا، فكان يُختم تحتها ولا يُرى */}

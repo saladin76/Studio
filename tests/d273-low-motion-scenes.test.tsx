@@ -25,7 +25,7 @@ import { channelInfo } from "../src/channel/types";
 import { HorizonShot, type HorizonShotProps } from "../src/remotion/scenes/HorizonShot";
 import { COMPARE_LEAD_Y, compareLeadY, leadLines } from "../src/remotion/dafatir/lib/scenes";
 import { DUSUR_REF_S30 } from "../src/remotion/dafatir/bidayat/ep06";
-import { OFFERINGS_ONE_RING, OFFERINGS_TEXT } from "../src/remotion/dafatir/bidayat/ep02";
+import { OFFERINGS_ONE_RING, OFFERINGS_TEXT, ONE_RING_W } from "../src/remotion/dafatir/bidayat/ep02";
 import type { Plan } from "../src/plan/types";
 
 const FPS = 30;
@@ -177,7 +177,7 @@ describe("D273: 002 c1-s10/c1-s11 — كلمات الجملة على اليمن�
   });
 });
 
-describe("D279: 002 c1-s11 — دائرة «أحدهما» حول القربان المقبول تملأ الثانية ١ بعد سكون «الله»", () => {
+describe("D279/D285: 002 c1-s11 — دائرة القربان المقبول على «فتقبّل» ونبضتها على «قربان»", () => {
   const E = OFFERINGS_ONE_RING;
   /** تقدّم رسم الدائرة (1 - strokeDashoffset) وشفافيتها، أو null إن لم تُرسم */
   const ring = (html: string) => {
@@ -189,13 +189,17 @@ describe("D279: 002 c1-s11 — دائرة «أحدهما» حول القربان
     return { p: 1 - off, o: op };
   };
 
-  it("لا شيء قبل «الله» ولا داخل نافذته (٠٫٥٤–١٫٤٤)، ثم تُرسم على «قربان» داخل الثانية ١", () => {
-    for (const t of [0.2, 0.6, 1.0, 1.4]) expect(ring(at("002/c1-s11", t)), `@${t}`).toBeNull();
-    const a = ring(at("002/c1-s11", 1.6));
-    const b = ring(at("002/c1-s11", 1.9));
+  it("D285: تُرسم على «فتقبّل» وتكتمل قبل نافذة «الله» (٠٫٥٤)، ولا تتحرك داخلها، ثم تنبض على «قربان» داخل الثانية ١", () => {
+    expect(ring(at("002/c1-s11", 0.0))).toBeNull();
+    const a = ring(at("002/c1-s11", 0.2));
+    const b = ring(at("002/c1-s11", 0.4));
     expect(a && b && b.p > a.p).toBe(true);
-    expect(b!.p).toBeGreaterThan(0.6); // أغلبها مرسوم قبل نهاية نافذة المقياس للثانية ١
-    expect(ring(at("002/c1-s11", 2.5))!.p).toBe(1);
+    for (const t of [0.6, 1.0, 1.4]) expect(ring(at("002/c1-s11", t))!.p, `@${t}`).toBe(1);
+    const scaleAt = (t: number) => Number(/translate\(1350 692\) scale\(([\d.]+)\)/.exec(at("002/c1-s11", t))?.[1] ?? NaN);
+    expect(scaleAt(1.0)).toBe(1); // لا حركة داخل نافذة «الله»
+    expect(scaleAt(1.75)).toBeGreaterThan(1.05);
+    expect(scaleAt(2.6)).toBe(1);
+    expect(ONE_RING_W).toBeGreaterThanOrEqual(16);
   });
 
   it("«قربان» يُكتب على كلمته داخل الثانية ١، و«أحدهما» على كلمتها بعده", () => {
@@ -217,7 +221,7 @@ describe("D279: 002 c1-s11 — دائرة «أحدهما» حول القربان
     expect(E.x - E.rx).toBeGreaterThan(1180 + 11); // يمين النقطة بعد ابتعادها
     expect(E.y + E.ry).toBeLessThan(812 - 20); // فوق العلامة ✓
     expect(E.y - E.ry).toBeLessThan(706 - 88); // فوق رأس القماش
-    for (const t of [1.6, 1.9, 2.5]) {
+    for (const t of [0.4, 1.75, 2.5]) {
       const sy = screenY(at("002/c1-s11", t));
       expect(sy(E.y - E.ry), `@${t}`).toBeGreaterThanOrEqual(BAND[0]);
       expect(sy(E.y + E.ry), `@${t}`).toBeLessThanOrEqual(BAND[1]);

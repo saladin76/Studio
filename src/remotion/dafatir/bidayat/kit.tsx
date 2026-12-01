@@ -403,12 +403,12 @@ export const Stone: React.FC<{ x: number; y: number; w?: number; h?: number; q: 
   );
 
 /** قربان مغطى بقماش خشن (لا أيدٍ): wind يحرك حافة القماش، t للتموج */
-export const Cloth: React.FC<{ x: number; y: number; w?: number; q: number; wind?: number; t?: number; fill?: string }> = ({ x, y, w = 150, q, wind = 0, t = 0, fill = "#C9B48A" }) => {
+export const Cloth: React.FC<{ x: number; y: number; w?: number; q: number; wind?: number; t?: number; fill?: string; drop?: number }> = ({ x, y, w = 150, q, wind = 0, t = 0, fill = "#C9B48A", drop = 30 }) => {
   if (q <= 0) return null;
   const f = wind * Math.sin(t * 7) * 14;
   const g = wind * Math.sin(t * 5 + 1) * 9;
   return (
-    <g opacity={Math.min(1, q * 1.5)} transform={`translate(${x} ${y - (1 - q) * 30})`}>
+    <g opacity={Math.min(1, q * 1.5)} transform={`translate(${x} ${y - (1 - q) * drop})`}>
       <path d={`M${-w / 2} 0 C${-w / 2 + 6} ${-60} ${-w * 0.15} ${-86} 0 ${-88} C${w * 0.18} ${-86} ${w / 2 - 8} ${-58} ${w / 2 + f} ${-4 + g} C${w * 0.2} ${10} ${-w * 0.25} ${8} ${-w / 2} 0 Z`} fill={fill} stroke={C.ink} strokeWidth={4} strokeLinejoin="round" />
       {[-0.25, 0, 0.22].map((k, i) => (
         <path key={i} d={`M${w * k} ${-80 + i * 4} C${w * k + 6} ${-50} ${w * k + (i === 2 ? f * 0.6 : 0)} ${-20} ${w * k + 4 + (i === 2 ? f : 0)} ${2}`} stroke={C.ink} strokeWidth={2} fill="none" opacity={0.45} />
