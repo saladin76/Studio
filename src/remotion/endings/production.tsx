@@ -195,7 +195,7 @@ const DafClosing: React.FC<{ credit?: string; themeId: ThemeId }> = ({ credit, t
   const line = onScreen(END_FINAL_SENTENCES["dafatir-alzaman"].closing);
   const sunY = interpolate(f, [0, d], [905, 1030], clamp);
   // نجوم الغسق تظهر واحدة بعد واحدة كل ثانية ونصف (السماء تُظلم مع الغروب)
-  const stars: [number, number, number][] = [[1500, 150, 4], [1130, 90, 3], [1760, 330, 3], [1010, 240, 3], [1660, 80, 4], [1320, 300, 3], [1860, 190, 3], [1210, 170, 4], [1580, 260, 3], [1080, 60, 3], [1440, 60, 3], [1700, 420, 3]];
+  const stars: [number, number, number][] = [[1500, 150, 4], [1130, 90, 3], [1760, 330, 3], [1010, 240, 3], [1660, 80, 4], [1320, 300, 3], [1860, 190, 3], [1210, 170, 4], [1580, 260, 3], [1080, 60, 3], [1440, 60, 3], [1780, 60, 3]];
   return (
     <AbsoluteFill style={{ background: `linear-gradient(180deg, ${D.deep} 0%, ${D.dusk} 55%, ${D.dusk2} 80%, ${D.sun} 100%)` }}>
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
