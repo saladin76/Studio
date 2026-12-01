@@ -210,3 +210,30 @@ export const composeMinuteVoice = async (plan: Plan, outDir: string, preset: Min
   }
   return { plan: { ...plan, title: `${plan.title} — بصوت الراوي`, chapters: [{ ...plan.chapters[0]!, scenes }] }, clips };
 };
+
+/**
+ * D281 (إصلاح ١ ديسمبر): حارس لقطة وسائط الدقيقة التجريبية قبل الإرسال. صوت الحلقة لا يُنسخ إلى اللقطة أصلًا
+ * (prepareRenderMedia بـ voice: false؛ كان يُنسخ لحلقة لها صوت معتمد مثل «زبدة الكتب» 001 فيرفض الإرسال)، وهذا الحارس
+ * يرفض أن يكون كلام الدقيقة صوت الحلقة بأي طريق: الدقيقة الصامتة بلا صوت أبدًا، والمصوَّتة مقاطعها هي مقاطع التجربة
+ * نفسها حرفًا، كل مصدر داخل مجلد صوت التجربة وخارج voice/ الحلقة، ولا اسم ملف من فهرس صوت الحلقة.
+ */
+export const assertTrialMinuteVoice = (mediaVoice: Record<string, { file: string }>, o: {
+  voiced: { clips: Record<string, { file: string; source: string }> } | null; trialVoiceDir: string; episodeVoiceDir: string; episodeVoiceFiles: Iterable<string> }) => {
+  const ids = Object.keys(mediaVoice);
+  if (!o.voiced) {
+    if (ids.length) throw new Error("الدقيقة التجريبية: لقطة الوسائط فيها صوت الحلقة، وهو غير متوقع.");
+    return;
+  }
+  const clips = o.voiced.clips;
+  if (ids.length !== Object.keys(clips).length || ids.some((id) => !(id in clips)))
+    throw new Error("الدقيقة التجريبية: مقاطع لقطة الوسائط ليست مقاطع صوت التجربة نفسها.");
+  const inside = (p: string, dir: string) => { const a = path.resolve(p), d = path.resolve(dir); return a === d || a.startsWith(d + path.sep); };
+  const epFiles = new Set(o.episodeVoiceFiles);
+  for (const id of ids) {
+    const c = clips[id]!;
+    if (mediaVoice[id]!.file !== c.file || path.basename(c.source) !== c.file)
+      throw new Error(`الدقيقة التجريبية: مقطع ${id} ليس ملف صوت التجربة نفسه.`);
+    if (!inside(c.source, o.trialVoiceDir) || inside(c.source, o.episodeVoiceDir) || epFiles.has(c.file))
+      throw new Error(`الدقيقة التجريبية: مقطع ${id} من صوت الحلقة، وكلام الدقيقة صوت التجربة وحده.`);
+  }
+};

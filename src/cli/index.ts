@@ -1185,6 +1185,16 @@ program
   .description("D232: حالة جهاز الرندر (النبض، والطابور، وتقدم المهمة الجارية)")
   .requiredOption("--share <path>", "المجلد المشترك على الماك، مثل /Volumes/bal-share")
   .action(async (opts: { share: string }) => {
+    // D284: المجلد يُفحص أولًا في عملية منفصلة بمهلة ١٠ ث؛ إن لم يرد لا يُلمس (المعلّق كان يوقف الأمر بلا حد)
+    const { shareReach, shareReachMessage } = await import("../render/worker/shareReach");
+    const { readQueuePlan, planLines } = await import("../render/worker/queuePlan");
+    const reach = await shareReach(path.resolve(opts.share));
+    if (reach.state !== "connected") {
+      console.log(shareReachMessage(reach));
+      for (const l of planLines(await readQueuePlan())) console.log(l);
+      process.exitCode = 2;
+      return;
+    }
     const { workerStatus } = await import("../render/worker/macJobs");
     const s = await workerStatus(path.resolve(opts.share));
     console.log(s.message);
@@ -1201,7 +1211,91 @@ program
     console.log(`الحلقة الجارية: ${rot.current ? `${rot.current.channel} ${rot.current.episode}` : "—"} · التالي: ${sum.next ?? "—"} · بعده: ${sum.after ?? "—"} · الدور بعد الجارية: ${sum.turn}`);
     const skipped = rot.log.filter((e) => e.skipped.length).slice(-3);
     for (const e of skipped) console.log(`  تُخطّي الدور (${e.at.slice(0, 16)}): ${e.skipped.join("، ")} ← أُخذت ${e.channel} ${e.episode}`);
+    // D284: الخطة المحفوظة على الماك (ما ينتظر شرطًا ولم يُرسل بعد)
+    for (const l of planLines(await readQueuePlan())) console.log(l);
     if (!s.online) process.exitCode = 2;
+  });
+
+// D284: إعادة توصيل المجلد المشترك كل دقيقة (مهمة launchd من scripts/share-mount.sh)، وفك المعلّق بالقوة
+const shareMount = program
+  .command("share-mount")
+  .description("D284: مهمة إعادة توصيل المجلد المشترك على الماك كل دقيقة: install | status");
+shareMount
+  .command("install")
+  .description("يكتب ~/Library/LaunchAgents/com.bal.share-mount.plist (كل ٦٠ ث من scripts/share-mount.sh) ويعيد تحميلها")
+  .action(async () => {
+    const { installShareMountAgent } = await import("../render/worker/shareMountAgent");
+    await installShareMountAgent({ log: (m) => console.log(m) });
+  });
+shareMount
+  .command("status")
+  .description("المهمة الحالية وفاصلها وآخر أسطر سجلها")
+  .action(async () => {
+    const { shareMountStatus, SHARE_MOUNT_INTERVAL_SEC } = await import("../render/worker/shareMountAgent");
+    const s = await shareMountStatus();
+    if (!s.installed) console.log(`المهمة غير مثبّتة (${s.file}). ثبّتها: npx bal share-mount install`);
+    else console.log(`المهمة: ${s.file} · كل ${s.interval ?? "?"} ث${s.interval !== SHARE_MOUNT_INTERVAL_SEC || !s.fromRepo ? " (قديمة: npx bal share-mount install)" : ""}`);
+    for (const l of s.tail) console.log(`  ${l}`);
+  });
+
+// D284: خطة طابور الويندوز على الماك (out/worker-studio/queue-plan.json، محلية): ما ينتظر شرطًا، يرسله الاستوديو وحده
+// حين يتحقق شرطه والمجلد يرد، بالأوامر القائمة نفسها وكل بواباتها. لا اعتماد ولا صوت ولا رندر على الماك.
+const queuePlan = program
+  .command("queue-plan")
+  .description("D284: خطة طابور الويندوز المحفوظة على الماك (ما ينتظر شرطًا): list | add | remove | run");
+queuePlan
+  .command("list")
+  .description("يعرض الخطة: المنتظر بترتيبه وسببه، وآخر ما أُرسل")
+  .option("--all", "كل ما أُرسل لا آخر ثلاثة")
+  .action(async (opts: { all?: boolean }) => {
+    const { readQueuePlan, planLines } = await import("../render/worker/queuePlan");
+    for (const l of planLines(await readQueuePlan(), { recent: opts.all ? Infinity : 3 })) console.log(l);
+  });
+queuePlan
+  .command("add")
+  .description("يضيف بندًا: scenes | assembly | prefinal | master | vertical | shorts | trial-minute (القناة بـ -c)")
+  .argument("<action>", "الفعل")
+  .argument("[episode]", "رقم الحلقة (عدا trial-minute)")
+  .option("--when <condition...>", "الشروط: scenes-approved، assembly-approved، master-approved، merged:<commit>")
+  .option("--scenes <ids>", "مع scenes: مشاهد بعينها مفصولة بفواصل")
+  .option("--short <n>", "مع shorts: شورت واحد برقمه")
+  .option("--template <id>", "مع trial-minute: القالب")
+  .option("--tag <tag>", "مع trial-minute: وسم التجربة")
+  .option("--out <dir>", "مع trial-minute: مجلد التجربة على الماك")
+  .option("--order <n>", "الترتيب (الأصغر أولًا؛ الافتراضي بعد الموجود)")
+  .option("--backup", "احتياطي: لا يُرسل إلا والطابور فارغ")
+  .option("--note <text>", "ملاحظة")
+  .action(async (action: string, episode: string | undefined, opts: { when?: string[]; scenes?: string; short?: string; template?: string; tag?: string; out?: string; order?: string; backup?: boolean; note?: string }) => {
+    const Q = await import("../render/worker/queuePlan");
+    const { currentChannelId } = await import("../channel");
+    const e = await Q.addPlanEntry({
+      channel: currentChannelId(), action: action as never, ...(episode ? { episode } : {}),
+      ...(opts.scenes ? { scenes: opts.scenes.split(",").map((x) => x.trim()).filter(Boolean) } : {}),
+      ...(opts.short !== undefined ? { short: Number(opts.short) } : {}),
+      ...(opts.template ? { template: opts.template } : {}), ...(opts.tag ? { tag: opts.tag } : {}), ...(opts.out ? { out: path.resolve(opts.out) } : {}),
+      ...(opts.order !== undefined ? { order: Number(opts.order) } : {}), backup: Boolean(opts.backup), ...(opts.note ? { note: opts.note } : {}),
+      conditions: (opts.when ?? []).map(Q.parseCondition),
+    });
+    console.log(`أُضيف ${e.id}: ${Q.entryLabel(e)} · ${e.conditions.length ? e.conditions.map(Q.conditionLabel).join(" و") : "بلا شرط"}${e.backup ? " (احتياطي)" : ""}. يرسله الاستوديو حين يتحقق شرطه والويندوز متصل.`);
+  });
+queuePlan
+  .command("remove")
+  .description("يحذف بندًا من الخطة برقمه (p3 مثلًا)")
+  .argument("<id>", "رقم البند")
+  .action(async (id: string) => {
+    const { removePlanEntry, entryLabel } = await import("../render/worker/queuePlan");
+    console.log(`حُذف ${id}: ${entryLabel(await removePlanEntry(id))}.`);
+  });
+queuePlan
+  .command("run")
+  .description("دورة واحدة الآن (كما يفعل الاستوديو كل دقيقة): يرسل ما تحقق شرطه بالبوابات نفسها")
+  .option("--share <path>", "المجلد المشترك على الماك", "/Volumes/bal-share")
+  .action(async (opts: { share: string }) => {
+    const { runQueuePlan } = await import("../render/worker/queuePlan");
+    const r = await runQueuePlan({ share: path.resolve(opts.share) });
+    if (!r.ran) { console.log(r.reason); return; }
+    const label = { submitted: "أُرسل", waiting: "ينتظر", refused: "رُفض", "retry-later": "يُعاد لاحقًا" } as const;
+    for (const x of r.rows) console.log(`- ${x.id}: ${label[x.outcome]} — ${x.message}`);
   });
 
 program
@@ -1255,6 +1349,8 @@ const trialMinuteAction = async (template: string, opts: { share: string; tag: s
     console.log(`إعداد «${preset}» (${V.minuteVoiceDir(out, preset)}): ثبات ${sum.stability}، تشابه ${sum.similarityBoost}، تعبير ${sum.style ?? "لا يقبله النموذج"}، سرعة ${sum.speed ?? "—"}، تمديد بعد التوليد ${sum.postTempo}، أمر أداء ${sum.direction ? `[${sum.direction}]` : "بلا"}.`);
     console.log(`صوت الدقيقة (${est.model}، نبرة ${est.tone}، إعداد «${preset}»): ${est.rows.length} جملة، الناقص ${est.pending.length} — ${est.chars} حرفًا ≈ ${est.credits} رصيد.`);
     for (const r of est.pending) console.log(`  ${r.key} (${r.chars}): ${r.body}`);
+    // الإعادة بعد توليد مدفوع: لا جملة ناقصة = لا طلب ولا رصيد، فلا يُطلب تأكيد (وأي --confirm-credits يُتجاهل) ويُرسل مباشرة
+    if (!est.pending.length) console.log(`كل جمل الدقيقة مولَّدة من قبل في ${V.minuteVoiceDir(out, preset)}؛ لا طلب صوت ولا رصيد (0)، والإرسال بالصوت نفسه.`);
     if (est.pending.length) {
       if (opts.confirmCredits === undefined) { console.log(`لم يُرسل شيء. للتوليد ثم الإرسال: أعد الأمر نفسه (بـ --voice-preset ${preset}) مع --confirm-credits ${est.credits}`); return; }
       const { elevenLabsFromEnv } = await import("../voice/elevenlabs");

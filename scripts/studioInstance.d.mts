@@ -1,5 +1,10 @@
+type LsofOpts = { lsof?: string; timeoutMs?: number };
+export declare const COMMAND_TIMEOUT_MS: number;
+export declare const runLimited: (cmd: string, args: string[], timeoutMs?: number) => Promise<string | null>;
 export declare const portFree: (port: number) => Promise<boolean>;
-export declare const listeners: (port: number) => number[];
-export declare const cwdOf: (pid: number) => string | null;
+export declare const listeners: (port: number, opts?: LsofOpts) => Promise<number[] | null>;
+export declare const cwdOf: (pid: number, opts?: LsofOpts) => Promise<string | null>;
 export declare const alive: (pid: number) => boolean;
-export declare const freePort: (port: number, root: string, opts?: { strict?: boolean; log?: (m: string) => void; error?: (m: string) => void }) => Promise<boolean>;
+export declare const INSTANCE_PATH: string;
+export declare const instanceOf: (port: number, timeoutMs?: number) => Promise<{ pid: number; root: string } | null>;
+export declare const freePort: (port: number, root: string, opts?: LsofOpts & { strict?: boolean; log?: (m: string) => void; error?: (m: string) => void }) => Promise<boolean>;

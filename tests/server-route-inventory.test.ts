@@ -60,6 +60,8 @@ const INVENTORY: Record<string, string> = {
   "GET sync": "send 200",
   "POST sync": "send 200",
   "POST sync/restart": "send 200",
+  // D284: «الويندوز مش متصل» (حالة المجلد المشترك بالفحص المحدود بزمن)
+  "GET worker-share": "reached",
   "GET update": "send 200",
   "POST update": "send 200",
   "POST update/resolve": "reached",

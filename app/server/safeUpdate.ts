@@ -199,7 +199,9 @@ export const safeFastForward = async (
     try {
       const lb = await import("../../src/studio/ledgerBackup.ts");
       const share = process.env.BAL_SHARE || "/Volumes/bal-share";
-      const target = existsSync(share) ? share : path.join(backupRoot(), "ledger-offline");
+      // D284: المجلد المشترك يُفحص في عملية منفصلة بمهلة؛ المعلّق كغير الموصول (النسخة على هذا الجهاز)
+      const { shareConnected } = await import("../../src/render/worker/shareReach.ts");
+      const target = await shareConnected(share) ? share : path.join(backupRoot(), "ledger-offline");
       if (!existsSync(target)) await mkdir(target, { recursive: true });
       await lb.backupLedgers(root, target, "update");
     } catch (e) { return { ok: false, message: `تعذّرت نسخة السجل الاحتياطية قبل التحديث؛ لم يُعدل أي ملف. (${(e as Error).message})` }; }

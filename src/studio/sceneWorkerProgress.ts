@@ -19,6 +19,7 @@ import { studioDir, readStudioIndex, type StudioJobRecord } from "../render/work
 import { isNotSavedYetError } from "../render/worker/macSide";
 import { HEARTBEAT_STALE_MS, heartbeatFile, pendingJobs, queuePaths, readProgress, writeJsonAtomic, type Heartbeat } from "../render/worker/protocol";
 import { arNum } from "../i18n/sceneNames";
+import { shareReachMessage, type ShareReach } from "../render/worker/shareReach";
 
 /* ── نية الإنتاج ── */
 
@@ -156,14 +157,18 @@ const failedReason = async (share: string, id: string) => {
 
 export const sceneWorkerStatus = async (scriptPath: string, o: {
   share: string; sync?: SyncView; now?: Date; importing?: boolean;
+  /** D284: حالة المجلد من الفحص المحدود بزمن (shareReach)؛ غير «connected» = لا وصول إلى المجلد أبدًا في هذه القراءة */
+  reach?: ShareReach;
 }): Promise<SceneWorkerRead> => {
   const now = o.now ?? new Date();
   const share = o.share;
-  const mounted = existsSync(share);
+  const mounted = o.reach ? o.reach === "connected" : existsSync(share);
   const hb = mounted ? await readHeartbeat(share) : null;
   const online = Boolean(hb && now.getTime() - Date.parse(hb.at) < HEARTBEAT_STALE_MS);
   const worker = { mounted, online, busy: online && hb?.state === "busy", ...(hb?.job && online ? { job: hb.job } : {}), ...(hb ? { at: hb.at } : {}) };
-  const offline = !mounted
+  const offline = o.reach === "hung"
+    ? shareReachMessage({ share, state: "hung" })
+    : !mounted
     ? `المجلد المشترك لجهاز الرندر (${share}) غير موصول على هذا الماك الآن؛ صِله من Finder.`
     : !online ? "جهاز الرندر غير متصل الآن؛ يبدأ حين يعود." : "";
   const scenes: Record<string, SceneWorkerState> = {};

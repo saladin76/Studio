@@ -237,13 +237,28 @@ const PileShot = reverent((q) => {
 });
 
 /** خانة على هامش الصفحة اليسرى (بلا ترقيم: دفعة المحرر ٣ حذفت «الأول:» و«والثالث:») */
-const Mark: React.FC<{ y: number; q: number; children?: React.ReactNode }> = ({ y, q, children }) =>
+const Mark: React.FC<{ y: number; q: number; h?: number; children?: React.ReactNode }> = ({ y, q, h = 140, children }) =>
   q <= 0 ? null : (
     <g opacity={Math.min(1, q * 1.4)}>
-      <rect x={250} y={y - 70} width={620} height={140} rx={10} fill="rgba(251,244,230,0.5)" stroke={C.ink} strokeWidth={3} />
+      <rect x={250} y={y - h / 2} width={620} height={h} rx={10} fill="rgba(251,244,230,0.5)" stroke={C.ink} strokeWidth={3} />
       {children}
     </g>
   );
+
+/**
+ * إصلاح c1-s13 (رندر الويندوز ١ ديسمبر، المهمة dafatir-alzaman-006-scene-c1-s13-bc054e2f79c6: الحركة ٥٠٪، ساكن ٠:٠٤–٠:٠٧):
+ * «هود ٣٧–٣٩» المستمرة على اليمنى طوال c1-s13 والكاميرا على الدفتر كله (D217)، فمفاتيح كاميرا المرحلة لا تعمل، وخط الأفق
+ * (خط أفقي رفيع يمتد) لا يلتقطه المقياس (امتداده يفسّره انزياح بكسلين)، و«على من ينزل العذاب» بلا حدث.
+ * الخانة الثانية صارت أطول (٦٣٥–٨٢٥) وفيها كل ما في الجملة كتابةً على كلماته (لا هيئة لنوح عليه السلام: اسمه مكتوبًا وحده، D253؛ ولا رسم للعذاب):
+ * «نوحٌ عليه السلام» ← الاسم؛ «وأنذرهم» ← «أنذرهم»؛ «سيعلمون» ← «سيعلمون» بجوارها (وخط الأفق كما كان)؛ «على من ينزل العذاب» ← العبارة بالحبر الخفيف.
+ */
+export const THREE_MARKS_S13 = {
+  box: { y: 730, h: 190 },
+  name: { x: 560, y: 690, size: 36 },
+  warn: { x: 690, y: 755, size: 42 },
+  know: { x: 430, y: 755, size: 42 },
+  whom: { x: 560, y: 808, size: 32 },
+} as const;
 
 // ─── c1-s11 / c1-s13: خانتان على الهامش ───
 // دفعة المحرر ٣ (رد المحرر ٢٧ نوفمبر، البند ٣): حُذف التمهيد «نقف عند ثلاثة أشياء في هذه الآيات.» (c1-s10) والبند الثاني «والثاني: أن قومه…» (c1-s12)،
@@ -264,6 +279,12 @@ const ThreeMarks = reverent((q) => {
   const amr = k.draw(0, "أمر", 0.7), wahy = k.draw(0, "بوحي", 0.7), inaya = k.draw(0, "حفظه", 0.9);
   const warn = k.draw(1, "وانذرهم", 0.8);
   const dawn = k.draw(1, "سيعلمون", 1.4);
+  // c1-s13 (١ ديسمبر): الاسم والكلمة والعبارة تُكتب على كلماتها داخل الخانة الثانية (THREE_MARKS_S13)
+  const name = k.span(1, "نوح", "السلام", 0.9);
+  const know = k.draw(1, "سيعلمون", 0.9);
+  // «على#2»: المرسى يطابق بداية الكلمة بعد التطبيع، و«عليه» قبلها تبدأ بـ«علي» أيضًا
+  const whom = k.span(1, "على#2", "العذاب", 0.9);
+  const M2 = THREE_MARKS_S13;
   const cam = k.cam(NEUTRAL, [
     [0, "أمر", { cx: 600, cy: 420, s: 1.2 }, 1.0],
     [0, "يصنع", { cx: 1300, cy: 640, s: 1.2 }, 1.0],
@@ -280,8 +301,11 @@ const ThreeMarks = reverent((q) => {
         <Write id="b6tm-w" x={450} y={362} size={40} p={wahy} label="بوحي" font="tajawal" />
         <Write id="b6tm-i" x={530} y={402} size={30} p={inaya} label="حفظه وعنايته" font="tajawal" color={C.inkSoft} />
       </Mark>
-      <Mark y={700} q={box2}>
-        <Write id="b6tm-y" x={420} y={742} size={42} p={warn} label="أنذرهم" />
+      <Mark y={M2.box.y} h={M2.box.h} q={box2}>
+        <Write id="b6tm-n" x={M2.name.x} y={M2.name.y} size={M2.name.size} p={name} label="نوح عليه السلام" />
+        <Write id="b6tm-y" x={M2.warn.x} y={M2.warn.y} size={M2.warn.size} p={warn} label="أنذرهم" />
+        <Write id="b6tm-k" x={M2.know.x} y={M2.know.y} size={M2.know.size} p={know} label="سيعلمون" />
+        <Write id="b6tm-o" x={M2.whom.x} y={M2.whom.y} size={M2.whom.size} p={whom} label="على من ينزل العذاب" font="tajawal" color={C.inkSoft} />
       </Mark>
       <Ink d={`M160 ${DRY} H960`} p={dawn} w={6} c={C.ink} />
     </g>
@@ -319,6 +343,9 @@ const PlanksRise = reverent((q) => {
   const k = cueKit(q, ["الملأ"]);
   const { t } = k;
   const name = k.span(0, "نوح", "السلام", 0.9);
+  // ١ ديسمبر (رندر الويندوز e2a992294085: ٨٨٪، الثانية الأولى ٠٫١ وحدها): كتابة الاسم وحدها أصغر من أن يلتقطها المقياس،
+  // فاللوحان الأوّلان يُرصّان على «كان نوح» (العمل جارٍ)، بدل أن يكونا حاضرين من أول إطار
+  const p0 = prog(t, k.at("كان") - 0.05, k.at("كان") + 0.45), p1 = prog(t, k.at("نوح") - 0.05, k.at("نوح") + 0.45);
   const a = prog(t, k.at("يصنع") - 0.05, k.at("يصنع") + 0.4), b = prog(t, k.at("يصنع") + 0.35, k.at("يصنع") + 0.8);
   const shade = k.on(0, "السفينة", 0.8);
   const ship = k.draw(0, "السفينة", 0.9);
@@ -330,7 +357,7 @@ const PlanksRise = reverent((q) => {
     <Leaf q={q} id="b6pr" cam={cam}
       L={<g><Dry cr={0} grid={0} /><Road y={L6.road.y} q={road} x1={960} />
         <Write id="b6pr-n" x={L6.name.x} y={L6.name.y} size={L6.name.size} p={name} label="نوح عليه السلام" />
-        <Pile x={L6.pile.x} y={L6.pile.y} qs={[1, 1, a, b, fifth]} shade={0.15 + 0.25 * shade} />
+        <Pile x={L6.pile.x} y={L6.pile.y} qs={[p0, p1, a, b, fifth]} shade={0.15 + 0.25 * shade} />
         <Write id="b6pr-s" x={L6.ship.x} y={L6.ship.y} size={L6.ship.size} p={ship} label="السفينة" />
         <Write id="b6pr-m" x={L6.mala.x} y={L6.mala.y} size={L6.mala.size} p={mala} label="الملأ من قومه" font="tajawal" color={C.inkSoft} />
       </g>}
