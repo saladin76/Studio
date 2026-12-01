@@ -24,7 +24,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!(await freePort(PORT, root, { strict: true }))) process.exit(1);
 // بقايا نسخ هذا المجلد على المنافذ التالية (كانت تبدأ هناك حين يُشغل 4321)
 for (let p = PORT + 1; p <= PORT + 8; p++) {
-  if (!(await portFree(p)) && listeners(p).some((pid) => cwdOf(pid) === root)) await freePort(p, root, { strict: false });
+  if (await portFree(p)) continue;
+  // D284: lsof محدود بزمن؛ إن لم يجب (null) تُترك المنافذ التالية كما هي ولا يتأخر التشغيل
+  const pids = await listeners(p);
+  let mine = false;
+  for (const pid of pids ?? []) if (await cwdOf(pid) === root) { mine = true; break; }
+  if (mine) await freePort(p, root, { strict: false });
 }
 
 const viteBin = path.join(root, "node_modules", "vite", "bin", "vite.js");

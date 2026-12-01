@@ -55,6 +55,16 @@ export const handleMaintenanceRoutes = async (ctx: RouteCtx): Promise<boolean> =
     return send(res, 200, sync.state), true;
   }
 
+  // D284: «الويندوز مش متصل» في أعلى الاستوديو: حالة المجلد المشترك من الفحص المحدود بزمن (عملية منفصلة، ١٠ ث، محفوظة)،
+  // فلا يقف الطلب على مجلد معلّق. قراءة فقط. على غير الماك لا مجلد مشترك يُنتظر (relevant: false).
+  if (parts[0] === "worker-share" && parts.length === 1 && req.method === "GET") {
+    const [reach, toWorker, permit] = await Promise.all([load("/src/render/worker/shareReach.ts"), load("/src/studio/sceneToWorker.ts"), load("/src/render/macRenderPermit.ts")]);
+    const share: string = toWorker.studioSharePath();
+    if (!permit.isMacHost() && !process.env.BAL_SHARE) return send(res, 200, { relevant: false, state: "connected", message: "" }), true;
+    const r = await reach.shareReach(share);
+    return send(res, 200, { relevant: true, state: r.state, at: r.at, message: reach.shareReachMessage(r), label: r.state === "connected" ? "" : reach.WINDOWS_NOT_CONNECTED }), true;
+  }
+
   // التحديث من GitHub
   if (parts[0] === "update") {
     // «أبقِ نسختي» / «خذ الجديد» لملف واحد تعارض فيه تعديل المالك مع التحديث (D95)

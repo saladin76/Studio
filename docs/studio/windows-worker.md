@@ -65,7 +65,7 @@ schtasks /Create /F /TN "bal-render-worker" /SC ONLOGON /RL LIMITED /TR "cmd /c 
 
 ## على الماك
 
-**إعادة التوصيل آليًا:** مهمة launchd `com.bal.share-mount` (`~/Library/LaunchAgents/`) تشغّل `.handoff/scratchpad-25nov/share-mount.sh` عند الدخول وكل ٥ دقائق. إن لم يكن `/Volumes/bal-share` موصولًا، والجهاز ظاهرًا على الشبكة، وكلمة السر محفوظة في Keychain، يوصله بـ `mount volume "smb://balshare@192.168.1.129/bal-share"` بلا نافذة. السجل في `share-mount.log` بجواره. يحتاج: عنوانًا ثابتًا للويندوز من الراوتر (DHCP reservation)، وحفظ كلمة السر مرة في Keychain (Connect to Server مع «Remember this password in my keychain»).
+**إعادة التوصيل آليًا (D284):** مهمة launchd `com.bal.share-mount` (`~/Library/LaunchAgents/`) تشغّل `scripts/share-mount.sh` من المستودع عند الدخول وكل **دقيقة** (تثبيتها أو تحديثها: `npx bal share-mount install`؛ وحالتها: `npx bal share-mount status`). إن كان `/Volumes/bal-share` موصولًا ولا يرد خلال ١٠ ثوانٍ (معلّق) يفكه بالقوة (`diskutil unmount force`) ثم يوصله؛ وإن لم يكن موصولًا، والجهاز ظاهرًا على الشبكة، وكلمة السر محفوظة في Keychain، يوصله بـ `mount volume "smb://balshare@192.168.1.129/bal-share"` بلا نافذة. كل أمر بمهلة فلا يعلق السكربت أبدًا، والسجل بالعربية في `~/Library/Logs/bal-share-mount.log` (سطر عند تغيّر الحالة). يحتاج: عنوانًا ثابتًا للويندوز من الراوتر (DHCP reservation)، وحفظ كلمة السر مرة في Keychain (Connect to Server مع «Remember this password in my keychain»). والاستوديو لا ينتظر المجلد: يفحصه في عملية منفصلة بمهلة ١٠ ث ويظهر «الويندوز مش متصل» إن لم يرد.
 
 
 اربط المجلد المشترك مرة (Finder ← Go ← Connect to Server ← `smb://Salah/bal-share`)، فيظهر في `/Volumes/bal-share`. ثم:

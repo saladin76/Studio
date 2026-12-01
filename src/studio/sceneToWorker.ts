@@ -11,9 +11,9 @@
  *   الإذن كما كان؛ وبلا إذن (الحال الدائم) يُرسل المشهد إلى جهاز الرندر.
  * - `BAL_SCENE_RENDER_TARGET=worker` يفرض الإرسال (للاختبارات)؛ ولا قيمة تفرض الرندر على الماك.
  */
-import { existsSync } from "node:fs";
 import { isMacHost, readMacRenderPermit } from "../render/macRenderPermit";
 import { submitStudioScenes } from "../render/worker/studioJobs";
+import { shareReach, shareReachMessage } from "../render/worker/shareReach";
 
 /** المجلد المشترك على الماك، كما يقرؤه الاستوديو للنسخة اليومية من السجل (BAL_SHARE، وإلا /Volumes/bal-share). */
 export const studioSharePath = () => process.env.BAL_SHARE || "/Volumes/bal-share";
@@ -36,7 +36,10 @@ export type SceneSentToWorker = {
 /** يرسل مشهدًا واحدًا إلى طابور جهاز الرندر؛ أي رفض (مجلد غير موصول، ملفات غير محفوظة، بوابة) يُرمى برسالته العربية كما هي. */
 export const sendSceneToWorker = async (ep: string, sceneId: string, o: { share?: string } = {}): Promise<SceneSentToWorker> => {
   const share = o.share ?? studioSharePath();
-  if (!existsSync(share)) throw new Error(shareNotMountedMessage(share));
+  // D284: لا وصول مباشر إلى المجلد قبل فحصه في عملية منفصلة بمهلة (المعلّق كان يوقف الاستوديو كله)
+  const reach = await shareReach(share);
+  if (reach.state === "not-mounted") throw new Error(shareNotMountedMessage(share));
+  if (reach.state === "hung") throw new Error(`لم يُرسل المشهد: ${shareReachMessage(reach)} اضغط «أنتج هذا المشهد» من جديد بعد أن يعود.`);
   const r = await submitStudioScenes(ep, share, { scenes: [sceneId] });
   const fresh = r.sent.length > 0;
   const job = r.sent[0] ?? r.existing[0] ?? "";
