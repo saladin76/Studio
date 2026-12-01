@@ -23,8 +23,8 @@ import { Providers } from "../src/remotion/Providers";
 import { loadChannel, loadChannelIdentity } from "../src/channel";
 import { channelInfo } from "../src/channel/types";
 import { HorizonShot, type HorizonShotProps } from "../src/remotion/scenes/HorizonShot";
-import { CROW_FEATHER, HALTED_STAMP, OFFER_DROP, OFFER_SLIDE } from "../src/remotion/dafatir/bidayat/ep02";
-import { HEARTH_GLOW, MARGIN_ROWS, ONE_UMMA_WORD } from "../src/remotion/dafatir/bidayat/ep03";
+import { CROW_ASK, CROW_FEATHER, HALTED_STAMP, OFFER_DROP, OFFER_SLIDE } from "../src/remotion/dafatir/bidayat/ep02";
+import { HEARTH_GLOW, MARGIN_ROWS, ONE_UMMA_JOIN, ONE_UMMA_WORD } from "../src/remotion/dafatir/bidayat/ep03";
 import { tailTrimFor } from "../src/studio/assembleScenes";
 import type { Plan } from "../src/plan/types";
 
@@ -109,7 +109,8 @@ describe("D285: c2-s11 — «الناس» وهج المواقد، و«أمة و�
   it("الوهج يتسع ويدفأ في نصف ثانية على «الناس»", () => {
     const r = (t: number) => Math.max(...[...at("c2-s11", t).matchAll(/<circle cx="0" cy="-12" r="([\d.]+)"/g)].map((m) => Number(m[1])));
     expect(r(1.7)).toBeCloseTo(44, 0); // owner-pin-ok: موضع أو قيمة من كود اللقطة لا من محتوى المالك
-    expect(r(2.3)).toBeCloseTo(44 * (1 + HEARTH_GLOW.r), 0); // owner-pin-ok: نصف قطر الوهج من كود الموقد
+    // D288: موجة «كانوا» تبدأ ٢٫٢٤ فوق الوهج، فالأكبر عند ٢٫٣ لا يقل عن وهج «الناس»
+    expect(r(2.3)).toBeGreaterThanOrEqual(44 * (1 + HEARTH_GLOW.r) - 0.5);
   });
   it("«أمة واحدة» بحجم ONE_UMMA_WORD تُكتب على «أمة» على اليسرى", () => {
     expect(ONE_UMMA_WORD.size).toBeGreaterThanOrEqual(80);
@@ -143,5 +144,26 @@ describe("D286: سكوت آخر الحلقة يُقص في التجميع لا �
     expect(1.709 - tailTrimFor(1.709)).toBeLessThan(1);
     // ما دون العتبة لا يُمس
     expect(tailTrimFor(0.85)).toBe(0); // owner-pin-ok: عتبة القص
+  });
+});
+
+describe("D288: c1-s40 و c2-s11 — أحداث أكبر بعد رندر D285 (٧١٪ و٢٩٪)", () => {
+  it("c1-s40: «؟» تظهر على «كيف»، وحلقة أثر الحفر تتسع على «مثل»", () => {
+    expect(CROW_ASK.size).toBeGreaterThanOrEqual(140);
+    const ring = (t: number) => Number(at("c1-s40", t).match(/<circle cx="560" cy="706" r="([\d.]+)"/)?.[1] ?? 0);
+    expect(ring(2.7)).toBe(0); // owner-pin-ok: قيمة من كود اللقطة
+    expect(ring(3.4)).toBeGreaterThan(ring(2.95));
+    expect(at("c1-s40", 1.2)).not.toEqual(at("c1-s40", 1.65));
+  });
+
+  it("c2-s11: وهج يمر على المواقد بين «كانوا» و«أمة»، ثم شريط واحد يتسع على «أمة»", () => {
+    const glow = (t: number) => [...at("c2-s11", t).matchAll(/<circle cx="0" cy="-12" r="([\d.]+)"/g)].map((m) => Number(m[1]));
+    // الموقد الأيسر الظاهر (الأخير) يتوهج بعد الأيمن
+    const a = glow(3.2), b = glow(3.9);
+    expect(a.join()).not.toEqual(b.join());
+    const band = (t: number) => Number(at("c2-s11", t).match(/<rect x="[\d.-]+" y="530" width="([\d.]+)" height="110"/)?.[1] ?? 0);
+    expect(band(4.05)).toBe(0); // owner-pin-ok: قيمة من كود اللقطة
+    expect(band(4.7)).toBeGreaterThan(1000);
+    expect(ONE_UMMA_JOIN.step * 10).toBeLessThan(2.5);
   });
 });
