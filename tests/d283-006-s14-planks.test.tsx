@@ -117,7 +117,7 @@ describe("D283: 006 c1-s14 — الألواح على الصفحة اليسرى �
     // و«نوح عليه السلام» يُكتب بالحبر من «نوح» إلى «السلام»
     const base = (t: number) => planks(at(t)).slice(0, 2);
     expect(Math.max(...base(0.0).map((p) => p.o), 0)).toBeLessThan(0.2);
-    expect(base(0.95).length).toBe(2);
+    expect(base(0.95).length).toBe(2); // owner-pin-ok: عدد اللوحين الأوّلين في الإطار المرسوم من PROPS المثبّتة
     expect(Math.min(...base(0.95).map((p) => p.o))).toBeGreaterThan(0.9);
     expect(n(0.3)).toBe(0);
     expect(n(0.9)).toBeGreaterThan(n(0.5));

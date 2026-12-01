@@ -14,7 +14,7 @@ import { CAPTION_TOP, DRAW_ZONE, EL_SIZE, LINKED, PAGE_A, QUOTE_STRIP_TOP, STACK
 import { captionAt } from "../src/remotion/dafatir/vertical/VerticalNotebookBoard";
 import { QUOTE_BOUNDS, portraitQuoteLayout, quoteRefLine } from "../src/remotion/dafatir/horizon/portraitQuote";
 import { captionBox, insideSafe, safeRect } from "../src/remotion/safeArea";
-import { assertTemplatesApproved, loadApprovals, PROPOSED, sceneTemplateKeys } from "../src/plan/templateApproval";
+import { assertTemplatesApproved, loadApprovals, OWNER_APPROVED, PROPOSED, sceneTemplateKeys } from "../src/plan/templateApproval";
 import { registryTemplateKeys } from "../src/plan/templateRegistryKeys";
 import { STORYBOARD_SETS, buildStillsJob, validateStillsJob } from "../src/render/worker/stillsProtocol";
 
@@ -138,11 +138,20 @@ describe("D243: ستوري بورد النسخة العمودية لدفاتر �
       expect(t?.approval).toBeUndefined();
     }
     for (const s of VB_SCENES) {
+      // عقد لا تثبيت (KI-068): المالك يختار من «بانتظارك» (اعتمد ٢ و٣ و٤ صباح ١ ديسمبر)، فالمشهد إما «مقترح» بلا اعتماد،
+      // وإما «معتمد من المالك» بسجل كامل لنموذج من نماذج هذا المشهد نفسه
       const t = a.templates[`storyboard:${VB_FOLDER}/مشهد-${s.scene}`];
-      expect(t?.status).toBe(PROPOSED);
+      const variants = VB_BOARDS.filter((b) => b.scene === s.scene).map(vbVariantName);
       expect(t?.channel).toBe("dafatir-alzaman"); // owner-pin-ok: قناة الستوري بورد من الكود
-      expect(t?.variants).toEqual(VB_BOARDS.filter((b) => b.scene === s.scene).map(vbVariantName));
-      expect(t?.approval).toBeUndefined();
+      expect(t?.variants).toEqual(variants);
+      if (t?.status === OWNER_APPROVED) {
+        expect(t.approval?.by).toBeTruthy();
+        expect(Number.isNaN(Date.parse(String(t.approval?.at)))).toBe(false);
+        expect(variants).toContain(t.approval?.variant);
+      } else {
+        expect(t?.status).toBe(PROPOSED);
+        expect(t?.approval).toBeUndefined();
+      }
     }
   });
 
