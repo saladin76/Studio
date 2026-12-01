@@ -171,12 +171,12 @@ export const BookMoment: React.FC<{ uid: string; motion: BoMotion; variant: BoVa
       const open = smooth(seg(p, 0.15, 0.45));
       const shift = (1 - smooth(seg(p, 0.1, 0.45))) * -405;
       const sun = smooth(seg(p, 0.78, 1));
-      const flips = [0.35, 0.47, 0.59].map((a) => seg(p, a, a + 0.22));
+      const flips = [0.47, 0.57, 0.67].map((a) => seg(p, a, a + 0.18));
       body = (
         <g transform={`translate(${shift} 0)`}>
           <Spread uid={uid} left={open > 0.5 ? 1 : 0} />
           {open > 0.5 ? <Sunset uid={uid} sun={sun} line={smooth(seg(p, 0.8, 1))} /> : null}
-          {flips.map((f, i) => <FlipLeaf key={i} id={`${uid}-f${i}`} p={f} front={<OldPage side="r" />} />)}
+          {flips.map((f, i) => <FlipLeaf key={i} id={uid} p={f} front={<OldPage side="r" />} />)}
           <Spine />
           <Cover p={open} />
           {/* الشريط: يرتفع من أسفل الدفتر ثم يستقر في الكعب */}
@@ -207,7 +207,7 @@ export const BookMoment: React.FC<{ uid: string; motion: BoMotion; variant: BoVa
       body = (
         <g>
           <Spread uid={uid} L={L} R={<SectionPage uid={uid} w={smooth(seg(p, 0.45, 1))} />} />
-          <FlipLeaf id={`${uid}-flip`} p={f} front={<OldPage side="r" />} />
+          <FlipLeaf id={uid} p={f} front={<OldPage side="r" />} />
           <Spine />
         </g>
       );
@@ -224,13 +224,13 @@ export const BookMoment: React.FC<{ uid: string; motion: BoMotion; variant: BoVa
               <clipPath id={`${uid}-corner`}><path d={`M1770 ${PAGE_BOT - 6 - c} L1770 ${PAGE_BOT - 6} L${1770 - c} ${PAGE_BOT - 6} Z`} /></clipPath>
               <g clipPath={`url(#${uid}-corner)`}>
                 <rect x={1300} y={500} width={480} height={460} fill={C.page} />
-                <text x={1700} y={PAGE_BOT - 40} textAnchor="end" direction="rtl" style={{ fontFamily: AMIRI, fontWeight: 700, fontSize: 56, fill: C.inkText }}>{BO_SAMPLE.section}</text>
+                <text x={1740} y={PAGE_BOT - 40} textAnchor="start" direction="rtl" style={{ fontFamily: AMIRI, fontWeight: 700, fontSize: 56, fill: C.inkText }}>{BO_SAMPLE.section}</text>
               </g>
               <path d={`M1770 ${PAGE_BOT - 6 - c} L${1770 - c} ${PAGE_BOT - 6} L${1770 - c * 0.92} ${PAGE_BOT - 6 - c * 0.92} Z`} fill="#E6D3B0" stroke={C.ink} strokeWidth={3} />
               <path d={`M1770 ${PAGE_BOT - 6 - c} L${1770 - c} ${PAGE_BOT - 6}`} stroke="#2B1E14" strokeWidth={10} opacity={0.12} />
             </g>
           ) : null}
-          <FlipLeaf id={`${uid}-flip`} p={f} front={<OldPage side="r" />} />
+          <FlipLeaf id={uid} p={f} front={<OldPage side="r" />} />
           <Spine />
         </g>
       );
@@ -240,7 +240,7 @@ export const BookMoment: React.FC<{ uid: string; motion: BoMotion; variant: BoVa
       body = (
         <g>
           <Spread uid={uid} L={L} R={<SectionPage uid={uid} w={smooth(seg(p, 0.7, 1))} />} />
-          {flips.map((f, i) => <FlipLeaf key={i} id={`${uid}-f${i}`} p={f} front={<g opacity={0.5}><OldPage side="r" /></g>} />)}
+          {flips.map((f, i) => <FlipLeaf key={i} id={uid} p={f} front={<g opacity={0.5}><OldPage side="r" /></g>} />)}
           <Spine />
           {drop > 0 ? <Ribbon x={GUTTER + 18} y={PAGE_TOP - 220 + 214 * drop} h={200} /> : null}
         </g>
@@ -280,7 +280,7 @@ export const BookMoment: React.FC<{ uid: string; motion: BoMotion; variant: BoVa
       const move = smooth(seg(p, 0.45, 1));
       const s = mix(1, 0.36, move);
       // الدفتر المغلق مركزه (١٣٧٣، ٥١٠) في العالم: يبدأ في وسط الشاشة وينتهي أعلى اليمين (١٥٨٠، ٣٠٠) صغيرًا
-      const tx = mix(-413, 1580 - 960 - 413 * 0.36, move);
+      const tx = mix(-413 * close, 1580 - 960 - 413 * 0.36, move);
       const ty = mix(0, 300 - 540 + 30 * 0.36, move);
       const slots = smooth(seg(p, 0.7, 1));
       body = (
