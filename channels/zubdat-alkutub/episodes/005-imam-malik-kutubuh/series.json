@@ -15,7 +15,7 @@
         "bg": "#FFFFFF",
         "ink": "#111111"
       },
-      "motif": "ruled",
+      "motif": "highlighter",
       "fonts": {
         "heading": "Lalezar",
         "body": "Tajawal",
