@@ -339,7 +339,7 @@ const DEMO_INK: Record<EndChannel, string> = { balislam: "#2E3A2A", "dafatir-alz
 /** سطر صغير يسمّي العنصر في الدقيقة (للمالك وحده) */
 export const DemoLabel: React.FC<{ text: string; channel: EndChannel; dark?: boolean; bottom?: boolean }> = ({ text, channel, dark, bottom }) => (
   // أعلى الوسط (لا في ركني التذكير)، أو أسفل اليسار
-  <div style={{ position: "absolute", ...(bottom ? { left: 40, bottom: 40 } : { left: "50%", top: 24, transform: "translateX(-50%)", maxWidth: 820, textAlign: "center" as const, fontSize: 22 }), padding: "8px 18px", borderRadius: 12, background: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.75)", color: dark ? "#FFFFFF" : DEMO_INK[channel],
+  <div style={{ position: "absolute", ...(bottom ? { left: 40, bottom: 40, maxWidth: 520, fontSize: 22 } : { left: "50%", top: 24, transform: "translateX(-50%)", maxWidth: 820, textAlign: "center" as const, fontSize: 22 }), padding: "8px 18px", borderRadius: 12, background: dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.75)", color: dark ? "#FFFFFF" : DEMO_INK[channel],
     fontFamily: fontFamilies.body, fontSize: 26, fontWeight: 600, ...RTL }}>{text}</div>
 );
 

@@ -266,7 +266,7 @@ const endingsTail = (ends: EndingsLayout, orientation: Orientation, plan: Plan) 
     out.push(
       <Series.Sequence key="end-closing" durationInFrames={ends.closingFrames} name="نهاية: ختام الحلقة">
         <EndClosing channel={ch} credit={plan.endings?.reviewerCredit} themeId={plan.themeId} />
-        {ends.demo ? <DemoLabel text={`ختام الحلقة (آخر ٢٠ ث): المستطيل والدائرة فارغان ليضع يوتيوب فوقهما الفيديو التالي وزر الاشتراك · ${DEMO_NOTE}`} channel={ch} dark={ch !== "balislam"} /> : null}
+        {ends.demo ? <DemoLabel text={`ختام الحلقة (آخر ٢٠ ث): المستطيل والدائرة فارغان ليضع يوتيوب فوقهما الفيديو التالي وزر الاشتراك · ${DEMO_NOTE}`} channel={ch} dark={ch !== "balislam"} bottom /> : null}
       </Series.Sequence>,
     );
   return out;
