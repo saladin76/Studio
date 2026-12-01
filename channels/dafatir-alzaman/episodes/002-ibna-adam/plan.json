@@ -851,7 +851,6 @@
           "template": "horizon-shot",
           "narration": "وأنت، ما الذي يفرّق عندك بين خبر ثابت وخبر مشهور؟ اكتب لنا في التعليقات.",
           "line": 221,
-          "durationSec": 7.7,
           "props": {
             "shot": "lib-compare",
             "aLabel": "خبر ثابت",

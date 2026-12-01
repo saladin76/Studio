@@ -79,7 +79,25 @@ export const pausesOver = (xs: readonly Interval[], max: number, starts: readonl
 
 export const silenceReport = (silences: readonly Interval[], starts: readonly SceneStart[] = []) => pausesOver(silences, SILENCE_MAX_SEC, starts);
 
-/** الشاشة الواقفة: فترات السكون بعد إعفاء نوافذ الآيات المتلوّة وحدها */
+/** D286: أسباب السكون التي هي ذكر لله (stillnessSpans): كلمة الجلالة، والبسملة، والدعاء */
+export const DHIKR_WHY = new Set(["ذكر الله", "بسملة", "دعاء"]);
+/**
+ * D286 (قرار المالك ١ ديسمبر): المشهد الذي فيه ذكر لله يُستثنى كله من «الشاشة الواقفة» في بطاقة الجودة (لا يُعاد رندره لها)؛
+ * يُعاد هنا مدى كل مشهد في زمن الملف فيه نافذة ذكر واحدة على الأقل (المشهد: آخر مشهد يبدأ قبل النافذة).
+ */
+export const dhikrSceneSpans = (stillness: readonly { from: number; to: number; why: string }[], starts: readonly SceneStart[], fileEnd: number): (Interval & { scene: string })[] => {
+  const sorted = [...starts].sort((a, b) => a.start - b.start);
+  const ids = new Set<string>();
+  for (const x of stillness) {
+    if (!DHIKR_WHY.has(x.why)) continue;
+    let k = -1;
+    for (let i = 0; i < sorted.length; i++) if (sorted[i]!.start <= x.from + 1e-6) k = i;
+    if (k >= 0) ids.add(sorted[k]!.id);
+  }
+  return sorted.flatMap((s, i) => (ids.has(s.id) ? [{ from: s.start, to: sorted[i + 1]?.start ?? fileEnd, scene: s.id }] : []));
+};
+
+/** الشاشة الواقفة: فترات السكون بعد إعفاء نوافذ الآيات المتلوّة، ومشاهد الذكر كلها (D286) */
 export const frozenReport = (freezes: readonly Interval[], recitedVerses: readonly Interval[] = [], starts: readonly SceneStart[] = []) =>
   pausesOver(subtractIntervals(freezes, recitedVerses), FREEZE_MAX_SEC, starts);
 
