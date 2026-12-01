@@ -57,8 +57,15 @@ is_mounted() { run_limited 5 /bin/sh -c "\"$MOUNT_CMD\" | grep -q \" on $SHARE \
 responds() { run_limited "$PROBE_SECS" "$LS_CMD" "$SHARE"; }
 
 if is_mounted; then
-  if responds; then
+  responds; rc=$?
+  if [ "$rc" -eq 0 ]; then
     log_state ok "المجلد المشترك موصول ويرد."
+    exit 0
+  fi
+  # ١ ديسمبر: تحت launchd قد يفشل ls فورًا (إذن «ملفات على وحدة شبكة» أو خطأ عابر) والمجلد سليم؛ ففكّه كل دقيقة كان يقطع
+  # المجلد السليم. المعلّق وحده هو ما تجاوز المهلة (124)؛ وغيره يُسجَّل ولا يُفك التوصيل.
+  if [ "$rc" -ne 124 ]; then
+    log_state "err$rc" "المجلد المشترك موصول، والقراءة منه فشلت فورًا (رمز $rc) لا بتجاوز المهلة؛ لا يُفك التوصيل."
     exit 0
   fi
   log "المجلد المشترك موصول لكنه لا يرد خلال ${PROBE_SECS} ث (معلّق)؛ يُفك التوصيل بالقوة ثم يُعاد."
