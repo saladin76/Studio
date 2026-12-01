@@ -24,6 +24,7 @@ import { SAT_BOARDS, SAT_EPISODE, SAT_FOLDER, satFileName, satVariantName } from
 import { FL_BOARDS, FL_EPISODE, FL_FOLDER, flFileName, flVariantName } from "../../remotion/dafatir/characters/boards";
 import { HC_BOARDS, HC_EPISODE, HC_FOLDER, hcFileName, hcVariantName } from "../../remotion/dafatir/historyChars/boards";
 import { FP_BOARDS, FP_EPISODE, FP_FOLDER, fpFileName, fpVariantName } from "../../remotion/dafatir/figureSheet/boards";
+import { BO_BOARDS, BO_EPISODE, BO_FOLDER, boFileName, boVariantName } from "../../remotion/dafatir/bookOpen/boards";
 import { END_BOARDS, END_CHANNELS, END_CHANNEL_IDS, END_PICKS, END_VARIANT_AR, MARK_SIZE, endElementSize, endFileName, endSetId, endVariantName, type EndChannel, type EndElement } from "../../remotion/endings/boards";
 import { git, headCommit } from "./git";
 import { ensureQueue, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
@@ -166,6 +167,19 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: FP_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: fpFileName(b),
       scene: b.scene, variant: fpVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // D288 (مقترح): «الدفتر بيتفتح» — ثلاث حركات (الفتح، قلب الصفحة، الإغلاق) × ثلاثة نماذج؛ مجلد «عناصر» (لا ستة مشاهد حلقة)
+  "dafatir-book-open": {
+    channel: "dafatir-alzaman",
+    episode: BO_EPISODE,
+    folder: BO_FOLDER,
+    width: 1920,
+    height: 1080,
+    elements: true,
+    boards: BO_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: boFileName(b),
+      scene: b.scene, variant: boVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
   // D276 (مقترح): «نهايات القنوات» — ثلاث مجموعات لكل قناة بأبعاد عناصرها (الشورت 1080×1920، والإطار 1920×1080،

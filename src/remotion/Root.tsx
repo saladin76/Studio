@@ -40,6 +40,7 @@ import { SAT_STILLS, SaturatedBoard } from "./balislam/saturated/SaturatedBoard"
 import { FL_STILLS, FeaturelessBoard } from "./dafatir/characters/FeaturelessBoard";
 import { HC_STILLS, HistoryCharsBoard } from "./dafatir/historyChars/HistoryCharsBoard";
 import { FP_STILLS, FigureSheetBoard } from "./dafatir/figureSheet/FigureSheetBoard";
+import { BO_STILLS, BookMotionBoard } from "./dafatir/bookOpen/BookMotionBoard";
 import { END_STILLS, EndingsBoard } from "./endings/EndingsBoard";
 import { EndWatermark } from "./endings/production";
 import { END_CHANNEL_IDS, END_CHANNELS, MARK_SIZE } from "./endings/boards";
@@ -185,6 +186,8 @@ export const RemotionRoot: React.FC = () => (
     {HC_STILLS.map((s) => <Still key={s.id} id={s.id} component={HistoryCharsBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* لوحة النِّسَب والأزياء لشخصيات «دفاتر الزمن» (قرار المالك ٣٠ نوفمبر، D228) — صور للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
     {FP_STILLS.map((s) => <Still key={s.id} id={s.id} component={FigureSheetBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {/* D288 (مقترح): «الدفتر بيتفتح» — الفتح وقلب الصفحة والإغلاق، ثلاثة نماذج لكل حركة */}
+    {BO_STILLS.map((s) => <Still key={s.id} id={s.id} component={BookMotionBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* D276 (مقترح): «نهايات القنوات» — بطاقة الشورت وختام الحلقة وتذكير الاشتراك وزر العلامة المائية، صور للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
     {END_STILLS.map((s) => <Still key={s.id} id={s.id} component={EndingsBoard} {...s.size} defaultProps={s.props} />)}
     {/* D280: زر العلامة المائية المعتمد لكل قناة (صورة إنتاج 150×150 شفافة، مهمة stills «endings-watermark-…») */}
