@@ -9,7 +9,7 @@ import { Num, arDigits } from "../ui/format";
  * alert lights the dot on the gear or the button (a description never does). quick: the item is also a button on
  * the band itself, beside the channels (owner decision 18 Nov, D156); on a phone it heads the gear menu instead.
  */
-export type ManageItem = { id: StudioSection; label: string; note?: string; alert?: boolean; quick?: "monitor" | "sliders" | "palette" };
+export type ManageItem = { id: StudioSection; label: string; note?: string; alert?: boolean; quick?: "monitor" | "sliders" | "palette" | "review" | "grid" };
 export type BandSteps = {
   /** The four steps from the ledger: done or not. */
   done: boolean[];

@@ -489,9 +489,9 @@ export const App: React.FC = () => {
   };
   const manageItems: ManageItem[] = [
     // غرفة العمليات وإعدادات القناة والهوية أزرار على الشريط نفسه بجوار القنوات (قرار المالك ١٨ نوفمبر، D156)
-    { id: "todo", label: SECTION_TITLES.todo, note: "كل ما ينتظرك في القنوات الثلاث" },
+    { id: "todo", label: SECTION_TITLES.todo, note: "كل ما ينتظرك في القنوات الثلاث", quick: "review" },
     { id: "ops", label: SECTION_TITLES.ops, note: "القنوات الثلاث وبنك الأفكار", quick: "monitor" },
-    { id: "awaiting", label: SECTION_TITLES.awaiting, note: "مسودات المخزون للمراجعة" },
+    { id: "awaiting", label: SECTION_TITLES.awaiting, note: "مسودات المخزون للمراجعة", quick: "grid" },
     { id: "channel", label: SECTION_TITLES.channel, quick: "sliders" },
     { id: "identity", label: SECTION_TITLES.identity, note: identDirty ? "تعديلات غير محفوظة" : undefined, alert: identDirty, quick: "palette" },
     { id: "channels", label: SECTION_TITLES.channels },
