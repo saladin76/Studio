@@ -92,7 +92,7 @@ describe("شخصيات «بالإسلام» المشبعة: لوحات الست�
     expect(saturated).toBeGreaterThanOrEqual(12);
   });
 
-  it("مسجَّلة «مقترح» في approvals.json بالنماذج نفسها، ولا اعتماد قبل اختيار المالك", () => {
+  it("مسجَّلة في approvals.json بالنماذج نفسها، ولا اعتماد إلا بزر المالك", () => {
     const a = loadApprovals();
     expect(a.templates[SAT_TEMPLATE]?.status).toBe(PROPOSED);
     expect(a.templates[SAT_TEMPLATE]?.approval).toBeUndefined();
@@ -101,11 +101,12 @@ describe("شخصيات «بالإسلام» المشبعة: لوحات الست�
     expect(groups.size).toBe(10);
     for (const [k, variants] of groups) {
       const t = a.templates[k];
-      expect(t?.status).toBe(PROPOSED);
       expect(t?.channel).toBe("balislam"); // owner-pin-ok: قناة الستوري بورد من الكود
       expect(t?.storyboard).toBe(SAT_FOLDER);
       expect(t?.variants).toEqual(variants);
-      expect(t?.approval).toBeUndefined();
+      // الاعتماد بزر المالك وحده (حفظ الاستوديو لـ approvals.json): «مقترح» بلا سجل، أو «معتمد من المالك» بسجله
+      if (t?.status === PROPOSED) expect(t?.approval).toBeUndefined();
+      else expect(t?.approval?.by).toBe("المالك");
     }
   });
 

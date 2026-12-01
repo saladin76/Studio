@@ -149,17 +149,18 @@ describe("D276: لوحات «نهايات القنوات»", () => {
     expect(sb!.variants).toHaveLength(12);
   });
 
-  it("مسجَّلة «مقترح» في approvals.json بالنماذج نفسها، ولا تصل إلى الإنتاج", () => {
+  it("مسجَّلة في approvals.json بالنماذج نفسها، ولا اعتماد إلا بزر المالك، ولا تصل إلى الإنتاج", () => {
     const a = loadApprovals();
     for (const ch of END_CHANNEL_IDS) {
       const { slug, folder } = END_CHANNELS[ch];
       expect(a.templates[`endings-${slug}`]?.status).toBe(PROPOSED);
       for (const e of [1, 2, 3, 4]) {
         const t = a.templates[`storyboard:${folder}/مشهد-${e}`];
-        expect(t?.status).toBe(PROPOSED);
         expect(t?.channel).toBe(ch);
         expect(t?.variants).toEqual(V.map((v) => endVariantName({ element: e as 1, variant: v })));
-        expect(t?.approval).toBeUndefined();
+        // الاعتماد بزر المالك وحده (حفظ الاستوديو لـ approvals.json): «مقترح» بلا سجل، أو «معتمد من المالك» بسجله
+        if (t?.status === PROPOSED) expect(t?.approval).toBeUndefined();
+        else expect(t?.approval?.by).toBe("المالك");
       }
     }
     const p = (template: string) => ({ chapters: [{ scenes: [{ id: "s1", template, props: {} }] }] }) as never;
