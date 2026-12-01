@@ -105,12 +105,13 @@ export const voiceForPlan = <T>(voice: Record<string, T>, plan: Plan): Record<st
 export const prepareRenderMedia = async (
   episode: string,
   plan: Plan,
-  opts: { publicRoot?: string; signal?: AbortSignal; requireApprovedQuran?: boolean } = {},
+  opts: { publicRoot?: string; signal?: AbortSignal; requireApprovedQuran?: boolean;
+    /** false: no episode voice at all (D281 trial minute: its narration is its own trial audio, never the episode's paid clips) */ voice?: boolean } = {},
 ): Promise<EpisodeMedia> => {
   const all = await collectMedia(episode, plan, { requireApprovedQuran: opts.requireApprovedQuran });
   // Stage only the voice of the scenes this render actually holds: a single-scene preview carries
   // that scene's clip, not the whole episode's (scenes read media.voice[scene.id] and nothing else).
-  const m = { ...all, voice: voiceForPlan(all.voice, plan) };
+  const m = { ...all, voice: opts.voice === false ? {} : voiceForPlan(all.voice, plan) };
   const scriptPath = await resolveScriptPath(episode);
   const files: RenderStageFile[] = [];
   const vdir = voiceDirFor(scriptPath);

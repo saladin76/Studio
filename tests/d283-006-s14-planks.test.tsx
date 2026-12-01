@@ -113,7 +113,12 @@ describe("D283: 006 c1-s14 — الألواح على الصفحة اليسرى �
     const s = (t: number) => clipW(at(t), "b6pr-s").w;
     const m = (t: number) => clipW(at(t), "b6pr-m").w;
     const count = (t: number) => planks(at(t)).length;
-    // ٠–١: «نوح عليه السلام» يُكتب بالحبر من «نوح» إلى «السلام»
+    // ٠–١: اللوحان الأوّلان يُرصّان على «كان نوح» (رندر e2a992294085: الثانية الأولى ٠٫١ والاسم وحده لا يُلتقط)،
+    // و«نوح عليه السلام» يُكتب بالحبر من «نوح» إلى «السلام»
+    const base = (t: number) => planks(at(t)).slice(0, 2);
+    expect(Math.max(...base(0.0).map((p) => p.o), 0)).toBeLessThan(0.2);
+    expect(base(0.95).length).toBe(2); // owner-pin-ok: عدد اللوحين الأوّلين في الإطار المرسوم من PROPS المثبّتة
+    expect(Math.min(...base(0.95).map((p) => p.o))).toBeGreaterThan(0.9);
     expect(n(0.3)).toBe(0);
     expect(n(0.9)).toBeGreaterThan(n(0.5));
     expect(n(1.6)).toBeGreaterThan(n(1.1));
