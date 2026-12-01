@@ -16,6 +16,7 @@
     "2cadbf50f48fb355",
     "2f47a416f7326d54",
     "33384e313e4736ec",
+    "3c1beef9087a1d8d",
     "43556c980fbef0b5",
     "465d85d6d5a9a1dc",
     "4cf3027b29be5f1a",
@@ -30,7 +31,6 @@
     "a7e66e56e9154f53",
     "ae04455838ebdf17",
     "b47770f63be4ad97",
-    "c10aa2bf60ce578c",
     "c1d497032ee46938",
     "c8dd7d509ca8fe4e",
     "cbc71a31281f0cc2",
@@ -52,6 +52,15 @@
       "sentences": 39,
       "reviewed": 39,
       "note": "نسخة المحرر نفسها (زبدة-الكتب-017.md) طُبّقت بأداة editor-apply"
+    },
+    {
+      "at": "2026-11-30T21:37:27.997Z",
+      "by": "محرر المحتوى",
+      "recordedBy": "المنسّق",
+      "scriptSha256": "345c7f0eb4b4a7ddd4f4361e2fb607ae44d1b0b249f5bacca308cc37272ae88e",
+      "sentences": 39,
+      "reviewed": 1,
+      "note": "دفعة المحرر 09: تصحيح البند المحجوز (رد ٣٠ نوفمبر)"
     }
   ]
 }
