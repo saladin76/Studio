@@ -83,7 +83,7 @@ const inBand = (html: string, top: number, bottom: number, msg: string) => {
 
 describe("D283: 006 c1-s14 — الألواح على الصفحة اليسرى لا تحت «هود ٣٧–٣٩» المستمرة", () => {
   it("الخطة الحية: المشهد مستمر إليه بطاقة على اليمنى، والتوقيت المثبّت هو نص الجملة", () => {
-    expect(live.props.shot).toBe("bd06-planks-rise");
+    expect(live.props.shot).toBe("bd06-planks-rise"); // owner-pin-ok: اللقطة التي يصلحها هذا الاختبار
     expect(live.props.carrySide).toBe("r"); // owner-pin-ok: سبب الإصلاح (البطاقة على اليمنى)
     expect(live.narration).toBe(NARRATION);
     expect(WORDS.map((w) => w[0]).join(" ")).toBe(NARRATION);
@@ -93,7 +93,7 @@ describe("D283: 006 c1-s14 — الألواح على الصفحة اليسرى �
     const html = at(7.5);
     expect(html).toContain("هود");
     const ps = planks(html);
-    expect(ps.length).toBe(5);
+    expect(ps.length).toBe(5); // owner-pin-ok: قيمة الإطار المرسوم من PROPS المثبّتة
     for (const p of ps) expect(p.x + 210, "لوح على اليسرى").toBeLessThan(960);
     for (const id of ["b6pr-n", "b6pr-s", "b6pr-m"]) {
       const c = clipW(html, id);
@@ -118,9 +118,9 @@ describe("D283: 006 c1-s14 — الألواح على الصفحة اليسرى �
     expect(n(0.9)).toBeGreaterThan(n(0.5));
     expect(n(1.6)).toBeGreaterThan(n(1.1));
     // ١–٢: «يصنع» ← اللوحان الثالث والرابع فوق الأولين
-    expect(count(1.8)).toBe(2);
-    expect(count(2.2)).toBe(3);
-    expect(count(2.8)).toBe(4);
+    expect(count(1.8)).toBe(2); // owner-pin-ok: قيمة الإطار المرسوم من PROPS المثبّتة
+    expect(count(2.2)).toBe(3); // owner-pin-ok: قيمة الإطار المرسوم من PROPS المثبّتة
+    expect(count(2.8)).toBe(4); // owner-pin-ok: قيمة الإطار المرسوم من PROPS المثبّتة
     // ٢–٣: «السفينة» ← الكلمة تُكتب تحت الكومة حتى ما بعد الثانية ٣
     expect(s(2.3)).toBe(0);
     expect(s(3.2)).toBeGreaterThan(s(2.8));
@@ -132,7 +132,7 @@ describe("D283: 006 c1-s14 — الألواح على الصفحة اليسرى �
     expect(roadL(at(5.2))).toBe(0);
     expect(roadL(at(5.9))).toBeGreaterThan(roadL(at(5.5)));
     // ٦–٧: «فيسخرون» ← اللوح الخامس يُرصّ ويستقر بعد ٧ ث
-    expect(count(6.2)).toBe(4);
+    expect(count(6.2)).toBe(4); // owner-pin-ok: قيمة الإطار المرسوم من PROPS المثبّتة
     const y5 = (t: number) => planks(at(t))[4]!;
     expect(y5(6.6).o).toBeGreaterThan(0);
     expect(Math.abs(y5(7.2).y - y5(6.7).y)).toBeGreaterThan(1.5);
