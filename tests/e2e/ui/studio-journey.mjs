@@ -190,11 +190,11 @@ try {
         await toneSel().waitFor({ state: "visible", timeout: 60_000 });
       };
       await openAdvanced();
-      await toneSel().selectOption("dramatic");
+      await toneSel().selectOption("intimate");
       await page.waitForTimeout(800);
       await click("ولّد الجملة");
       await until("first tone take", async () => voiceCalls.length > n0 || null, 60_000, 300);
-      ok(/^\[dramatic, intense narration\] /.test(voiceCalls.at(-1).text), "٢ D136 «ولّد الجملة» sends the tone's performance direction on eleven_v4");
+      ok(/^\[soft, intimate, close to the listener\] /.test(voiceCalls.at(-1).text), "٢ D136 «ولّد الجملة» sends the tone's performance direction on eleven_v4");
       await page.getByText(/التسجيل الحالي بنبرة «درامي»/).first().waitFor({ timeout: 60_000 });
       await openAdvanced();
       await toneSel().selectOption("calm");
