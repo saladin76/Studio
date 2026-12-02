@@ -558,7 +558,7 @@ const BareEarth = reverent((q) => {
 /** D285: ريشة الغراب في c1-s40 (المقياس والمدة بالثواني) */
 export const CROW_FEATHER = { s: 0.6, fall: 0.9 } as const;
 /** D289: «؟» على «كيف» وحلقة أثر الحفر على «مثل» في c1-s40 */
-export const CROW_ASK = { size: 150, ring: 170 } as const;
+export const CROW_ASK = { size: 150, ring: 230 } as const;
 // ─── c1-s37 / c1-s38 / c1-s40: الغراب يحفر (نص المراجعة العلمية، الدفعة ٥: بلا «منقار ومخالب»، ولا دفن بعده) ───
 const CrowShot = reverent((q) => {
   const k = cueKit(q, ["فأرسل", "يحفر", "فتساءل"]);
@@ -576,7 +576,8 @@ const CrowShot = reverent((q) => {
   // D289 (رندر الويندوز ١ ديسمبر بعد D285: c1-s40 ‏٧١٪ وشاشة واقفة ١٫١–٤٫١ ث، البطاقة المستمرة تقفل الكاميرا D217):
   // «كيف» ← «؟» كبيرة بجوار الحفرة (تساءل)؛ «مثل» ← حلقة ذهبية تتسع حول أثر حفر الغراب (ما فعله الغراب)
   const ask = S === 2 ? prog(t, k.at("كيف") - 0.05, k.at("كيف") + 0.45) : 0;
-  const like = S === 2 ? prog(t, k.at("مثل") - 0.05, k.at("مثل") + 0.8) : 0;
+  // D290: الحلقة تتسع حتى «الغراب» (الثانية ٣–٤ كانت ٢٫٣٪ تحت حد ٢٫٥٪ وحد القناة ٩٥٪)
+  const like = S === 2 ? prog(t, k.at("مثل") - 0.05, k.at("الغراب") + 0.2) : 0;
   const nadam = k.draw(2, "الندم", 0.9);
   const seal = k.on(2, "الندم", 0.6);
   const bob = S === 1 ? (Math.sin(t * 6) + 1) / 2 : 0;
@@ -607,7 +608,7 @@ const CrowShot = reverent((q) => {
       <ellipse cx={500} cy={716} rx={40} ry={9} fill="#4A3020" opacity={0.45 * (1 - cover)} />
       <ellipse cx={500} cy={714} rx={40 * cover} ry={8 * cover} fill={CLAY} opacity={0.6 * cover} />
       <Q x={430} y={600} size={CROW_ASK.size} q={ask} />
-      {like > 0 ? <circle cx={560} cy={706} r={mix(50, CROW_ASK.ring, like)} fill="none" stroke={C.gold} strokeWidth={10} opacity={0.85 * Math.min(1, like * 3)} /> : null}
+      {like > 0 ? <circle cx={560} cy={706} r={mix(50, CROW_ASK.ring, like)} fill="none" stroke={C.gold} strokeWidth={16} opacity={0.85 * Math.min(1, like * 3)} /> : null}
       <Feather x={660} y={mix(380, 716, feather)} s={CROW_FEATHER.s} q={feather} rot={-76} />
       {S < 2 || away < 1 ? <Crow x={cx} y={cy} s={0.85} q={1} pose={pose} bob={bob} flap={(Math.sin(t * 9) + 1) / 2} /> : null}
       <Write id="b2c-n" x={620} y={560} size={60} p={nadam} label="الندم" />
