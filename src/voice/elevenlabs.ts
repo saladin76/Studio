@@ -2,6 +2,7 @@ import config from "../../config.json";
 import { loadChannel } from "../channel/index";
 import { capsFor, stabilityFor, withDirection } from "./models";
 import { assertNoQuranForTts, ttsContext, type TtsScene } from "./quranGuard";
+import { TONE_DELIVERY_V4 } from "./tones";
 import { assertFakeVoiceAllowed, ElevenLabsError, elevenLabsHttpProvider, requestedVoiceProvider, type TtsResult, type VoiceProvider } from "./provider";
 import { FAKE_VOICE_ID, fakeVoiceProvider } from "./fakeVoice";
 
@@ -64,6 +65,9 @@ export const createVoiceClient = (provider: VoiceProvider, opts: Omit<ElevenLabs
     const nextText = ttsContext(ctx.nextText, ctx.nextScene, ctx.verses);
     const caps = capsFor(model);
     const tune = t ?? { stability: s.stability, style: s.style, speed: s.speed };
+    // D293: نبرة «dramatic» مرفوضة من المالك في الاستوديو كله؛ لا يُبنى بها طلب صوت أبدًا
+    if (tune.direction && tune.direction.trim() === TONE_DELIVERY_V4.dramatic.direction)
+      throw new Error("النبرة «dramatic» مرفوضة من المالك في الاستوديو كله (D293)؛ اختر نبرة أخرى.");
     return {
       text: withDirection(caps, text, tune.direction),
       model_id: model,

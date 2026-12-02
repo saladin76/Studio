@@ -42,7 +42,7 @@ describe("دقيقة «مشاهد حقيقية وحركة» من 001 بصوت ا
     const plan = rsMinutePlan();
     const e = V.estimateMinuteVoice(plan, ctx, {}, TONE);
     expect(e.model).toBe(config.voice.modelId);
-    expect(e.tone).toBe("dramatic");
+    expect(e.tone).toBe("warm"); // D293
     expect(e.preset).toBe("studio");
     expect(e.rows.map((r) => r.text).join(" ")).toBe(plan.chapters[0]!.scenes.map((s) => s.narration).join(" "));
     expect(e.chars).toBe(e.rows.reduce((n, r) => n + [...r.body].length, 0));
@@ -138,7 +138,7 @@ describe("دقيقة «مشاهد حقيقية وحركة» من 001 بصوت ا
         if (capsFor(est.model).tags) expect(provider.calls.every((c) => c.text.startsWith("["))).toBe(true);
         expect(vs.every((v) => v.similarity_boost === config.voice.similarityBoost)).toBe(true);
       }
-      expect(man.tone).toBe("dramatic");
+      expect(man.tone).toBe("warm"); // D293
       expect(man.preset).toBe(preset);
       expect(man.credits).toBe(est.credits);
       const again = fake();

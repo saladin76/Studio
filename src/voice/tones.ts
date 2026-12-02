@@ -98,6 +98,17 @@ export type ToneTune = { stability: number; style: number; speed: number; direct
  * إعدادات الصوت لمقطع (أول نسخة حرفًا): قيمة النبرة نفسها، وبلا نبرة لا شيء (فتُستعمل config.voice).
  * المعامل الأول (طبقة القناة) لم يعد يؤثر في الطلب؛ يبقى في التوقيع للتوافق ولا يُقرأ.
  */
+/**
+ * D293 (قرار المالك ٢ ديسمبر ٢٠٢٦): نبرة «dramatic» («dramatic, intense narration»، نبرة دقيقة «زبدة» مشاهد حقيقية) مرفوضة تمامًا
+ * في الاستوديو كله ولكل القنوات: لا يُرسل بها طلب صوت أبدًا. تبقى في الأنواع والبصمات لقراءة التسجيلات القديمة («دفاتر» 001 المنشورة) وحدها.
+ */
+export const BANNED_TONES: ReadonlySet<Tone> = new Set<Tone>(["dramatic"]);
+/** D293: النبرات التي تُعرض للاختيار في الاستوديو (بلا المرفوضة) */
+export const selectableToneIds = (): Tone[] => toneIds.filter((t) => !BANNED_TONES.has(t));
+export const assertToneAllowed = (tone?: string) => {
+  if (tone && BANNED_TONES.has(tone as Tone))
+    throw new Error(`النبرة «${tone}» مرفوضة من المالك في الاستوديو كله (D293)؛ اختر نبرة أخرى (الافتراضي «warm» كما في «دفاتر الزمن» 001).`);
+};
 export const voiceSettingsFor = (_profile?: VoiceProfile, tone?: Tone, modelId: string = currentVoiceModel()): ToneTune | undefined => {
   if (!isTone(tone)) return undefined;
   const t = TONE_PRESETS_FIRST[tone];

@@ -11,7 +11,7 @@ import { resolveScriptPath } from "../script/episodes";
 import { loadPlan, readJson, regeneratePlan } from "../plan/io";
 import type { Plan } from "../plan/types";
 import { voiceIdFor, type ElevenLabsClient } from "./elevenlabs";
-import { effectiveLegacyTone, effectiveTone, isTone, layersOf, legacyTunes, TONE_PRESET_VERSION, voiceSettingsFor, type VoiceLayers } from "./tones";
+import { effectiveLegacyTone, effectiveTone, isTone, layersOf, legacyTunes, TONE_PRESET_VERSION, voiceSettingsFor, type VoiceLayers, assertToneAllowed } from "./tones";
 import type { VoiceProfile } from "../channel/types";
 import { loadChannel } from "../channel/index";
 import { alignmentToWords, applyDictionary, wordsForCaptions, type TimedWord } from "./words";
@@ -141,6 +141,7 @@ const jobsFor = async (plan: Plan, voiceKey: string, scriptPath?: string, quranR
     const d = applyDictionary(s.narration.trim(), dict, tk ? vowelize(words, tk) : undefined);
     // النبرة: المشهد ← الحلقة ← القناة. والصوت: صوت شخصية للمشهد أو صوت القناة
     const toneId = effectiveTone(s.tone, plan.tone, channelTone);
+    assertToneAllowed(toneId); // D293
     // طبقة القناة ثم النبرة فوقها (صوت صاحب القناة هو المرجع دائمًا)
     const tune = voiceSettingsFor(profile, toneId);
     // البصمة من كل ما يغيّر الصوت نفسه فقط (لا مدة الذيل ولا حساب التكلفة)؛ النبرة والصوت يدخلانها فقط إن حُددا
@@ -192,6 +193,7 @@ const partsJobsFor = async (ctx: import("./dafatirParts").PartsContext, voiceKey
     assertNoQuranForTts(p.text, { id: p.partId });
     const d = applyDictionary(p.text, dict);
     const tone = isTone(p.tone) ? p.tone : undefined;
+    assertToneAllowed(tone); // D293
     const tune = voiceSettingsFor(profile, tone);
     const hash = sha16({ part: p.partId, spoken: d.spoken, voiceKey, v: tts, ...(tune ? { tune } : {}) });
     const legacyHashes = legacyTunes(layers, effectiveLegacyTone(p.tone), { text: p.text }).map((l) => sha16({ part: p.partId, spoken: d.spoken, voiceKey, v: tts, ...(l.tune ? { tune: l.tune } : {}) })).filter((h) => h !== hash);
