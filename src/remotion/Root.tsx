@@ -34,6 +34,7 @@ import type { Identity } from "../../brand/identity/index";
 import type { ChannelInfo } from "../channel/types";
 import { ShortTitleStill } from "./scenes/ShortTitle";
 import { DESK_STILLS, ReaderDeskBoard } from "./zubdat/desk/ReaderDeskBoard";
+import { BL_STILLS, BlendBoard } from "./zubdat/blend/BlendBoard";
 import { PM_STILLS, PlaceMapBoard } from "./dafatir/prophets/PlaceMapBoard";
 import { CHAR_STILLS, CharacterBoard } from "./balislam/characters/CharacterBoard";
 import { SAT_STILLS, SaturatedBoard } from "./balislam/saturated/SaturatedBoard";
@@ -169,6 +170,7 @@ export const RemotionRoot: React.FC = () => (
     <Still id="short-title" component={ShortTitleStill} {...sizes.portrait} defaultProps={{ text: "متى بدأت قصة الإنسان على الأرض؟" }} />
     {/* D247: ستوري بورد «مكتب القارئ» (زبدة الكتب) — صور للمراجعة وحدها على جهاز الرندر (مهمة stills)، لا قالب إنتاج */}
     {DESK_STILLS.map((s) => <Still key={s.id} id={s.id} component={ReaderDeskBoard} {...sizes.landscape} defaultProps={s.props} />)}
+    {BL_STILLS.map((s) => <Still key={s.id} id={s.id} component={BlendBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* D251: ستوري بورد «الخريطة الحيّة» و«المكان والنور» (دفاتر الزمن) — صور للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}
     {PM_STILLS.map((s) => <Still key={s.id} id={s.id} component={PlaceMapBoard} {...sizes.landscape} defaultProps={s.props} />)}
     {/* D243 + D228: ستوري بورد النسخة العمودية لدفاتر الزمن (ثلاثة اتجاهات على ستة مشاهد من 002) — 1080×1920 للمراجعة وحدها على جهاز الرندر، لا قالب إنتاج */}

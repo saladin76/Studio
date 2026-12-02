@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { DESK_BOARDS, boardFileName, boardVariantName } from "../../remotion/zubdat/desk/boards";
+import { BL_BOARDS, BL_EPISODE, BL_FOLDER, blFileName, blVariantName } from "../../remotion/zubdat/blend/boards";
 import { PM_BOARDS, PM_FOLDER, pmFileName, pmVariantName } from "../../remotion/dafatir/prophets/boards";
 import { VB_BOARDS, VB_EPISODE, VB_FOLDER, vbFileName, vbVariantName } from "../../remotion/dafatir/vertical/boards";
 import { INK_MODERN_BOARDS, inkBoardFileName, inkBoardVariantName } from "../../remotion/zubdat/inkModern/boards";
@@ -57,6 +58,18 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
     boards: DESK_BOARDS.map((b) => ({
       composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: boardFileName(b),
       scene: b.scene, variant: boardVariantName(b), title: b.title, motion: b.motion, why: b.why,
+    })),
+  },
+  // D294 (مقترح): «التوليفة» — هوية «زبدة الكتب» الجديدة (دفتر القارئ + الحبر العصري + مكتب القارئ، بلا يد): ٦ مشاهد × ٣ نماذج
+  "zubdat-blend": {
+    channel: "zubdat-alkutub",
+    episode: BL_EPISODE,
+    folder: BL_FOLDER,
+    width: 1920,
+    height: 1080,
+    boards: BL_BOARDS.map((b) => ({
+      composition: b.composition, file: `${b.composition.replace(/^storyboard-/, "")}.png`, arabicFile: blFileName(b),
+      scene: b.scene, variant: blVariantName(b), title: b.title, motion: b.motion, why: `${b.why} — الفرق عن «دفاتر» و«بالإسلام»: ${b.differs}`,
     })),
   },
   // D251: «الخريطة الحيّة» و«المكان والنور» لحلقات الأنبياء والصحابة (دفاتر الزمن): ٦ مشاهد × نموذجان من أسلوب كل مشهد
