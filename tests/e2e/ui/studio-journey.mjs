@@ -190,12 +190,12 @@ try {
         await toneSel().waitFor({ state: "visible", timeout: 60_000 });
       };
       await openAdvanced();
-      await toneSel().selectOption("dramatic");
+      await toneSel().selectOption("intimate");
       await page.waitForTimeout(800);
       await click("ولّد الجملة");
       await until("first tone take", async () => voiceCalls.length > n0 || null, 60_000, 300);
-      ok(/^\[dramatic, intense narration\] /.test(voiceCalls.at(-1).text), "٢ D136 «ولّد الجملة» sends the tone's performance direction on eleven_v4");
-      await page.getByText(/التسجيل الحالي بنبرة «درامي»/).first().waitFor({ timeout: 60_000 });
+      ok(/^\[soft, intimate, close to the listener\] /.test(voiceCalls.at(-1).text), "٢ D136 «ولّد الجملة» sends the tone's performance direction on eleven_v4");
+      await page.getByText(/التسجيل الحالي بنبرة «قريب وهامس»/).first().waitFor({ timeout: 60_000 });
       await openAdvanced();
       await toneSel().selectOption("calm");
       await page.getByText("النبرة تغيّرت — اضغط ولّد لتسمع الجديد").first().waitFor({ timeout: 60_000 });
@@ -205,7 +205,7 @@ try {
       ok(/^\[calm, reflective narration\] /.test(voiceCalls.at(-1).text), "٢ D136 the new tone's direction is sent");
       const cmp = page.getByRole("group", { name: "قارن: القديم / الجديد" }).first();
       await cmp.waitFor({ state: "visible", timeout: 60_000 });
-      ok(await cmp.getByText(/▶ القديم \(«درامي»\)/).isVisible() && await cmp.getByText(/▶ الجديد \(«هادئ تأملي»\)/).isVisible(), "٢ D136 «قارن: القديم / الجديد» after the new take");
+      ok(await cmp.getByText(/▶ القديم \(«قريب وهامس»\)/).isVisible() && await cmp.getByText(/▶ الجديد \(«هادئ تأملي»\)/).isVisible(), "٢ D136 «قارن: القديم / الجديد» after the new take");
       await snap("2-tone-compare");
       let asked = "";
       page.once("dialog", (d) => { asked = d.message(); void d.dismiss(); });
