@@ -24,7 +24,7 @@ import { loadChannel, loadChannelIdentity } from "../src/channel";
 import { channelInfo } from "../src/channel/types";
 import { HorizonShot, type HorizonShotProps } from "../src/remotion/scenes/HorizonShot";
 import { CROW_ASK, CROW_FEATHER, HALTED_STAMP, OFFER_DROP, OFFER_SLIDE } from "../src/remotion/dafatir/bidayat/ep02";
-import { HEARTH_GLOW, MARGIN_ROWS, ONE_UMMA_JOIN, ONE_UMMA_WORD } from "../src/remotion/dafatir/bidayat/ep03";
+import { HEARTH_GLOW, MARGIN_ROWS, ONE_UMMA_JOIN, ONE_UMMA_SRC, ONE_UMMA_WORD } from "../src/remotion/dafatir/bidayat/ep03";
 import { tailTrimFor } from "../src/studio/assembleScenes";
 import type { Plan } from "../src/plan/types";
 
@@ -164,6 +164,22 @@ describe("D289: c1-s40 و c2-s11 — أحداث أكبر بعد رندر D285 (�
     const band = (t: number) => Number(at("c2-s11", t).match(/<rect x="[\d.-]+" y="530" width="([\d.]+)" height="110"/)?.[1] ?? 0);
     expect(band(4.05)).toBe(0); // owner-pin-ok: قيمة من كود اللقطة
     expect(band(4.7)).toBeGreaterThan(1000);
-    expect(ONE_UMMA_JOIN.step * 10).toBeLessThan(2.5);
+    expect(ONE_UMMA_JOIN.step * 5).toBeLessThan(2); // D290: الموجة على المواقد الخمسة الظاهرة وحدها
+  });
+});
+
+describe("D290: c2-s11 وc1-s40 — حد القناة ٩٥٪ (رندر D289: ٢٩٪ و٨٦٪)", () => {
+  it("c2-s11: شريط «البقرة ٢١٣ (جزء)» يمتد على «وأخبرنا أيضًا»، وكل موقد ظاهر يتوهج كبيرًا بين «كانوا» و«أمة»، والشريط يشتد على «واحدة»", () => {
+    const ribbon = (t: number) => Number(at("c2-s11", t).match(new RegExp(`<rect x="${ONE_UMMA_SRC.x}" y="${ONE_UMMA_SRC.y}" width="([\\d.]+)"`))?.[1] ?? 0);
+    expect(ribbon(0.5)).toBeGreaterThan(0);
+    expect(ribbon(1.5)).toBeCloseTo(ONE_UMMA_SRC.w, 0);
+    // المصدر من research.md (البقرة ٢١٣، الدفعة ١٣ البندان ٣٠١ و٣٢٠) لا النساء ١
+    expect(at("c2-s11", 1.5)).toContain("البقرة ٢١٣");
+    expect(ONE_UMMA_SRC.ref).toContain("البقرة");
+    const big = (t: number) => Math.max(...[...at("c2-s11", t).matchAll(/<circle cx="0" cy="-12" r="([\d.]+)"/g)].map((m) => Number(m[1])));
+    for (const t of [2.5, 3.0, 3.5, 3.9]) expect(big(t), `@${t}`).toBeGreaterThan(44 * 2.2);
+    const op = (t: number) => Number(at("c2-s11", t).match(/height="110" rx="55" fill="[^"]+" opacity="([\d.]+)"/)?.[1] ?? 0);
+    expect(op(5.6)).toBeGreaterThan(op(4.8) + 0.2);
+    expect(ONE_UMMA_JOIN.flare).toBeGreaterThan(2);
   });
 });
