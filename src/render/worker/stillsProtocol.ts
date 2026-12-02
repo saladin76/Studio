@@ -60,7 +60,7 @@ export const STORYBOARD_SETS: Record<string, StoryboardSet> = {
       scene: b.scene, variant: boardVariantName(b), title: b.title, motion: b.motion, why: b.why,
     })),
   },
-  // D294 (مقترح): «التوليفة» — هوية «زبدة الكتب» الجديدة (دفتر القارئ + الحبر العصري + مكتب القارئ، بلا يد): ٦ مشاهد × ٣ نماذج
+  // D295 (مقترح): «التوليفة» — هوية «زبدة الكتب» الجديدة (دفتر القارئ + الحبر العصري + مكتب القارئ، بلا يد): ٦ مشاهد × ٣ نماذج
   "zubdat-blend": {
     channel: "zubdat-alkutub",
     episode: BL_EPISODE,

@@ -1,5 +1,5 @@
 /**
- * D294 (قرار المالك ٢ ديسمبر، D228): ستوري بورد «التوليفة» لهوية «زبدة الكتب» قبل أي برمجة إنتاج:
+ * D295 (قرار المالك ٢ ديسمبر، D228): ستوري بورد «التوليفة» لهوية «زبدة الكتب» قبل أي برمجة إنتاج:
  * أول ستة مشاهد من 001 × ثلاثة نماذج، بلا يد ولا سن قلم ولا شخص، وسطر «كيف يختلف عن دفاتر وبالإسلام» لكل نموذج،
  * مسجَّلة «مقترح»، ومجموعة stills تُرندر على الويندوز.
  */
@@ -19,7 +19,7 @@ const { STORYBOARD_SETS, buildStillsJob, validateStillsJob } = await import("../
 const root = path.resolve(__dirname, "..");
 const code = (f: string) => readFileSync(path.join(root, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-describe("D294: ستوري بورد «التوليفة» لـ«زبدة الكتب»", () => {
+describe("D295: ستوري بورد «التوليفة» لـ«زبدة الكتب»", () => {
   it("ستة مشاهد بنص 001 حرفًا، وثلاثة نماذج لكل مشهد بسطر الحركة وسطر الفرق عن «دفاتر» و«بالإسلام»", () => {
     const plan = JSON.parse(readFileSync(path.join(root, "channels/zubdat-alkutub/episodes", BL_EPISODE, "plan.json"), "utf8")) as { chapters: { scenes: { id: string; narration: string }[] }[] };
     const live = plan.chapters.flatMap((c) => c.scenes);
