@@ -547,8 +547,7 @@ export const INK_SHOTS: Record<string, InkShotDef> = {
               <Write id="mk" x={960} y={780} text="نرددها كثيرا" size={66} p={wp(frame, tMany, end("كثيرا", 0.34))} c={z.ink} z={z} />
               {/* «ليست مجرد إشارة لبداية الصلاة»: تُشطب قبل سكون الذكر */}
               <Write id="ns" x={960} y={862} text="مجرد إشارة" size={62} p={wp(frame, tRecall, end("إشارة", 0.4))} c={z.ink} font="body" weight={500} z={z} />
-              {/* D291 (رندر ٢ ديسمبر: الحركة ٧٣٪): الشطب يبدأ مع «لبداية» ويكتمل بعد «الصلاة» (قبل سكون الذكر)، لا في ثلث ثانية */}
-              <Cross x1={1130} x2={790} y={846} p={prog(frame, Math.min(tCut, at("لبداية", 0.42)), tCut + 10, (t) => t)} z={z} />
+              <Cross x1={1130} x2={790} y={846} p={prog(frame, tCut, tCut + 10)} z={z} />
             </g>
             <Write id="ib" x={1280} y={760} text="عبادة لها أحكامها ومعانيها" size={54} p={wp(frame, tIbada, end("ومعانيها", 0.8))} c={z.ink} font="body" weight={600} z={z} />
             <Write id="tm" x={620} y={760} text="تمرينا على الهدوء" size={66} p={wp(frame, tTamrin, end("الهدوء", 0.92))} c={z.ink} z={z} />

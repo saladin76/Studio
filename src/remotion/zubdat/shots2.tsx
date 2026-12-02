@@ -142,8 +142,7 @@ const outro: InkShotDef = {
     const name = wp(frame, s(2.2), s(3.2));
     const sweep = P(s(3.2), s(3.9));
     const note = P(s(4.0), s(4.7));
-    const box = P(s(5.2), s(5.9), (t) => t);
-    const taskW = P(s(4.2), s(5.3), (t) => t);
+    const box = P(s(5.0), s(5.4));
     const link = P(s(5.6), s(6.6), (t) => t);
     const close = P(s(7.2), s(8));
     return {
@@ -164,10 +163,8 @@ const outro: InkShotDef = {
           {/* مهمة الحلقة: الورقة اللاصقة من المشهد 26 */}
           <g transform={`translate(1150 ${820 - 60 * (1 - note)}) rotate(-2)`} opacity={note}>
             <rect x={-260} y={-70} width={520} height={140} fill={z.hl} />
-            {/* D291 (رندر ٢ ديسمبر: الحركة ٧٥٪، الثانيتان ٤–٦ ساكنتان): المهمة تُكتب على الورقة ثم يُرسم مربعها */}
-            <defs><clipPath id="outro-task"><rect x={250 - 500 * taskW} y={-70} width={500 * taskW + 10} height={140} /></clipPath></defs>
-            <text x={30} y={14} textAnchor="middle" direction="rtl" clipPath="url(#outro-task)" style={{ fontFamily: fam("hand"), fontSize: c.task && c.task.length > 26 ? 38 : 50, fill: z.ink }}>{c.task || ""}</text>
-            <Stroke d="M-235 -26 h48 v48 h-48 Z" p={box} c={z.ink} w={6} />
+            <text x={30} y={14} textAnchor="middle" direction="rtl" style={{ fontFamily: fam("hand"), fontSize: c.task && c.task.length > 26 ? 38 : 50, fill: z.ink }}>{c.task || ""}</text>
+            <rect x={-235} y={-26} width={48} height={48} rx={6} fill="none" stroke={z.ink} strokeWidth={6} opacity={box} />
           </g>
           {/* ومنها إلى الحلقة القادمة */}
           <Stroke d="M880 850 C720 870 600 800 570 670" p={link} c={z.ink} w={6} />
@@ -631,11 +628,6 @@ export const INK_SHOTS_2: Record<string, InkShotDef> = {
       const tAmal = at("إقبالنا", 0.92);
       const grow = P(tYears - 4, tYears + 20);
       const ring = P(tWide - 2, tWide + 22);
-      // D291 (رندر الويندوز ٢ ديسمبر: الحركة ٥٠٪ وحد «زبدة» ٨٠٪): «ولعلنا نعرف… هذا الشعور» ← نحن (الشخص) يُرسم على «نعرف» حتى «الشعور»
-      // بدل ظهوره مع «الصغر»؛ و«الصلاة» آخر الجملة ← خطوة ثالثة نحو الإقبال؛ وسهم «يجددا» أطول. لا شيء داخل سكون «كلام الله لم يتغير».
-      const tKnow = at("نعرف", 0.03);
-      const tFeel = c.end("الشعور", 0.14);
-      const tSalat = at("الصلاة", 0.96);
       return {
         focus: [[tSurah, 1200, 380], [tSmall, 760, 520], [tYears, 760, 480], [tMeaning, 760, 300], [tWide, 760, 420], [tIlm, 1350, 760], [tTad, 960, 760], [tRenew, 960, 700], [tAmal, 570, 760]],
         cam: [C(0, 1000, 440, 1.06), C(tIlm - 8, 960, 560, 1.0)],
@@ -649,7 +641,7 @@ export const INK_SHOTS_2: Record<string, InkShotDef> = {
             </g>
             {T("ns", 1210, 580, "سورة حفظناها", 66, ["سورة", 0.14], ["حفظناها", 0.16])}
             {/* نحن: صغارًا ثم كبارًا */}
-            <InkPerson x={760} y={620} s={lerp(0.6, 1.0, grow)} pose="stand" p={P(tKnow - 2, Math.max(tKnow + 14, tFeel))} z={z} dir={-1} />
+            <InkPerson x={760} y={620} s={lerp(0.6, 1.0, grow)} pose="stand" p={P(tSmall - 4, tSmall + 14)} z={z} dir={-1} />
             {T("sg", 760, 680, "الصغر", 64, ["الصغر", 0.22], undefined, { opacity: 1 - grow })}
             {T("sn", 760, 680, "بعد سنوات", 64, ["بعد", 0.2], ["سنوات", 0.22], { opacity: grow })}
             {/* معنى جديد: صلة بين المحفوظ ومن يقرؤه */}
@@ -667,8 +659,7 @@ export const INK_SHOTS_2: Record<string, InkShotDef> = {
             <Foot x={594} y={700} s={0.85} rot={8} p={P(tAmal + 2, tAmal + 14)} c={z.ink} fill={z.hl} />
             <Arrow x1={1230} y1={820} x2={1100} y2={820} p={P(tTad - 6, tTad + 6)} c={z.ink} w={6} />
             {Box("i2", 960, 830, "والتدبر", 76, tTad, { font: "head", fill: z.hl })}
-            <Arrow x1={830} y1={820} x2={700} y2={820} p={P(tRenew - 2, tRenew + 26)} c={z.ink} w={8} />
-            <Foot x={640} y={676} s={0.85} rot={-4} p={P(tSalat - 2, tSalat + 12)} c={z.ink} fill={z.hl} />
+            <Arrow x1={830} y1={820} x2={700} y2={820} p={P(tRenew - 2, tRenew + 10)} c={z.ink} w={6} />
             {Box("i3", 570, 830, "إقبالنا", 76, tAmal, { font: "head", fill: z.hl })}
           </g>
         ),
@@ -799,9 +790,6 @@ export const INK_SHOTS_2: Record<string, InkShotDef> = {
       const tNone = at("ونسعى", 0.86);
       const tHudur = at("حضور", 0.9);
       const level = 1 - 0.55 * P(tLack, tLack + 18) + 0.55 * P(tHudur, tHudur + 18);
-      // D291 (رندر ٢ ديسمبر: الحركة ٧٨٪، الثانيتان ١–٢ ساكنتان قبل «الخشوع»): «يتضح لنا أن الخشوع» ← خط القلب يُرسم من «يتضح» حتى «الخشوع»
-      const tClear = at("يتضح", 0.1);
-      const outline = P(tClear - 2, tHeart + 4, (t) => t);
       const climb = P(tMotive - 2, end("ونجاهد", 0.48) + 10);
       return {
         focus: [[tHeart, 630, 520], [tZina, 900, 300], [tMotive, 560, 400], [tJihad, 620, 260], [tLack, 620, 560], [tLeave, 960, 760], [tAct, 1300, 620], [tSahha, 1300, 770], [tNone, 960, 440], [tHudur, 630, 770]],
@@ -816,8 +804,8 @@ export const INK_SHOTS_2: Record<string, InkShotDef> = {
             </defs>
             <g opacity={P(tHeart - 4, tHeart + 8)}>
               <path d={heartPath(630, 560, 110)} fill={z.hl} clipPath="url(#hfill)" />
+              <path d={heartPath(630, 560, 110)} fill="none" stroke={z.ink} strokeWidth={9} />
             </g>
-            <Stroke d={heartPath(630, 560, 110)} p={outline} c={z.ink} w={9} />
             {T("kh", 630, 400, "الخشوع", 66, ["الخشوع", 0.2], undefined, { font: "head", opacity: 1 - P(tMotive - 6, tMotive) })}
             {/* «ليس مجرد زينة»: تُشطب مع «إنه» */}
             {T("zn", 960, 300, "زينة", 66, ["زينة", 0.3])}
@@ -1062,9 +1050,6 @@ export const INK_SHOTS_2: Record<string, InkShotDef> = {
       // الخيوط تبدأ مع «ومجاهدة»: القلب يتبع صاحبه
       const tWith = at("ومجاهدة", 0.96);
       const turn = P(tBodies - 2, tBodies + 16);
-      // D291 (رندر ٢ ديسمبر: الحركة ٧١٪، الثانية ٢–٣ ساكنة): «تجتمع حركتان» ← سهمان نحو القبلة، للجسد ثم للقلب، يذوبان في الحركتين مع «وجوهنا»
-      const tTwo = at("حركتان", 0.1);
-      const two = (1 - P(tBodies - 8, tBodies + 4));
       const gather = P(tHearts - 2, tHearts + 20);
       const xs = [1350, 1100, 850];
       const glance = P(tIlt - 2, tIlt + 12) * (1 - P(tAbsar - 2, tAbsar + 12));
@@ -1078,11 +1063,6 @@ export const INK_SHOTS_2: Record<string, InkShotDef> = {
             {/* القبلة: الكعبة نفسها، تتجه إليها الوجوه (لا بوصلة) */}
             <Kaaba x={400} y={570} s={0.8} p={P(tFace - 6, tFace + 14)} z={z} />
             {T("qb", 400, 630, "القبلة", 60, ["القبلة", 0.06])}
-            {/* D291: «حركتان» ← سهم للجسد (أسفل) ثم سهم للقلب (أعلى) نحو القبلة */}
-            <g opacity={two}>
-              <Arrow x1={1250} y1={700} x2={620} y2={640} p={P(tTwo - 2, tTwo + 14)} c={z.ink} w={8} bend={-30} />
-              <Arrow x1={1250} y1={300} x2={640} y2={500} p={P(tTwo + 12, tTwo + 28)} c={z.ink} w={8} bend={40} />
-            </g>
             {xs.map((x, k) => {
               const d = k === 1 ? -1 : 1;
               const sx = lerp(d, -1, turn);
