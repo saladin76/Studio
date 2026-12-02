@@ -18,7 +18,7 @@ vi.mock("remotion", async (orig) => ({
 
 import { NB_SLOW, notebookSlots, polyPoint } from "../src/remotion/zubdat/notebook/ReaderNotebook";
 import { sceneWords, stillWindows } from "../src/remotion/three/anchors";
-import { InkShot } from "../src/remotion/scenes/InkShot";
+import { InkShot, type InkShotProps } from "../src/remotion/scenes/InkShot";
 import { Providers } from "../src/remotion/Providers";
 import { loadChannel, loadChannelIdentity } from "../src/channel";
 import { channelInfo } from "../src/channel/types";
@@ -77,7 +77,7 @@ const ink = (id: string, t: number) => {
   clock.duration = Math.round(v.dur * FPS);
   clock.frame = Math.round(t * FPS);
   const props = { ...s.props, narration: s.narration, narrationTimings: timings(id), themeId: plan.themeId ?? "ink", orientation: "landscape" } as never;
-  return renderToStaticMarkup(<Providers identity={loadChannelIdentity(CH)} channel={channelInfo(loadChannel(CH))}><InkShot {...props} /></Providers>);
+  return renderToStaticMarkup(<Providers identity={loadChannelIdentity(CH)} channel={channelInfo(loadChannel(CH))}><InkShot {...(props as InkShotProps)} /></Providers>);
 };
 
 describe("D291: لقطات الحبر — حبر جديد على كلمته في الثانية الساكنة", () => {
