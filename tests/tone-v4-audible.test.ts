@@ -95,7 +95,9 @@ for (const ch of CHANNELS) {
       process.env.BAL_CHANNEL = ch;
       freshEpisode(ch);
       const sv = await import("../src/voice/sentenceVoice");
-      const { TONE_DELIVERY_V4, toneIds } = await import("../src/voice/tones");
+      const { TONE_DELIVERY_V4, selectableToneIds } = await import("../src/voice/tones");
+      // D293: «dramatic» مرفوضة فلا يُرسل بها طلب؛ النبرات الخمس الباقية
+      const toneIds = selectableToneIds();
       const c = await client();
       const id = (await sv.sentenceAction(EPISODE, { action: "init", sceneId: "c1-s2" })).read.scenes[1]!.rows[0]!.id;
       for (const t of toneIds) {
@@ -103,7 +105,7 @@ for (const ch of CHANNELS) {
         await sv.sentenceAction(EPISODE, { action: "generate", id }, { client: c, ...OPTS });
       }
       const bodies = speaks().map((x) => x.body!);
-      expect(bodies).toHaveLength(6);
+      expect(bodies).toHaveLength(5);
       toneIds.forEach((t, i) => {
         expect(bodies[i]!.text).toBe(`[${TONE_DELIVERY_V4[t].direction}] ${S3}`);
         expect(bodies[i]!.voice_settings.stability).toBe(TONE_DELIVERY_V4[t].stability);
@@ -113,7 +115,7 @@ for (const ch of CHANNELS) {
       });
       const s = docOf(ch).scenes["c1-s2"].sentences[0];
       expect(s.audio.words.map((w: { word: string }) => w.word)).toEqual(S3.split(" "));
-      expect(s.takes).toHaveLength(5);
+      expect(s.takes).toHaveLength(4);
       // the scene's audio (what the render reads) carries the sentence's words only
       const clip = indexOf(ch)["c1-s2"];
       expect(clip.words.map((w: { word: string }) => w.word).join(" ")).toBe(S3);
@@ -131,14 +133,14 @@ for (const ch of CHANNELS) {
       expect(first).toMatchObject({ status: "generated", takeTone: "calm", nextTone: "calm", toneChanged: false, wouldRepeat: true, previous: null });
       const sceneFile1 = indexOf(ch)["c1-s2"].file;
       // a new tone for the sentence: nothing is sent, the row says it
-      r = await sv.sentenceAction(EPISODE, { action: "tone", id, tone: "dramatic" });
+      r = await sv.sentenceAction(EPISODE, { action: "tone", id, tone: "intimate" });
       expect(speaks()).toHaveLength(1);
-      expect(r.read.scenes[1]!.rows[0]!).toMatchObject({ takeTone: "calm", nextTone: "dramatic", toneChanged: true, wouldRepeat: false });
+      expect(r.read.scenes[1]!.rows[0]!).toMatchObject({ takeTone: "calm", nextTone: "intimate", toneChanged: true, wouldRepeat: false });
       r = await sv.sentenceAction(EPISODE, { action: "generate", id }, { client: c, ...OPTS });
       expect(speaks()).toHaveLength(2);
-      expect(speaks()[1]!.body!.text).toMatch(/^\[dramatic, intense narration\] /);
+      expect(speaks()[1]!.body!.text).toMatch(/^\[soft, intimate, close to the listener\] /);
       const row = r.read.scenes[1]!.rows[0]!;
-      expect(row).toMatchObject({ status: "generated", takeTone: "dramatic", toneChanged: false });
+      expect(row).toMatchObject({ status: "generated", takeTone: "intimate", toneChanged: false });
       expect(row.audio!.file).not.toBe(first.audio!.file);
       expect(row.previous).toMatchObject({ file: first.audio!.file, tone: "calm" });
       expect(r.composed?.composed).toBe(true);
@@ -146,7 +148,7 @@ for (const ch of CHANNELS) {
       expect(sceneFile2).not.toBe(sceneFile1);
       // «استعمل هذا التسجيل» on the old one: it is the take again (chosen), current, and the scene audio is made of it
       r = await sv.sentenceAction(EPISODE, { action: "use-take", id, file: first.audio!.file }, { client: c, ...OPTS });
-      expect(r.read.scenes[1]!.rows[0]!).toMatchObject({ status: "generated", chosen: true, takeTone: "calm", nextTone: "dramatic" });
+      expect(r.read.scenes[1]!.rows[0]!).toMatchObject({ status: "generated", chosen: true, takeTone: "calm", nextTone: "intimate" });
       expect(r.read.scenes[1]!.rows[0]!.audio!.file).toBe(first.audio!.file);
       expect(indexOf(ch)["c1-s2"].file).toBe(sceneFile1);
       expect(speaks()).toHaveLength(2);

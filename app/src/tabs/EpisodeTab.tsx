@@ -13,7 +13,7 @@ import { SceneSettings, TemplateSummary } from "../workspace/SceneSettings";
 import { defaultsFor } from "../../../src/plan/generate";
 import { sceneFrames, sceneSeconds } from "../../../src/plan/duration";
 import { introFramesFor } from "../../../src/remotion/scenes/ChannelIntro";
-import { inheritedToneLabel, tones, toneIds } from "../../../src/voice/tones";
+import { inheritedToneLabel, tones, toneIds, selectableToneIds } from "../../../src/voice/tones";
 import { PlanSpeedSelect } from "../ui/Pace";
 import { sfxLibrary, sfxCategoryNamesAr } from "../../../brand/sfx";
 import type { Identity } from "../../../brand/identity/index";
@@ -351,7 +351,7 @@ export const EpisodeTab: React.FC<{
               }, () => { if (window.confirm("تعذّر حساب أثر النبرة على التسجيلات القائمة. أتختارها؟")) set(); });
             }} style={{ width: 260 }}>
               <option value="">{channel.tone && channel.tone in tones ? `نبرة القناة (${tones[channel.tone as keyof typeof tones].nameAr})` : `بلا نبرة للحلقة (يلزم اختيار نبرة كل مشهد)`}</option>
-              {toneIds.map((t) => <option key={t} value={t}>{tones[t].nameAr}: {tones[t].useAr}</option>)}
+              {selectableToneIds().map((t) => <option key={t} value={t}>{tones[t].nameAr}: {tones[t].useAr}</option>)}
             </select>
             <PlanSpeedSelect id="ep-speed" episodeId={episodeId} />
           </div>
@@ -537,7 +537,7 @@ export const EpisodeTab: React.FC<{
                 <span>النبرة</span>
                 <select id="sc-tone" value={scene.tone ?? ""} onChange={(e) => updateScene({ tone: e.target.value || undefined })}>
                   <option value="">{inheritedToneLabel(plan.tone, channel.tone)}</option>
-                  {toneIds.map((t) => <option key={t} value={t}>{tones[t].nameAr}</option>)}
+                  {selectableToneIds().map((t) => <option key={t} value={t}>{tones[t].nameAr}</option>)}
                 </select>
               </label>
               <label className="field">
