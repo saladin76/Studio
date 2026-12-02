@@ -122,6 +122,28 @@ const Nib: React.FC<{ x: number; y: number; c?: string }> = ({ x, y, c = "#2F4F7
   </g>
 );
 
+/** D291: نقطة على خط منكسر بنسبة p من طوله (رأس القلم على خط يُرسم) */
+export const polyPoint = (pts: [number, number][], p: number): [number, number] => {
+  const seg = pts.slice(1).map((b, i) => Math.hypot(b[0] - pts[i]![0], b[1] - pts[i]![1]));
+  let d = clamp01(p) * seg.reduce((a, x) => a + x, 0);
+  for (let i = 0; i < seg.length; i++) {
+    if (d <= seg[i]! || i === seg.length - 1) {
+      const t = seg[i]! ? Math.min(1, d / seg[i]!) : 0, a = pts[i]!, b = pts[i + 1]!;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    d -= seg[i]!;
+  }
+  return pts[pts.length - 1]!;
+};
+/** D291 (حد «زبدة» ٨٠٪ للاستيراد): رأس القلم على خط مرسوم أثناء رسمه، كما في Hand؛ فالرسم البطيء على كلمته حدث يراه المشاهد */
+const PenNib: React.FC<{ pts: [number, number][]; p: number }> = ({ pts, p }) => {
+  if (p <= 0 || p >= 1) return null;
+  const [x, y] = polyPoint(pts, p);
+  return <Nib x={x} y={y} />;
+};
+const boxPts = (x: number, y: number, s: number): [number, number][] => [[x + 2, y], [x + s, y + 2], [x + s - 1, y + s], [x + 1, y + s - 1], [x + 2, y]];
+const checkPts = (x: number, y: number, s: number): [number, number][] => [[x + s * 0.16, y + s * 0.5], [x + s * 0.42, y + s * 0.8], [x + s * 0.98, y + s * 0.02]];
+
 /** نص يُكتب من يمين السطر إلى يساره والقلم عند رأس الكتابة. x = الحافة اليمنى للسطر */
 const Hand: React.FC<{ id: string; x: number; y: number; text: string; size: number; p: number; c?: string; family?: string; weight?: number; pen?: boolean; o?: number }> = ({ id, x, y, text, size, p, c = NB.ink, family = HAND, weight = 700, pen = true, o = 1 }) => {
   if (p <= 0 || !text) return null;
@@ -190,6 +212,12 @@ const Sticky: React.FC<{ x: number; y: number; w: number; h: number; rot: number
 type Ctx = { p: Str; pr: (key: string) => number; te: number; slot: (key: string) => Slot | undefined };
 type ShotDef = { parts: (p: Str) => Part[]; focus: Record<string, [number, number]>; draw: (c: Ctx) => React.ReactNode };
 const wt = (s?: string) => letters(s ?? "");
+/**
+ * D291 (رندر الويندوز ٢ ديسمبر: «زبدة» 001 c1-s1 ٦٧٪ وc1-s2 ٦٤٪ وc1-s6 ٥٥٪، وحد القناة ٨٠٪ للاستيراد D242): الثواني الساكنة فجوات بين
+ * كتابتين؛ فالكتابة السابقة لكل فجوة تمتد حتى التالية (المدة لا تتجاوز الفجوة في schedule) والقلم ظاهر على الخطوط المرسومة (PenNib)
+ * كما على الكلمات (Hand). الحد الأعلى للمدة لكل جزء في اللقطات الثلاث وحدها.
+ */
+export const NB_SLOW = { boxes: 4.0, heartBox: 1.6, checks: 4.0, title: 3.2, steady: 3.2, habit: 2.6, sheet: 2.0, fold: 2.0, nag: 2.9, step: 2.9 } as const;
 
 const SHOTS: Record<NotebookShotId, ShotDef> = {
   // مشهد ١ (أ): المربعات تُرسم، والأفعال تُكتب بالأزرق مع كل كلمة، ثم ✓ حمراء لكل فعل، والمربع الأخير يبقى فارغًا،
@@ -198,10 +226,10 @@ const SHOTS: Record<NotebookShotId, ShotDef> = {
     parts: (p) => {
       const items = splitList(p.items).slice(0, 4), iw = splitList(p.itemWords);
       return [
-        { key: "boxes", anchor: p.boxesWord, weight: 30, max: 2.4 },
-        ...(p.heart ? [{ key: "heartBox", anchor: p.heartBoxWord, weight: 10, max: 1.4 }] : []),
+        { key: "boxes", anchor: p.boxesWord, weight: 30, max: NB_SLOW.boxes },
+        ...(p.heart ? [{ key: "heartBox", anchor: p.heartBoxWord, weight: 10, max: NB_SLOW.heartBox }] : []),
         ...items.map((it, k) => ({ key: `item${k}`, anchor: iw[k], weight: wt(it) + 8, max: 1.2 })),
-        { key: "checks", anchor: p.checkWord, weight: 30, max: 2.6 },
+        { key: "checks", anchor: p.checkWord, weight: 30, max: NB_SLOW.checks },
         ...(p.groupWord ? [{ key: "group", anchor: p.groupWord, weight: 20, max: 1.6 }] : []),
         // السطر الأول من السؤال، ثم خانة المربع الفارغ لحظة نطقها، ثم السطر الثاني، ثم السهم
         ...splitList(p.question).slice(0, 1).map((q) => ({ key: "q0", anchor: splitList(p.questionWords)[0], weight: wt(q) + 6, max: 2.8 })),
@@ -220,9 +248,12 @@ const SHOTS: Record<NotebookShotId, ShotDef> = {
       return (
         <g>
           {items.map((_, k) => <Pen key={`b${k}`} d={boxPath(bx, rows[k]! - s / 2, s)} p={sub(boxes, k / 4, (k + 1) / 4)} w={4.6} />)}
+          {items.map((_, k) => <PenNib key={`bn${k}`} pts={boxPts(bx, rows[k]! - s / 2, s)} p={sub(boxes, k / 4, (k + 1) / 4)} />)}
           {p.heart && <Pen d={boxPath(bx, heartRow - s / 2, s)} p={pr("heartBox")} w={4.6} />}
+          {p.heart && <PenNib pts={boxPts(bx, heartRow - s / 2, s)} p={pr("heartBox")} />}
           {items.map((it, k) => <Hand key={`i${k}`} id={`item${k}`} x={1600} y={rows[k]! + 26} text={it} size={80} p={pr(`item${k}`)} c={NB.ink} />)}
           {items.map((_, k) => <Pen key={`c${k}`} d={checkPath(bx + 4, rows[k]! - s / 2 + 2, s - 6)} p={sub(checks, k / 4, (k + 1) / 4)} c={NB.red} w={6} />)}
+          {items.map((_, k) => <PenNib key={`cn${k}`} pts={checkPts(bx + 4, rows[k]! - s / 2 + 2, s - 6)} p={sub(checks, k / 4, (k + 1) / 4)} />)}
           {p.groupWord && <Pen d="M1440 168 C1414 172 1414 196 1414 286 C1414 368 1404 384 1384 384 C1404 384 1414 400 1414 482 C1414 574 1414 594 1440 598" p={pr("group")} c={NB.blue} w={4} o={0.8} />}
           {q.map((line, k) => <Hand key={`q${k}`} id={`q${k}`} x={600} y={200 + k * 86} text={line} size={58} p={pr(`q${k}`)} c={NB.red} />)}
           {p.heart && <Hand id="heart" x={1600} y={heartRow + 26} text={p.heart} size={80} p={pr("heart")} c={NB.red} />}
@@ -238,9 +269,9 @@ const SHOTS: Record<NotebookShotId, ShotDef> = {
     parts: (p) => {
       const notes = splitList(p.notes).slice(0, 3), nw = splitList(p.noteWords);
       return [
-        { key: "title", anchor: p.titleWord, weight: wt(p.title) + 10, max: 2.6 },
-        ...(p.steadyWord ? [{ key: "steady", anchor: p.steadyWord, weight: 16, max: 1.6 }] : []),
-        ...(p.habitWord ? [{ key: "habit", anchor: p.habitWord, weight: 20, max: 2.2 }] : []),
+        { key: "title", anchor: p.titleWord, weight: wt(p.title) + 10, max: NB_SLOW.title },
+        ...(p.steadyWord ? [{ key: "steady", anchor: p.steadyWord, weight: 16, max: NB_SLOW.steady }] : []),
+        ...(p.habitWord ? [{ key: "habit", anchor: p.habitWord, weight: 20, max: NB_SLOW.habit }] : []),
         ...(p.mindWord ? [{ key: "mind", anchor: p.mindWord, weight: 20, max: 2.4 }] : []),
         { key: "line", anchor: p.lineWord, weight: wt(p.line) + 6, max: 2.6 },
         ...notes.map((n, k) => ({ key: `note${k}`, anchor: nw[k], weight: wt(n) + 14, max: 1.6 })),
@@ -262,6 +293,7 @@ const SHOTS: Record<NotebookShotId, ShotDef> = {
         <g>
           <Hand id="title" x={1720} y={230} text={p.title ?? ""} size={76} p={pr("title")} />
           {p.steadyWord && <Pen d={`M1726 262 C${1720 - titleW * 0.5} 256 ${1720 - titleW * 0.8} 268 ${1714 - titleW} 260`} p={pr("steady")} c={NB.blue} w={4} />}
+          {p.steadyWord && <PenNib pts={[[1726, 262], [1714 - titleW, 260]]} p={pr("steady")} />}
           {p.habitWord && (
             <g>
               <Pen d={`M${1660 - titleW - 40} 190 a40 40 0 1 0 22 -26`} p={sub(pr("habit"), 0, 0.85)} c={NB.blue} w={4.4} />
@@ -462,14 +494,14 @@ const SHOTS: Record<NotebookShotId, ShotDef> = {
     parts: (p) => {
       const steps = splitList(p.steps).slice(0, 3), sw = splitList(p.stepWords);
       return [
-        { key: "sheet", anchor: p.sheetWord, weight: 24, max: 1.8 },
+        { key: "sheet", anchor: p.sheetWord, weight: 24, max: NB_SLOW.sheet },
         { key: "work", anchor: p.workWord, weight: wt(p.work) + 10, max: 1.6 },
-        ...(p.foldWord ? [{ key: "fold", anchor: p.foldWord, weight: 20, max: 1.6 }] : []),
-        ...(p.nagWord ? [{ key: "nag", anchor: p.nagWord, weight: 24, max: 1.8 }] : []),
+        ...(p.foldWord ? [{ key: "fold", anchor: p.foldWord, weight: 20, max: NB_SLOW.fold }] : []),
+        ...(p.nagWord ? [{ key: "nag", anchor: p.nagWord, weight: 24, max: NB_SLOW.nag }] : []),
         ...(p.doneWord ? [{ key: "done", anchor: p.doneWord, weight: 20, max: 1.6 }] : []),
         { key: "title", anchor: p.titleWord, weight: wt(p.title) + 8, max: 1.4 },
         { key: "boxes", anchor: p.boxesWord, weight: 20, max: 1.2 },
-        ...steps.map((s, k) => ({ key: `step${k}`, anchor: sw[k], weight: wt(s) + 14, max: 2.4 })),
+        ...steps.map((s, k) => ({ key: `step${k}`, anchor: sw[k], weight: wt(s) + 14, max: NB_SLOW.step })),
         ...(steps.length && p.markWord ? [{ key: "mark", anchor: p.markWord, weight: 12, max: 0.9 }] : []),
       ];
     },
@@ -488,10 +520,16 @@ const SHOTS: Record<NotebookShotId, ShotDef> = {
         <g>
           <path d={sheet} fill={NB.sheet} opacity={sub(sh, 0.4, 1)} />
           <Pen d={`M${X0} ${Y0} L${X1} ${Y0} L${X1} ${Y1} L${X0} ${Y1} Z`} p={sub(sh, 0, 0.6)} w={2.4} c={NB.grey} o={1 - sub(sh, 0.7, 1)} />
+          <PenNib pts={[[X0, Y0], [X1, Y0], [X1, Y1], [X0, Y1], [X0, Y0]]} p={sub(sh, 0, 0.6)} />
           {work.map((it, k) => <Hand key={k} id={`work${k}`} x={680} y={220 + k * 96} text={it} size={52} p={sub(pr("work"), k / work.length, (k + 1) / work.length)} c={NB.grey} />)}
           {work.map((it, k) => {
             const ww = measure(it, 52, HAND, 700), y = 240 + k * 96;
-            return <Pen key={`n${k}`} d={`M690 ${y} c-${ww * 0.2} 10 -${ww * 0.35} -8 -${ww * 0.55} 4 s-${ww * 0.3} -10 -${ww * 0.5} 6`} p={sub(nag, k / work.length, (k + 1) / work.length)} c={NB.red} w={3} o={0.75} />;
+            return (
+              <g key={`n${k}`}>
+                <Pen d={`M690 ${y} c-${ww * 0.2} 10 -${ww * 0.35} -8 -${ww * 0.55} 4 s-${ww * 0.3} -10 -${ww * 0.5} 6`} p={sub(nag, k / work.length, (k + 1) / work.length)} c={NB.red} w={3} o={0.75} />
+                <PenNib pts={[[690, y], [690 - ww * 0.55, y + 4], [690 - ww * 1.05, y + 10]]} p={sub(nag, k / work.length, (k + 1) / work.length)} />
+              </g>
+            );
           })}
           {f > 1 && (
             <g>
@@ -506,6 +544,7 @@ const SHOTS: Record<NotebookShotId, ShotDef> = {
             <g key={k}>
               <Hand id={`step${k}`} x={1600} y={rows[k]! + 24} text={st} size={56} p={sub(pr(`step${k}`), 0, 0.72)} />
               <Pen d={checkPath(bx + 4, rows[k]! - s / 2 + 2, s - 6)} p={sub(pr(`step${k}`), 0.72, 1)} c={NB.red} w={6} />
+              <PenNib pts={checkPts(bx + 4, rows[k]! - s / 2 + 2, s - 6)} p={sub(pr(`step${k}`), 0.72, 1)} />
             </g>
           ))}
         </g>
