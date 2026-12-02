@@ -39,6 +39,24 @@ export const withFocus = (keys: CamKey[], focus: [number, number, number][], sti
   return all.filter((k, i) => i === 0 || k.t - all[i - 1]!.t >= 8);
 };
 
+/**
+ * D292 (قرار المالك ٢ ديسمبر بعد D291): في «زبدة» لا قلم يرسم ولا شخص يُرسم لتعويض السكون؛ الحركة من المكان نفسه:
+ * الكاميرا تكمل اقترابها وميلها بين الأحداث (لا ثانية ساكنة الكاميرا خارج نوافذ السكون)، والقلم المميِّز علامة الفكرة وحدها.
+ * للقطات المسمّاة وحدها (مشاهد 001 التي رفضها الاستيراد تحت ٨٠٪). تُدرج مفاتيح «نَفَس» بين كل مفتاحين بينهما فجوة:
+ * اقتراب خفيف ثم رجوع نحو المفتاح التالي، ولا مفتاح داخل نافذة سكون (ذكر الله أو سكون اللقطة).
+ */
+export const GLIDE_SHOTS = new Set(["growing-understanding", "act-and-heart", "qibla-gather", "takbir", "outro"]);
+/** push: أقصى تقريب إضافي فوق التأطير (داخل هامش صندوق المحتوى ٧٠ بكسل)، period بالإطارات */
+export const GLIDE = { push: 0.04, period: 48 } as const;
+/** زمن «النَّفَس» بالإطارات: لا يتقدم داخل نوافذ السكون، فالكاميرا ساكنة فيها تمامًا */
+export const glideClock = (frame: number, still: [number, number][]) => {
+  let t = frame;
+  for (const [a, b] of still) if (frame > a) t -= Math.min(frame, b) - a;
+  return Math.max(0, t);
+};
+export const glideDrift = (frame: number, still: [number, number][]) =>
+  GLIDE.push * (0.5 - 0.5 * Math.cos((2 * Math.PI * glideClock(frame, still)) / GLIDE.period));
+
 /** حدود المنطقة الآمنة في إحداثيات المشهد (1920×1080)، وحد الترجمة على الشاشة */
 export const SAFE = { x0: 192, x1: 1728, y0: 108, y1: 880, captionTop: 900 };
 export const safeFrame = (c: { x: number; y: number; z: number }) => {
@@ -159,7 +177,10 @@ export const InkShot: React.FC<InkShotProps> = (props) => {
   for (const [t, x, y] of shot?.focus ?? []) reg([x - 170, y - 110, x + 170, y + 110], t);
   // سكون تام للكاميرا عند كل ذكر لله (ومع نوافذ المشهد الخاصة)
   const sacred: [number, number][] = timings.filter((w) => SACRED.test(normalizeArabic(w.word))).map((w) => [w.start - 8, w.end + 8]);
-  const c0 = shot ? camAt(frame, withFocus(shot.cam, shot.focus ?? [], [...(shot.still ?? []), ...sacred], shot.camLen ?? 22), shot.camLen ?? 22) : { x: W / 2, y: H / 2, z: 1 };
+  const stillAll: [number, number][] = [...(shot?.still ?? []), ...sacred];
+  const keys0 = shot ? withFocus(shot.cam, shot.focus ?? [], stillAll, shot.camLen ?? 22) : [];
+  const c0 = shot ? camAt(frame, keys0, shot.camLen ?? 22) : { x: W / 2, y: H / 2, z: 1 };
+  const drift = shot && props.shot && GLIDE_SHOTS.has(props.shot) ? glideDrift(frame, stillAll) : 0;
   // منطقة آمنة (قرار مراجعة G5): هامش 10% من كل جانب يبقى مرئيًا دائمًا، وأسفلها فوق شريط الترجمة.
   // فلا يُقص عنصر وُضع داخلها مهما تحركت الكاميرا، ولا يختفي سطر خلف الترجمة.
   const c = fitFrame(c0, contentBox(regs, frame));
@@ -168,7 +189,7 @@ export const InkShot: React.FC<InkShotProps> = (props) => {
     <SceneShell {...props} eyebrow={undefined} motif={false} background={z.paper} durationInFrames={dur} exitFrames={def?.holdExit ? 0 : undefined}>
       <AbsoluteFill>
         <svg viewBox={vb} preserveAspectRatio="xMidYMid slice" width="100%" height="100%" style={{ position: "absolute", inset: 0 }}>
-          <g transform={camTransform(c)}>
+          <g transform={camTransform(c, drift)}>
             <Paper z={z} />
             <InkSpokenContext.Provider value={isSpoken}>{shot?.world}</InkSpokenContext.Provider>
             {wordsOnly ? <InkWordsOnly timings={timings} frame={frame} dur={dur} z={z} /> : null}
