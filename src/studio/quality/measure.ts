@@ -19,7 +19,7 @@ import { measureLoudness } from "./audio";
 import { checkMix, measureMixLevels } from "./mix";
 import config from "../../../config.json";
 import { assemblyStillness, detectFreezes, fileStartsFromSeams, interactivityFrom, planSceneStarts, remapSpans } from "./interactivity";
-import { detectSilences, dhikrSceneSpans, frozenReport, recitedVerseSpans, silenceReport } from "./pauses";
+import { carriedVerseSceneSpans, detectSilences, dhikrSceneSpans, frozenReport, recitedVerseSpans, silenceReport } from "./pauses";
 import { blankReport, detectInkSamples, speechSpans } from "./blankFrame";
 import { tanzilVerses } from "../../quran/tanzil";
 import { planVerseMismatches } from "../../quran/verseSource";
@@ -33,7 +33,7 @@ import type { Plan } from "../../plan/types";
 import type { EpisodeMedia } from "../../plan/media";
 
 /** يرتفع حين يتغير ما يُقاس أو طريقته، فيُعاد القياس */
-export const MEASURE_VERSION = 6; // 6: D286 مشاهد الذكر معفاة من الشاشة الواقفة، وذيل التجميع مقصوص؛ 4: D218 السكوت والشاشة الواقفة والإطار شبه الفارغ أثناء الكلام؛ 5: D220 لا يُحسب فارغًا ما يُرسم أو يتحرك
+export const MEASURE_VERSION = 7; // 7: D294 مشاهد الذكر والبطاقة المستمرة معفاة من التفاعلية أيضًا؛ 6: D286 مشاهد الذكر معفاة من الشاشة الواقفة، وذيل التجميع مقصوص؛ 4: D218 السكوت والشاشة الواقفة والإطار شبه الفارغ أثناء الكلام؛ 5: D220 لا يُحسب فارغًا ما يُرسم أو يتحرك
 
 type Stored = FileMeasurements & { version: number; file: { size: number; mtimeMs: number }; at: string };
 
@@ -86,11 +86,12 @@ export const measureTarget = async (episode: string, target: CardTarget): Promis
     const [loudness, headSilence, freezes, video] = await Promise.all([
       measureLoudness(file), leadingSilence(file), detectFreezes(file), verifyVideoEvidence(file),
     ]);
-    const interactivity = interactivityFrom(freezes.duration, freezes.freezes, spans);
-    const silence = silenceReport(await detectSilences(file, freezes.duration), fileStarts);
-    // D286: مشاهد الذكر كلها معفاة من «الشاشة الواقفة» (قرار المالك ١ ديسمبر)
+    // D286 + D294 (قرار المالك): مشاهد الذكر كلها، والمشاهد التي تبقى فيها بطاقة آية مستمرة، معفاة من «الشاشة الواقفة» و«التفاعلية»
     const dhikrScenes = dhikrSceneSpans(spans, fileStarts, freezes.duration);
-    const frozen = frozenReport(freezes.freezes, [...recitedInFile, ...dhikrScenes], fileStarts);
+    const carriedVerse = carriedVerseSceneSpans(plan.chapters.flatMap((c) => c.scenes), fileStarts, freezes.duration);
+    const interactivity = interactivityFrom(freezes.duration, freezes.freezes, [...spans, ...dhikrScenes, ...carriedVerse]);
+    const silence = silenceReport(await detectSilences(file, freezes.duration), fileStarts);
+    const frozen = frozenReport(freezes.freezes, [...recitedInFile, ...dhikrScenes, ...carriedVerse], fileStarts);
     const blank = blankReport(await detectInkSamples(file), speechSpans(plan, media, fileStarts), fileStarts);
     // فحص الخلط من ملفات الراوي والمؤثرات نفسها، بالعلو الذي يخرج به الرندر (ربح سرد المشهد كما في التجميع وMaster)
     const { sfxDir } = await import("../../voice/sfx");
