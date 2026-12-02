@@ -13,7 +13,7 @@ import { templateExclusion } from "../../../src/channel/library";
 import { styleNameAr, styleTemplate } from "../../../src/plan/styles";
 import { Thumbnail } from "../../../src/remotion/Thumbnail";
 import config from "../../../config.json";
-import { tones, toneIds, voiceSettingsFor } from "../../../src/voice/tones";
+import { tones, toneIds, selectableToneIds, voiceSettingsFor } from "../../../src/voice/tones";
 import { KEYS_PAGE, KeysLink } from "../ui/KeysLink";
 import { OwnerText } from "../ui/OwnerText";
 
@@ -216,7 +216,7 @@ const VoiceRegister: React.FC<{ c: ChannelConfig; set: (p: Partial<ChannelConfig
         <span>النبرة الافتراضية للقناة <small>(الصوت نفسه بإحساس مختلف؛ تتغير لكل حلقة أو مشهد)</small></span>
         <select id="ch-tone" value={c.voice?.tone ?? ""} onChange={(e) => set({ voice: { ...c.voice, tone: e.target.value || undefined } })}>
           <option value="">عادية (إعدادات الصوت الأساسية)</option>
-          {toneIds.map((t) => <option key={t} value={t}>{tones[t].nameAr}: {tones[t].useAr}</option>)}
+          {selectableToneIds().map((t) => <option key={t} value={t}>{tones[t].nameAr}: {tones[t].useAr}</option>)}
         </select>
       </label>
       <ListenPanel c={c} play={play} setPlay={setPlay} />

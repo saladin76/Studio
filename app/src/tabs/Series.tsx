@@ -13,7 +13,7 @@ import { Thumbnail } from "../../../src/remotion/Thumbnail";
 import { Providers } from "../../../src/remotion/Providers";
 import { styleNameAr } from "../../../src/plan/styles";
 import { templateDefs } from "../../../src/plan/templates";
-import { tones, toneIds } from "../../../src/voice/tones";
+import { tones, toneIds, selectableToneIds } from "../../../src/voice/tones";
 import { Num, arDigits, episodeTitle, fontNameAr } from "../ui/format";
 import { Icon } from "../ui/icons";
 import { Dialog } from "../ui/Dialog";
@@ -430,7 +430,7 @@ const TemplateEditor: React.FC<{ draft: SeriesConfig; setDraft: (s: SeriesConfig
         <label className="field"><span>النبرة</span>
           <select value={t.tone ?? rules.defaultTone} onChange={(e) => set({ tone: e.target.value || undefined })}>
             <option value="">بلا نبرة للسلسلة (نبرة الحلقة تُختار في التجهيز){!rules.defaultTone ? " (الافتراضية)" : ""}</option>
-            {[...toneIds, ...(t.tone && !(toneIds as string[]).includes(t.tone) ? [t.tone] : [])].map((x) => <option key={x} value={x}>{toneName(x)}{x === rules.defaultTone ? " (الافتراضية)" : ""}</option>)}
+            {[...selectableToneIds(), ...(t.tone && !(toneIds as string[]).includes(t.tone) ? [t.tone] : [])].map((x) => <option key={x} value={x}>{toneName(x)}{x === rules.defaultTone ? " (الافتراضية)" : ""}</option>)}
           </select>
         </label>
         <label className="field"><span>الافتتاحية</span>

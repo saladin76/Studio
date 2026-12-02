@@ -27,7 +27,7 @@ export const TRIAL_MINUTES: Record<string, TrialMinuteSpec> = {
     plan: async () => (await import("../../remotion/dafatir/historyChars/shots")).minutePlan(),
   },
   "zubdat-real-scenes": {
-    template: "zubdat-real-scenes", channel: "zubdat-alkutub", episode: "001", tone: "dramatic", nameAr: "مشاهد حقيقية وحركة",
+    template: "zubdat-real-scenes", channel: "zubdat-alkutub", episode: "001", tone: "warm", nameAr: "مشاهد حقيقية وحركة",
     plan: async () => (await import("../../remotion/zubdat/realScenes/shots")).rsMinutePlan(),
   },
 };
