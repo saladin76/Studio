@@ -62,15 +62,20 @@ describe.skipIf(!posix)("D284: scripts/share-mount.sh", () => {
 
   it("موصول لكنه معلّق: لا يعلق السكربت، يُفك بالقوة ثم يُعاد التوصيل، والسجل بالعربية", () => {
     const w = world({ mounted: true, ls: "hang", ping: true });
+    // ٢ ديسمبر: لا فك قبل ٣ فحوص معلّقة متتالية (BAL_SHARE_HUNG_LIMIT الافتراضي ٣)
+    expect(w.run().code).toBe(0);
+    expect(w.run().code).toBe(0);
+    expect(w.called()).toBe("");
+    expect(w.log()).toMatch(/المرة 2 من 3/);
     const r = w.run();
     expect(r.code).toBe(0);
     // المهلة ١ ث للفحص مرتين على الأكثر، لا ٣٠ ث النوم العالق
     expect(r.ms).toBeLessThan(15_000);
     expect(w.called()).toMatch(/diskutil unmount force .*bal-share/);
     expect(w.called()).toMatch(/osascript .*mount volume "smb:\/\/balshare@192\.168\.1\.129\/bal-share"/);
-    expect(w.log()).toMatch(/لا يرد خلال 1 ث \(معلّق\)/);
+    expect(w.log()).toMatch(/لا يرد خلال 1 ث \(معلّق\) 3 مرات متتالية/);
     expect(w.log()).toMatch(/فُك التوصيل المعلّق/);
-  }, 30_000);
+  }, 60_000);
 
   it("موصول والقراءة تفشل فورًا (إذن launchd أو خطأ عابر، ١ ديسمبر): لا يُفك التوصيل السليم، وسطر واحد", () => {
     const w = world({ mounted: true, ls: "fail", ping: true });

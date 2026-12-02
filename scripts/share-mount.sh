@@ -15,7 +15,11 @@ SMB_USER="${BAL_SHARE_USER:-balshare}"
 SMB_PATH="${BAL_SHARE_PATH:-bal-share}"
 LOG="${BAL_SHARE_MOUNT_LOG:-$HOME/Library/Logs/bal-share-mount.log}"
 STATE="${LOG}.state"
-PROBE_SECS="${BAL_SHARE_PROBE_SECS:-10}"
+PROBE_SECS="${BAL_SHARE_PROBE_SECS:-20}"
+# ٢ ديسمبر: لا يُفك التوصيل إلا بعد هذا العدد من الفحوص المعلّقة المتتالية (كل دقيقة)؛ الويندوز وهو يكتب ملفات كبيرة يتأخر
+# ردّه ثواني، وكل فك ثم توصيل كان يطلب كلمة السر (٢٤ مرة يوم ٢ ديسمبر)
+HUNG_LIMIT="${BAL_SHARE_HUNG_LIMIT:-3}"
+HUNGS="${LOG}.hungs"
 # الأوامر (تُبدَّل في الاختبار وحده)
 MOUNT_CMD="${BAL_SM_MOUNT:-/sbin/mount}"
 LS_CMD="${BAL_SM_LS:-/bin/ls}"
@@ -59,6 +63,7 @@ responds() { run_limited "$PROBE_SECS" "$LS_CMD" "$SHARE"; }
 if is_mounted; then
   responds; rc=$?
   if [ "$rc" -eq 0 ]; then
+    rm -f "$HUNGS"
     log_state ok "المجلد المشترك موصول ويرد."
     exit 0
   fi
@@ -68,7 +73,14 @@ if is_mounted; then
     log_state "err$rc" "المجلد المشترك موصول، والقراءة منه فشلت فورًا (رمز $rc) لا بتجاوز المهلة؛ لا يُفك التوصيل."
     exit 0
   fi
-  log "المجلد المشترك موصول لكنه لا يرد خلال ${PROBE_SECS} ث (معلّق)؛ يُفك التوصيل بالقوة ثم يُعاد."
+  n=$(( $(cat "$HUNGS" 2>/dev/null || echo 0) + 1 ))
+  printf '%s' "$n" > "$HUNGS"
+  if [ "$n" -lt "$HUNG_LIMIT" ]; then
+    log "المجلد المشترك لا يرد خلال ${PROBE_SECS} ث (المرة $n من $HUNG_LIMIT)؛ لا يُفك التوصيل بعد."
+    exit 0
+  fi
+  rm -f "$HUNGS"
+  log "المجلد المشترك موصول لكنه لا يرد خلال ${PROBE_SECS} ث (معلّق) $HUNG_LIMIT مرات متتالية؛ يُفك التوصيل بالقوة ثم يُعاد."
   run_limited 20 "$DISKUTIL_CMD" unmount force "$SHARE"
   if is_mounted; then run_limited 20 "$UMOUNT_CMD" -f "$SHARE"; fi
   if is_mounted; then
