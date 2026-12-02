@@ -97,6 +97,16 @@ export const dhikrSceneSpans = (stillness: readonly { from: number; to: number; 
   return sorted.flatMap((s, i) => (ids.has(s.id) ? [{ from: s.start, to: sorted[i + 1]?.start ?? fileEnd, scene: s.id }] : []));
 };
 
+/**
+ * D294 (قرار المالك ٢ ديسمبر): المشهد الذي تبقى فيه بطاقة آية مستمرة من المشهد السابق (`carryText`، لا حديث) يُعامَل كمشهد بطاقة الآية:
+ * يُستثنى كله من «الشاشة الواقفة» و«التفاعلية». أي مشهد عادي غيره فيه شاشة واقفة يبقى مرفوضًا.
+ */
+export const carriedVerseSceneSpans = (scenes: readonly { id: string; props?: Record<string, unknown> }[], starts: readonly SceneStart[], fileEnd: number): (Interval & { scene: string })[] => {
+  const carried = new Set(scenes.filter((s) => typeof s.props?.carryText === "string" && String(s.props.carryText).trim() && s.props?.carryKind !== "hadith").map((s) => s.id));
+  const sorted = [...starts].sort((a, b) => a.start - b.start);
+  return sorted.flatMap((s, i) => (carried.has(s.id) ? [{ from: s.start, to: sorted[i + 1]?.start ?? fileEnd, scene: s.id }] : []));
+};
+
 /** الشاشة الواقفة: فترات السكون بعد إعفاء نوافذ الآيات المتلوّة، ومشاهد الذكر كلها (D286) */
 export const frozenReport = (freezes: readonly Interval[], recitedVerses: readonly Interval[] = [], starts: readonly SceneStart[] = []) =>
   pausesOver(subtractIntervals(freezes, recitedVerses), FREEZE_MAX_SEC, starts);
