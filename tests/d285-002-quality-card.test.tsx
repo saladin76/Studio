@@ -169,10 +169,13 @@ describe("D289: c1-s40 و c2-s11 — أحداث أكبر بعد رندر D285 (�
 });
 
 describe("D290: c2-s11 وc1-s40 — حد القناة ٩٥٪ (رندر D289: ٢٩٪ و٨٦٪)", () => {
-  it("c2-s11: شريط «النساء ١» يمتد على «وأخبرنا أيضًا»، وكل موقد ظاهر يتوهج كبيرًا بين «كانوا» و«أمة»، والشريط يشتد على «واحدة»", () => {
+  it("c2-s11: شريط «البقرة ٢١٣ (جزء)» يمتد على «وأخبرنا أيضًا»، وكل موقد ظاهر يتوهج كبيرًا بين «كانوا» و«أمة»، والشريط يشتد على «واحدة»", () => {
     const ribbon = (t: number) => Number(at("c2-s11", t).match(new RegExp(`<rect x="${ONE_UMMA_SRC.x}" y="${ONE_UMMA_SRC.y}" width="([\\d.]+)"`))?.[1] ?? 0);
     expect(ribbon(0.5)).toBeGreaterThan(0);
     expect(ribbon(1.5)).toBeCloseTo(ONE_UMMA_SRC.w, 0);
+    // المصدر من research.md (البقرة ٢١٣، الدفعة ١٣ البندان ٣٠١ و٣٢٠) لا النساء ١
+    expect(at("c2-s11", 1.5)).toContain("البقرة ٢١٣");
+    expect(ONE_UMMA_SRC.ref).toContain("البقرة");
     const big = (t: number) => Math.max(...[...at("c2-s11", t).matchAll(/<circle cx="0" cy="-12" r="([\d.]+)"/g)].map((m) => Number(m[1])));
     for (const t of [2.5, 3.0, 3.5, 3.9]) expect(big(t), `@${t}`).toBeGreaterThan(44 * 2.2);
     const op = (t: number) => Number(at("c2-s11", t).match(/height="110" rx="55" fill="[^"]+" opacity="([\d.]+)"/)?.[1] ?? 0);

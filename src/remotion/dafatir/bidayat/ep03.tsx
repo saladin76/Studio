@@ -185,8 +185,9 @@ const HearthsSpread = reverent((q) => {
 export const ONE_UMMA_WORD = { size: 84, d: 0.7 } as const;
 /** D289: موجة الوهج على المواقد (الفاصل بالثواني وتكبير الموقد) واتصالها شريطًا واحدًا على «أمة» في c2-s11 */
 export const ONE_UMMA_JOIN = { step: 0.35, pulse: 0.35, flare: 2.4 } as const;
-/** D290: شريط المصدر «النساء ١» على «وأخبرنا» أسفل الصفحة اليسرى (داخل مساحة المقياس) */
-export const ONE_UMMA_SRC = { x: 140, y: 720, w: 760, h: 72 } as const;
+/** D290: شريط مصدر الجملة «البقرة ٢١٣ (جزء)» على «وأخبرنا» أسفل الصفحة اليسرى (داخل مساحة المقياس). «كان الناس أمة واحدة»
+ * مصدرها البقرة ٢١٣ كما في research.md (المراجعة العلمية، الدفعة ١٣ البندان ٣٠١ و٣٢٠)، لا النساء ١ المستمرة على اليمنى («خلقكم من نفس واحدة») */
+export const ONE_UMMA_SRC = { x: 140, y: 720, w: 760, h: 72, ref: "البقرة ٢١٣ (جزء)" } as const;
 const OneUmma = reverent((q) => {
   const k = cueKit(q, ["أمرهم"]);
   const { t } = k;
@@ -199,7 +200,7 @@ const OneUmma = reverent((q) => {
   // D289 (رندر الويندوز ١ ديسمبر بعد D285: c2-s11 ‏٢٩٪ وشاشة واقفة ٢٫٨–٦٫٠ ث تحت «النساء ١»، والكاميرا مقفلة D217):
   // «كانوا في أول أمرهم» ← وهج يمر على المواقد واحدًا بعد واحد (الناس معًا من أول أمرهم)؛ «أمة واحدة» ← تتصل الأوهاج في شريط دافئ واحد
   // D290 (رندر D289: الحركة ٢٩٪، والوهج الشفاف لا يبلغ ٢٫٥٪ من المساحة في الثانية، وحد القناة ٩٥٪): أحداث كبيرة على اليسرى وحدها
-  // «وأخبرنا» ← شريط المصدر «النساء ١» يمتد أسفل الصفحة؛ «كانوا في أول أمرهم» ← وهج كل موقد ظاهر يتوهج كبيرًا واحدًا بعد واحد؛
+  // «وأخبرنا» ← شريط مصدر الجملة «البقرة ٢١٣ (جزء)» يمتد أسفل الصفحة؛ «كانوا في أول أمرهم» ← وهج كل موقد ظاهر يتوهج كبيرًا واحدًا بعد واحد؛
   // «أمة» ← تتصل الأوهاج شريطًا؛ «واحدة» ← يشتد الشريط
   const src = prog(t, k.at("وأخبرنا") - 0.05, k.at("أيضا") + 0.5);
   const left = HX.map((x, i) => i).filter((i) => HX[i]! < 960).sort((a, b) => HX[b]! - HX[a]!);
@@ -219,7 +220,7 @@ const OneUmma = reverent((q) => {
   const ribbon = src > 0 ? (
     <g>
       <rect x={ONE_UMMA_SRC.x} y={ONE_UMMA_SRC.y} width={ONE_UMMA_SRC.w * src} height={ONE_UMMA_SRC.h} rx={8} fill={C.gold} opacity={0.92} />
-      <Txt x={ONE_UMMA_SRC.x + ONE_UMMA_SRC.w / 2} y={ONE_UMMA_SRC.y + ONE_UMMA_SRC.h / 2 + 14} size={40} q={prog(src, 0.6, 1)} color={C.ink}>النساء ١</Txt>
+      <Txt x={ONE_UMMA_SRC.x + ONE_UMMA_SRC.w / 2} y={ONE_UMMA_SRC.y + ONE_UMMA_SRC.h / 2 + 14} size={40} q={prog(src, 0.6, 1)} color={C.ink}>{ONE_UMMA_SRC.ref}</Txt>
     </g>
   ) : null;
   return <Leaf q={q} id="b3ou" cam={cam} L={<g>{both}{ribbon}<Write id="b3ou-w" x={555} y={300} size={ONE_UMMA_WORD.size} p={word} label="أمة واحدة" color={C.page} /></g>} R={both} />;
