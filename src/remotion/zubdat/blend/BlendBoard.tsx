@@ -139,7 +139,7 @@ const DeskProps: React.FC<{ s: BlScene }> = ({ s }) => (
       <rect x={24} y={30} width={282} height={6} fill={BL.hl} />
       <T x={165} y={150} size={34} family={BOLD} fill="#FFFFFF">أول مرة أصلي</T>
       <T x={165} y={200} size={26} family={CLEAN} fill="#BDBDBD">وكان للصلاة طعم آخر</T>
-      <T x={165} y={390} size={22} family={CLEAN} fill="#9E9E9E">د. خالد أبو شادي</T>
+      <T x={165} y={390} size={22} family={CLEAN} fill="#9E9E9E">الدكتور خالد أبو شادي</T>
     </g>
     {/* القلم المميِّز ملقى (لا يمسكه أحد) */}
     <g transform="translate(260 760) rotate(-24)">
