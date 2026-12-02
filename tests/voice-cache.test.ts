@@ -78,7 +78,7 @@ describe("ذاكرة الصوت دون اشتراط توثيق الاستشها�
     const sp = await resolveScriptPath("000");
     const plan = (await readPlanFile(sp))!;
     const scene = plan.chapters[0]!.scenes.find((s) => s.narration)!;
-    scene.tone = "dramatic";
+    scene.tone = "intimate";
     scene.voice = "voice-commander";
     await writePlanFile(planPathFor(sp), plan);
     const seen: { voiceId?: string; tune?: { speed: number } }[] = [];
@@ -90,11 +90,11 @@ describe("ذاكرة الصوت دون اشتراط توثيق الاستشها�
     expect(seen[0]!.voiceId).toBe("voice-commander");
     // طبقة القناة ثم النبرة فوقها
     const profile = JSON.parse(readFileSync(path.join(__dirname, "..", "channels", "balislam", "channel.json"), "utf8")).voice.profile;
-    expect(seen[0]!.tune).toEqual(voiceSettingsFor(profile, "dramatic"));
+    expect(seen[0]!.tune).toEqual(voiceSettingsFor(profile, "intimate"));
     // تبقى بعد إعادة توليد الخطة من السكريبت
     const again = await regeneratePlan("000");
     const kept = again.chapters[0]!.scenes.find((s) => s.id === scene.id)!;
-    expect([kept.tone, kept.voice]).toEqual(["dramatic", "voice-commander"]);
+    expect([kept.tone, kept.voice]).toEqual(["intimate", "voice-commander"]);
   });
 
   it("لا يُولَّد صوت لمشهد لم يُعتمد في الستوري بورد", async () => {
@@ -144,11 +144,11 @@ describe("نبرة الحلقة تكفي (تجربة الفانل ٨ نوفمب�
     await writePlanFile(planPathFor(sp), plan);
     expect((await generateVoice("000", { dryRun: true })).missingTones.length).toBe(spoken.length);
     plan.tone = "calm";
-    spoken[0]!.tone = "dramatic"; // التخصيص لمشهد وحده باقٍ
+    spoken[0]!.tone = "intimate"; // التخصيص لمشهد وحده باقٍ (D293: لا dramatic)
     await writePlanFile(planPathFor(sp), plan);
     expect((await generateVoice("000", { dryRun: true })).missingTones).toEqual([]);
     expect(effectiveTone(undefined, "calm")).toBe("calm");
-    expect(effectiveTone("dramatic", "calm")).toBe("dramatic");
+    expect(effectiveTone("intimate", "calm")).toBe("intimate");
     expect(effectiveTone("", "bogus", undefined)).toBeUndefined();
     expect(inheritedToneLabel("calm")).toBe("مثل الحلقة (هادئ تأملي)");
     expect(inheritedToneLabel(undefined)).toContain("لم تُختر");
