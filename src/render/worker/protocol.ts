@@ -253,6 +253,51 @@ export const completeJob = async (share: string, job: Pick<WorkerJob, "id">, mp4
   await rm(progressFile(share, job.id), { force: true });
   return dir;
 };
+/**
+ * بعد انقطاع العامل (إعادة تشغيل، كهرباء، سقوط SMB) بين نقل job.json إلى done/.<id>.partial ونقل المجلد إلى done/<id>/
+ * تختفي المهمة من running/ ومن done/ معًا فلا تُستأنف ولا تُكتب فاشلة. نقل job.json هو الخطوة الأخيرة قبل النقل،
+ * فإن طابقت الملفات بصماتها في result.json تُكمَل النتيجة كما هي (والماك يتحقق منها عند الاستلام كالعادة)،
+ * وإلا تُكتب المهمة فاشلة. لا يُحذف شيء، ولا يُلمس ما أخذه جهاز آخر. يعيد ما أُكمل وما فشل.
+ */
+export const recoverInterruptedCompletions = async (share: string, host = workerName()) => {
+  const p = queuePaths(share);
+  const out = { completed: [] as string[], failed: [] as string[] };
+  if (!existsSync(p.done)) return out;
+  for (const name of await readdir(p.done)) {
+    const m = /^\.(.+)\.partial$/.exec(name);
+    if (!m || !ID.test(m[1]!)) continue;
+    const id = m[1]!;
+    const partial = path.join(p.done, name);
+    const jobJson = path.join(partial, "job.json");
+    if (!existsSync(jobJson) || existsSync(path.join(p.done, id))) continue;
+    let claimedBy: unknown;
+    try { claimedBy = (JSON.parse(await readFile(jobJson, "utf8")) as { claimedBy?: unknown }).claimedBy; } catch { claimedBy = undefined; }
+    if (claimedBy !== host) continue;
+    let intact = false;
+    try {
+      const result = JSON.parse(await readFile(path.join(partial, "result.json"), "utf8")) as { sha256?: unknown; files?: { file?: unknown; sha256?: unknown }[] };
+      const checks = Array.isArray(result.files) && result.files.length
+        ? result.files.map((f) => ({ file: String(f.file), sha256: f.sha256 }))
+        : [{ file: `${id}.mp4`, sha256: result.sha256 }];
+      intact = true;
+      for (const c of checks) {
+        const f = path.join(partial, ...safeRelative(c.file));
+        if (typeof c.sha256 !== "string" || !existsSync(f) || (await sha256File(f)) !== c.sha256) { intact = false; break; }
+      }
+    } catch { intact = false; }
+    if (intact) {
+      await rename(partial, path.join(p.done, id));
+      await rm(progressFile(share, id), { force: true });
+      out.completed.push(id);
+    } else {
+      await mkdir(p.running, { recursive: true });
+      await rename(jobJson, jobFile(p.running, id));
+      await failJob(share, id, "انقطع العامل أثناء حفظ النتيجة في المجلد المشترك ولم تكتمل ملفاتها؛ أعد إرسالها من الماك.", "");
+      out.failed.push(id);
+    }
+  }
+  return out;
+};
 export const doneVideoName = (job: Pick<WorkerJob, "id">) => `${job.id}.mp4`;
 /** D232 (phase 2): the joins of a join job's file (assembly/pre-final), beside it in done/<id>/ */
 export const seamsName = (job: Pick<WorkerJob, "id">) => `${job.id}.seams.json`;

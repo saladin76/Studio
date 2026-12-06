@@ -18,7 +18,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { acquireLock, claimJob, failJob, isProgressName, pendingJobs, queuePaths, tail, workerName, writeHeartbeat, type JobEnvelope } from "./protocol";
+import { acquireLock, claimJob, failJob, isProgressName, pendingJobs, queuePaths, recoverInterruptedCompletions, tail, workerName, writeHeartbeat, type JobEnvelope } from "./protocol";
 import { git, runCmd } from "./git";
 import { runCleanupJobs } from "./cleanupQueue";
 import { childEnv } from "../../../scripts/git-env.mjs";
@@ -98,6 +98,10 @@ export const runOnce = async (share: string, deps: WorkerDeps): Promise<string |
       try { by = (JSON.parse(await readFile(path.join(running, f), "utf8")) as { claimedBy?: string }).claimedBy; } catch { by = undefined; }
       if (by === workerName()) await failJob(share, f.slice(0, -5), "انقطع العامل أثناء هذه المهمة؛ أعد إرسالها من الماك.", "");
     }
+    // وما انقطع أثناء حفظ نتيجته (job.json داخل done/.<id>.partial) يُكمَل إن سلمت بصماته وإلا يُكتب فاشلًا، لا يختفي
+    const rec = await recoverInterruptedCompletions(share);
+    for (const id of rec.completed) deps.log(`أُكملت نتيجة انقطع حفظها: done/${id}/ (يتحقق منها الماك قبل استعمالها)`);
+    for (const id of rec.failed) deps.log(`فشلت: ${id} انقطع حفظ نتيجتها ولم تكتمل ملفاتها`);
     // D240: تنظيف ما بعد النشر في نسخة العامل المحلية (يتحقق من Master الدائم بنفسه؛ لا دفع ولا اعتماد)
     await runCleanupJobs(share, deps.repo, deps.log);
     for (const candidate of await pendingJobs(share)) {
