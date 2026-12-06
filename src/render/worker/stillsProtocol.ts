@@ -27,7 +27,7 @@ import { FP_BOARDS, FP_EPISODE, FP_FOLDER, fpFileName, fpVariantName } from "../
 import { BO_BOARDS, BO_EPISODE, BO_FOLDER, boFileName, boVariantName } from "../../remotion/dafatir/bookOpen/boards";
 import { END_BOARDS, END_CHANNELS, END_CHANNEL_IDS, END_PICKS, END_VARIANT_AR, MARK_SIZE, endElementSize, endFileName, endSetId, endVariantName, type EndChannel, type EndElement } from "../../remotion/endings/boards";
 import { git, headCommit } from "./git";
-import { ensureQueue, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
+import { archiveFailed, attemptPartialDir, ensureQueue, jobInFlight, queuePaths, sha256File, tail, validateEnvelope, workerName, writeJsonAtomic, type WorkerChannel } from "./protocol";
 
 export type StoryboardSet = {
   channel: WorkerChannel;
@@ -287,13 +287,12 @@ export const buildStillsJob = (setId: string, commit: string, now = new Date()):
   });
 };
 
-/** يكتب المهمة في jobs/ (مرة واحدة: المرسلة أو الجارية أو المنتهية لا تُكتب ثانية؛ الفاشلة تُعاد) */
+/** يكتب المهمة في jobs/ (مرة واحدة: المرسلة أو الجارية أو المنتهية أو التي تنتظر نتيجتها الاسترداد لا تُكتب ثانية؛ الفاشلة تُعاد ويبقى سجلها) */
 export const writeStillsJob = async (share: string, job: StillsJob) => {
   validateStillsJob(job);
   const p = await ensureQueue(share);
-  for (const where of [path.join(p.jobs, `${job.id}.json`), path.join(p.running, `${job.id}.json`), path.join(p.done, job.id)])
-    if (existsSync(where)) return { id: job.id, already: true };
-  await rm(path.join(p.failed, job.id), { recursive: true, force: true });
+  if (jobInFlight(share, job.id)) return { id: job.id, already: true };
+  await archiveFailed(share, job.id);
   await writeJsonAtomic(path.join(p.jobs, `${job.id}.json`), job);
   return { id: job.id, already: false };
 };
@@ -336,13 +335,12 @@ export const stripPngText = (buf: Buffer): Buffer => {
 
 /* ── العامل: النجاح ── */
 
-/** done/.<id>.partial ثم نقل ذري إلى done/<id>/ (الماك لا يرى نتيجة ناقصة)؛ البصمة من النسخة في المجلد المشترك */
+/** مجلد المحاولة done/.<id>.<محاولة>.partial ثم نقل ذري إلى done/<id>/ (الماك لا يرى نتيجة ناقصة)؛ البصمة من النسخة في المجلد المشترك */
 export const completeStillsJob = async (share: string, job: StillsJob, rendered: { file: string; composition: string; path: string }[], meta: Omit<StillsResult, "files" | "id">) => {
   const p = await ensureQueue(share);
-  const partial = path.join(p.done, `.${job.id}.partial`);
+  const partial = attemptPartialDir(p.done, job.id);
   const dir = path.join(p.done, job.id);
   if (existsSync(dir)) throw new Error(`نتيجة سابقة موجودة: ${job.id}`);
-  await rm(partial, { recursive: true, force: true });
   await mkdir(partial, { recursive: true });
   const files: StillsResult["files"] = [];
   for (const r of rendered) {
