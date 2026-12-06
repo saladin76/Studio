@@ -6,6 +6,7 @@
  * السجل لا يُرفع إلى Git أبدًا (قرار المالك)، فهذه نسخته الوحيدة خارج الماك.
  */
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 
@@ -13,6 +14,34 @@ export const LEDGER_FILE = "scene-production.v1.json";
 export const LEDGER_BACKUP_KEEP = 30;
 export const LEDGER_BACKUP_DAY_MS = 24 * 60 * 60 * 1000;
 export const ledgerBackupDir = (share: string) => path.join(share, "backups", "ledger");
+
+/**
+ * P0: وجود /Volumes/bal-share كدليل محلي لا يثبت أن مشاركة Windows مركّبة.
+ * لا نسمح بكتابة السجل الموقّع إلى دليل ظل محلي عند انقطاع SMB.
+ * هذه الدالة نقية لتغطية حالات التركيب الصحيح/الخاطئ دون لمس الشبكة.
+ */
+export const isMountedMacSmbShare = (mountTable: string, share: string): boolean => {
+  const target = path.resolve(share);
+  return mountTable.split(/\r?\n/).some((line) =>
+    line.startsWith("//") && line.includes(` on ${target} (smbfs,`));
+};
+
+export const assertLedgerBackupShareReady = (share: string): void => {
+  if (!share || !existsSync(share)) {
+    throw new Error(`المجلد المشترك غير مركّب (${share}); لا نسخة احتياطية للسجل.`);
+  }
+  // الملفات التجريبية المحلية خارج /Volumes تبقى كما هي، وويندوز يستخدم F:\\bal-share.
+  if (process.platform !== "darwin" || !path.resolve(share).startsWith("/Volumes/")) return;
+  let mounts: string;
+  try {
+    mounts = execFileSync("/sbin/mount", [], { encoding: "utf8", timeout: 5000 });
+  } catch {
+    throw new Error("تعذّر التحقق من تركيب مشاركة SMB؛ لن نكتب نسخة احتياطية محلية مضللة.");
+  }
+  if (!isMountedMacSmbShare(mounts, share)) {
+    throw new Error(`مجلد ${share} موجود لكنه ليس مشاركة SMB مركّبة؛ حُظر حفظ السجل خارج Windows.`);
+  }
+};
 export type LedgerBackupReason = "daily" | "cleanup" | "update" | "manual";
 
 /** كل سجلات الحلقات تحت channels/<قناة>/episodes/<حلقة>/ */
@@ -33,7 +62,7 @@ const stamp = (now: Date) => now.toISOString().replace(/[:.]/g, "-");
 
 /** ينسخ السجلات كلها ويتحقق منها، ثم يُبقي أحدث LEDGER_BACKUP_KEEP نسخة. يرمي إن لم يكن المجلد المشترك مركّبًا. */
 export const backupLedgers = async (projectRoot: string, share: string, reason: LedgerBackupReason, now = new Date()) => {
-  if (!share || !existsSync(share)) throw new Error(`المجلد المشترك غير مركّب (${share}); لا نسخة احتياطية للسجل.`);
+  assertLedgerBackupShareReady(share);
   const root = ledgerBackupDir(share);
   const dir = path.join(root, `${stamp(now)}-${reason}`);
   const ledgers = await findLedgers(projectRoot);
