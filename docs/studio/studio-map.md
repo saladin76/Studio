@@ -575,6 +575,7 @@ that scene through the existing ledger. `regeneratePlan` throws `DesignedPlanErr
 وحفظ سكريبت المسودة لا يمس الخطة (`planBlocked`). وخطة **جديدة** لحلقة لها ستوري بورد مسجَّل في `templates/approvals.json` (`storyboard:<المجلد>/مشهد-N`، المجلد ينتهي برقم الحلقة وقناته قناتها)
 لا تُبنى بالمولِّد الافتراضي أبدًا: بانتظار الاختيار ⇒ رفض، واختيار بلا قوالب مبرمجة معتمدة تشير إليه (حقل `storyboard`) ⇒ رفض يسمّي الاختيار، وخطة `plan-from-scenes` أو الصفحة يجب أن تستعمل واحدًا منها.
 و«حلقة التجارب» 999 (D265) لا تُنشأ خطتها بالمولِّد الافتراضي أبدًا (فتح صفحتها أنشأ مثلها ٢٢:٣٩). الخطة القائمة يملكها المالك فلا يعاد فحصها بالستوري بورد. الرفض `PLAN_BUILD_REFUSED` (409، وفي `npx bal plan` رسالة وخروج 1). `tests/plan-build-guard.test.ts`.
+وما يقرأ سياق الجمل بلا خطة (التشكيل، الجمل، الصوت: `loadCtx`) يرفض `PLAN_MISSING` (409) بالسبب نفسه كـ`requireExistingPlan`، لا خطأً غير متوقع (500 ورقم خطأ وملاحظة مفتوحة للمالك).
 
 **«دفاتر الزمن» البدايات: الخطة المصمَّمة من `scenes.md` (٢٧ نوفمبر).** `npx bal -c dafatir-alzaman plan-from-scenes <ep> [--write] [--overwrite-designed]`
 (`src/plan/fromScenes.ts` + `fromScenesFile.ts`) builds 002–008's `plan.json` deterministically from `script.md` and the
