@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isMountedMacSmbShare } from "../src/studio/ledgerBackup";
 
 describe("P0 ledger backup: mounted Windows share, not a local shadow directory", () => {
-  const valid = "//SALAH;balshare@100.100.246.56/bal-share on /Volumes/bal-share (smbfs, nodev, nosuid, mounted by sword)";
+  const valid = "//backup@files.example.test/bal-share on /Volumes/bal-share (smbfs, nodev, nosuid, mounted by example)";
 
   it("accepts the exact active SMB mount", () => {
     expect(isMountedMacSmbShare(valid, "/Volumes/bal-share")).toBe(true);
@@ -38,7 +38,7 @@ describe("P0 ledger backup: mounted Windows share, not a local shadow directory"
     const output = [
       "/dev/disk3s5 on /System/Volumes/Data (apfs, local)",
       valid,
-      "//host/AI-Operations on /Users/sword/AI-Workspace/AI-Operations-Remote (smbfs, nodev)",
+      "//host/AI-Operations on /Users/example/AI-Workspace/AI-Operations-Remote (smbfs, nodev)",
     ].join("\n");
     expect(isMountedMacSmbShare(output, "/Volumes/bal-share")).toBe(true);
   });
