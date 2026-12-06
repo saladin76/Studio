@@ -77,12 +77,14 @@ export const rowKind = (r: ScenesRow): RowKind => {
   return { kind: "words" };
 };
 
+// تُحذف الحواشي التاريخية بين قوسين أولًا (فيها اقتباسات قديمة لا حقول)
+const rowText = (r: ScenesRow) => `${r.shotCell} | ${r.desc}`.replace(/\((?:المراجعة|دفعة|تجهيز|التحرير|قرار|تحرير)[^()]*(?:\([^()]*\)[^()]*)*\)/g, " ");
+
 /** حقول مشهد المكتبة من الصف: «`key` «value»» أو «`key`: «value»» أو «key «value»» في خلية اللقطة أو الوصف */
 export const rowFields = (r: ScenesRow, shot: string): Record<string, string> => {
   const allowed = new Set([...(LIB_UI[shot]?.fields ?? []), "head"]);
   const out: Record<string, string> = {};
-  // تُحذف الحواشي التاريخية بين قوسين أولًا (فيها اقتباسات قديمة لا حقول)
-  const text = `${r.shotCell} | ${r.desc}`.replace(/\((?:المراجعة|دفعة|تجهيز|التحرير|قرار|تحرير)[^()]*(?:\([^()]*\)[^()]*)*\)/g, " ");
+  const text = rowText(r);
   for (const m of text.matchAll(/`?([a-z][A-Za-z]+)`?\s*:?\s*«((?:[^«»]|«[^«»]*»)*)»/g)) {
     const k = m[1]!, v = m[2]!.trim();
     if (!allowed.has(k) || k in out || !v) continue;
@@ -91,7 +93,35 @@ export const rowFields = (r: ScenesRow, shot: string): Record<string, string> =>
   return out;
 };
 
+/**
+ * حقول يطلبها الصف ولم تُلتقط قيمتها (D282 بقي سببه: النص مكتوب بعيدًا عن اسم حقله، «…» (`tafsir`) أو `tafsir` السطر الأول «…»،
+ * فيسقط بصمت وترسم lib-gloss/lib-term صفحة فارغة). اثنان لا ثالث لهما، فلا إنذار على حقل تُرك فارغًا عمدًا («`verdict` فارغ»):
+ * - كلمة مرساة `xWord` التُقطت ونص `x` نفسه لم يُلتقط؛
+ * - أو ذُكر `x` وبعده في الفقرة نفسها (حتى «؛» أو «|» أو «)» أو «.» أو «←») نص بين «» ولم يُلتقط `x`.
+ */
+// مراسٍ توقّت عنصرًا بنفسها بلا نص حقلها: matnWord لوحة المرجع في lib-gloss، وsourceWord شارة المصدر (بـkind) في lib-term
+const ANCHOR_ALONE = new Set(["matnWord", "sourceWord"]);
+export const droppedRowFields = (r: ScenesRow, shot: string, got: Record<string, string>): string[] => {
+  const allowed = new Set(LIB_UI[shot]?.fields ?? []);
+  const out = new Set<string>();
+  for (const k of allowed) {
+    if (!k.endsWith("Word") || ANCHOR_ALONE.has(k) || got[k] === undefined) continue;
+    const base = k.slice(0, -4);
+    if (allowed.has(base) && !got[base]) out.add(base);
+  }
+  const text = rowText(r);
+  for (const m of text.matchAll(/`([a-z][A-Za-z]+)`/g)) {
+    const k = m[1]!;
+    if (!allowed.has(k) || got[k]) continue;
+    // الفقرة نفسها: حتى «؛» أو «|» أو نهاية القوس أو الجملة أو لحظة تالية «←»
+    if (text.slice(m.index! + m[0].length).split(/[؛|).←]/)[0]!.includes("«")) out.add(k);
+  }
+  return [...out];
+};
+
 export type FromScenesReport = {
+  /** حقول يطلبها صف المشهد ولم تُلتقط (تُرسم صفحة فارغة): «المشهد: الحقول» */
+  droppedFields?: string[];
   /** فقرات السكريبت التي لا صف لها في الجدول */
   unplaced: { line: number; text: string }[];
   /** صفوف في الجدول لا يقابلها نص في السكريبت (متأخرة عن السكريبت) */
@@ -398,7 +428,10 @@ export const planFromScenes = (input: FromScenesInput): { plan: Plan; report: Fr
       if (hit.k.kind === "shot") {
         const shot = hit.k.shot;
         if (!HZ_META[shot]) report.unknownShots.push(`${hit.r.id}: ${shot}`);
-        props = { shot, ...(shot.startsWith("bd") ? {} : rowFields(hit.r, shot)) };
+        const fields = shot.startsWith("bd") ? {} : rowFields(hit.r, shot);
+        const dropped = shot.startsWith("bd") ? [] : droppedRowFields(hit.r, shot, fields);
+        if (dropped.length) (report.droppedFields ??= []).push(`${hit.r.id}: ${dropped.join("، ")}`);
+        props = { shot, ...fields };
       } else {
         report.wordsOnly.push(hit.r.id);
         props = { shot: "pending", idea: "بالكلمات وحدها حتى تُصمَّم لقطتها (scenes.md)" };
@@ -481,6 +514,7 @@ export const planFromScenes = (input: FromScenesInput): { plan: Plan; report: Fr
 export const fromScenesProblems = (r: FromScenesReport): string[] => [
   ...r.unplaced.map((u) => `نص في السكريبت بلا صف في scenes.md (السطر ${u.line}): «${u.text.slice(0, 60)}»`),
   ...r.unknownShots.map((u) => `لقطة غير موجودة في مكتبة «خط الأفق»: ${u}`),
+  ...(r.droppedFields ?? []).map((u) => `حقل يطلبه scenes.md ولم يُلتقط نصه (اكتبه \`الحقل\` «النص» متجاورين، وإلا تُرسم صفحة فارغة): ${u}`),
   ...r.cardMismatch.map((u) => `بطاقة بلا صف مقابل في scenes.md: ${u}`),
   ...r.unattached.map((u) => `D242: البطاقة ${u.card} لم تُلحق بلقطة متكلَّمة (${u.reason})`),
 ];
