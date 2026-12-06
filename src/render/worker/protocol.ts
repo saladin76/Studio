@@ -253,6 +253,17 @@ export const failJob = async (share: string, id: string, error: string, logTail:
   await rm(progressFile(share, id), { force: true });
 };
 
+/** فشل محاولة لا يُسجَّل في failed/<id> (فـdone/<id> لمحاولة أخرى): يُحفظ جانبًا في failed/<id>.attempt-<وقت>/ بمهمته. */
+export const failJobAside = async (share: string, id: string, error: string, logTail: string) => {
+  const p = await ensureQueue(share);
+  const dir = path.join(p.failed, `${id}.attempt-${Date.now()}`);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, "error.json"), JSON.stringify({ id, error, logTail: tail(logTail), at: new Date().toISOString(), worker: workerName() }, null, 2) + "\n");
+  const src = jobFile(p.running, id);
+  if (existsSync(src)) await rename(src, path.join(dir, "job.json"));
+  await rm(progressFile(share, id), { force: true });
+};
+
 /** النجاح: يُبنى في مجلد المحاولة done/.<id>.<محاولة>.partial ثم يُنقل كاملًا إلى done/<id>/ (الماك لا يرى نتيجة ناقصة). */
 export const completeJob = async (share: string, job: Pick<WorkerJob, "id">, mp4: string, result: WorkerResult, extra: { name: string; file: string }[] = []) => {
   const p = await ensureQueue(share);

@@ -15,11 +15,11 @@
  */
 import path from "node:path";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { recoverInterruptedCompletions, type RecoveryReport } from "./recovery";
-import { acquireLock, claimJob, failJob, isProgressName, pendingJobs, queuePaths, tail, workerName, writeHeartbeat, type JobEnvelope } from "./protocol";
+import { recoverInterruptedCompletions, unresolvedOwnAttempt, type RecoveryReport } from "./recovery";
+import { acquireLock, claimJob, failJob, failJobAside, isProgressName, pendingJobs, progressFile, queuePaths, tail, workerName, writeHeartbeat, type JobEnvelope } from "./protocol";
 import { git, runCmd } from "./git";
 import { runCleanupJobs } from "./cleanupQueue";
 import { childEnv } from "../../../scripts/git-env.mjs";
@@ -90,6 +90,7 @@ export const renderChild = async (repo: string, share: string, job: Pick<JobEnve
 const logRecovery = (log: (l: string) => void, rec: RecoveryReport) => {
   for (const id of rec.completed) log(`أُكملت نتيجة انقطع حفظها: done/${id}/ (يتحقق منها الماك قبل استعمالها)`);
   for (const id of rec.failed) log(`فشلت: ${id} انقطع حفظ نتيجتها ولم تكتمل ملفاتها (البايتات باقية جانبًا)`);
+  for (const x of rec.superseded) log(`محاولة متجاوَزة بمحاولة أحدث، بايتاتها جانبًا (.superseded): ${x}`);
   for (const d of rec.deferred) log(`تأجّل استرداد ${d.id}: ${d.why}`);
 };
 
@@ -110,6 +111,8 @@ export const runOnce = async (share: string, deps: WorkerDeps): Promise<string |
     // D240: تنظيف ما بعد النشر في نسخة العامل المحلية (يتحقق من Master الدائم بنفسه؛ لا دفع ولا اعتماد)
     await runCleanupJobs(share, deps.repo, deps.log);
     for (const candidate of await pendingJobs(share)) {
+      // محاولة أقدم لهذا الجهاز بالمعرّف نفسه لم تُحسم (خطأ في المجلد المشترك): لا تُؤخذ الأحدث قبلها (ترتيب المحاولات)
+      if (await unresolvedOwnAttempt(share, candidate.id).catch(() => true)) { deps.log(`انتظار ${candidate.id}: محاولة أقدم بمعرّفها لم تُحسم بعد.`); continue; }
       const job = await claimJob(share, candidate.id, workerName());
       if (!job) continue;
       deps.log(`المهمة ${job.id}: ${job.channel} ${job.episode} (${job.kind}) @ ${job.commit.slice(0, 8)}`);
@@ -132,11 +135,25 @@ export const runOnce = async (share: string, deps: WorkerDeps): Promise<string |
       const beat = deps.heartbeat ? setInterval(() => { void deps.heartbeat!("busy", job.id).catch(() => undefined); }, HEARTBEAT_MS) : null;
       let r: { code: number; log: string };
       try { r = await deps.renderChild(share, job); } finally { if (beat) clearInterval(beat); }
-      const done = existsSync(path.join(queuePaths(share).done, job.id));
+      const doneDir = path.join(queuePaths(share).done, job.id);
+      const done = existsSync(doneDir);
+      if (r.code !== 0 && done) {
+        // الفرعية خرجت بخطأ بعد أن صارت نتيجتها في done/<id>: لا تكون المهمة منتهية وفاشلة معًا
+        let at: unknown;
+        try { at = (JSON.parse(await readFile(path.join(doneDir, "job.json"), "utf8")) as { claimedAt?: unknown }).claimedAt; } catch { at = undefined; }
+        if (at === job.claimedAt) {
+          await rm(progressFile(share, job.id), { force: true }).catch(() => undefined);
+          deps.log(`تمت: done/${job.id}/ (خرجت العملية برمز ${r.code} بعد اكتمال النتيجة؛ يتحقق منها الماك قبل استعمالها)`);
+        } else {
+          await failJobAside(share, job.id, `انتهى الرندر برمز ${r.code}، وفي done/ نتيجة محاولة أخرى بالمعرّف نفسه.`, r.log);
+          deps.log(`فشلت محاولة ${job.id} (سُجّلت جانبًا؛ done/ لمحاولة أخرى)`);
+        }
+        return job.id;
+      }
       if (r.code !== 0 || !done) {
         // الفرعية انقطعت بعد نقل job.json إلى مجلد محاولتها: النتيجة تُسترد (أو تُؤجَّل) لا تُكتب فاشلة ومنتهية معًا
         const rec = await recoverInterruptedCompletions(share, { only: { id: job.id, claimedAt: job.claimedAt } });
-        if (rec.completed.length || rec.failed.length || rec.deferred.length) { logRecovery(deps.log, rec); return job.id; }
+        if (rec.completed.length || rec.failed.length || rec.superseded.length || rec.deferred.length) { logRecovery(deps.log, rec); return job.id; }
         const msg = r.code !== 0 ? `انتهى الرندر برمز ${r.code}` : "انتهى الرندر بلا نتيجة في done/";
         await failJob(share, job.id, msg, r.log);
         deps.log(`فشلت: ${msg}`);

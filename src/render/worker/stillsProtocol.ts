@@ -378,6 +378,49 @@ export const findStillsDone = async (share: string, setId: string, commit?: stri
   return rows[0]?.id ?? null;
 };
 
+export class StillsResultError extends Error {}
+/**
+ * قواعد نتيجة الصور، واحدة للاستلام على الماك (collectStills) ولاسترداد العامل (recovery.ts): المعرّف والـcommit،
+ * وقائمة result.files هي صور المهمة بالضبط (الاسم والتكوين، بلا نقص ولا زيادة ولا تكرار)، وملفات PNG في المجلد هي
+ * هذه الصور وحدها، ولكل صورة بصمتها وحجمها ومقاسها في القائمة ومقاس المهمة. يرمي StillsResultError بسبب الرفض،
+ * وأخطاء نظام الملفات كما هي (يميّزها المستدعي).
+ */
+export const verifyStillsResult = async (dir: string, job: StillsJob, raw: unknown) => {
+  const no = (m: string): never => { throw new StillsResultError(m); };
+  const r = (isObj(raw) ? raw : no("result.json ليس كائنًا.")) as Record<string, unknown>;
+  if (r.id !== job.id || r.commit !== job.commit) no("النتيجة لا تطابق المهمة (المعرّف أو الـcommit).");
+  if (!Array.isArray(r.files)) no("قائمة الصور مفقودة من النتيجة.");
+  const files = r.files as unknown[];
+  const expected = new Map(job.stills.map((s) => [s.file, s]));
+  if (files.length !== expected.size) no(`عدد الصور في النتيجة ${files.length} والمهمة ${expected.size}.`);
+  const seen = new Set<string>();
+  for (const f of files) {
+    if (!isObj(f) || typeof f.file !== "string") no("مدخل صورة غير صالح في النتيجة.");
+    const e = f as Record<string, unknown>;
+    const still = expected.get(e.file as string);
+    if (!still) no(`صورة ليست في المهمة: ${String(e.file)}`);
+    if (e.composition !== still!.composition) no(`تكوين ${String(e.file)} لا يطابق المهمة.`);
+    if (seen.has(e.file as string)) no(`صورة مكررة في النتيجة: ${String(e.file)}`);
+    seen.add(e.file as string);
+  }
+  const onDisk = (await readdir(dir)).filter((n) => n.toLowerCase().endsWith(".png")).sort();
+  const wanted = [...expected.keys()].sort();
+  if (onDisk.length !== wanted.length || onDisk.some((n, i) => n !== wanted[i])) no(`صور المجلد لا تطابق صور المهمة (${onDisk.length} من ${wanted.length}).`);
+  const byFile = new Map((files as Record<string, unknown>[]).map((f) => [f.file as string, f]));
+  const out: { still: StillsJob["stills"][number]; buf: Buffer }[] = [];
+  for (const still of job.stills) {
+    const meta = byFile.get(still.file)!;
+    const buf = await readFile(path.join(dir, still.file));
+    if (createHash("sha256").update(buf).digest("hex") !== meta.sha256) no(`بصمة ${still.file} لا تطابق النتيجة.`);
+    if (buf.length !== meta.bytes) no(`حجم ${still.file} لا يطابق النتيجة.`);
+    const size = pngSize(buf);
+    if (!size || size.width !== job.width || size.height !== job.height || size.width !== meta.width || size.height !== meta.height)
+      no(`${still.file}: ليست PNG بأبعاد ${job.width}×${job.height}.`);
+    out.push({ still, buf });
+  }
+  return out;
+};
+
 /**
  * يتحقق من نتيجة المهمة ويكتب الصور بأسمائها العربية في مجلد الستوري بورد مع storyboard.json.
  * المرفوض لا يُكتب منه شيء. اقرأني.md لا يُلمس (يكتبه المنفّذ).
@@ -389,17 +432,9 @@ export const collectStills = async (share: string, id: string, outDir: string, o
   const job = validateStillsJob(JSON.parse(await readFile(path.join(dir, "job.json"), "utf8")));
   const set = STORYBOARD_SETS[job.set]!;
   const result = JSON.parse(await readFile(path.join(dir, "result.json"), "utf8")) as StillsResult;
-  if (result.id !== job.id || result.commit !== job.commit) throw new Error("النتيجة لا تطابق المهمة (المعرّف أو الـcommit).");
-  const byFile = new Map(result.files.map((f) => [f.file, f]));
   const ready: { arabic: string; data: Buffer }[] = [];
-  for (const s of job.stills) {
-    const meta = byFile.get(s.file);
-    if (!meta) throw new Error(`صورة ناقصة في النتيجة: ${s.file}`);
-    const buf = await readFile(path.join(dir, s.file));
-    if (createHash("sha256").update(buf).digest("hex") !== meta.sha256) throw new Error(`بصمة ${s.file} لا تطابق النتيجة.`);
-    const size = pngSize(buf);
-    if (!size || size.width !== job.width || size.height !== job.height) throw new Error(`${s.file}: ليست PNG بأبعاد ${job.width}×${job.height}.`);
-    const board = set.boards.find((b) => b.composition === s.composition)!;
+  for (const { still, buf } of await verifyStillsResult(dir, job, result)) {
+    const board = set.boards.find((b) => b.composition === still.composition)!;
     ready.push({ arabic: board.arabicFile, data: stripPngText(buf) });
   }
   await mkdir(outDir, { recursive: true });
