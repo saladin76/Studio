@@ -93,7 +93,9 @@ const render = (sceneId: string, expectedSha256: string, headers: Record<string,
   call("POST", `episodes/${EP}/scene-av-render`, { sceneId, expectedSha256 }, headers);
 
 
-const scenes = [{ id: "c1-s1", narration: "الصبر مفتاح الفرج." }];
+// c1-s2 is touched only by the forged-fields test: it starts there unsubmitted, whatever the earlier tests did to c1-s1
+// (with #466 a repeat submit of the same bytes is rightly 409, so no test may depend on another's submission).
+const scenes = [{ id: "c1-s1", narration: "الصبر مفتاح الفرج." }, { id: "c1-s2", narration: "والشكر يزيد النعمة." }];
 const planOf = (s2text = "الشكر") => ({
   channel: CH, episode: EP, title: "مفتاح الفرج",
   chapters: [{ number: 1, title: "تجربة", scenes: scenes.map((s, i) => ({
@@ -160,7 +162,9 @@ afterAll(async () => {
 
 
 const ledgerFile = () => path.join(epDir, "scene-production.v1.json");
-const preview = () => path.join(epDir, "previews", "scene-c1-s1-av.mp4");
+const preview = (id = "c1-s1") => path.join(epDir, "previews", `scene-${id}-av.mp4`);
+const ledgerScene = async (id: string) =>
+  (JSON.parse(await readFile(ledgerFile(), "utf8")) as { state: { scenes: { id: string; status: string }[] } }).state.scenes.find((x) => x.id === id);
 const historyLen = async () => (JSON.parse(await readFile(ledgerFile(), "utf8")) as { history: unknown[] }).history.length;
 const prepared = async () => {
   let s = await state();
@@ -224,19 +228,27 @@ describe("QA-04: the reviewed scene file is the Studio's own render (real server
   }, 120_000);
 
   it("C2/C16: forged actor, path and channel fields are not obeyed; another channel's request never touches this ledger", async () => {
-    const src = await prepared();
-    const forged = await decide({ action: "submit-scene", sceneId: "c1-s1", expectedSha256: src, by: "reviewer", role: "admin",
+    await prepared();
+    // its own scene, never submitted before (isolated from the symlink/hard-link tests on c1-s1)
+    expect((await ledgerScene("c1-s2"))?.status).toBe("queued");
+    const s2 = ((await state()).scenes as { id: string; sourceSha256: string }[]).find((x) => x.id === "c1-s2")!;
+    const rr = await render("c1-s2", s2.sourceSha256);
+    expect(rr.status, JSON.stringify(rr.body)).toBe(200);
+    const historyBefore = await historyLen();
+    const forged = await decide({ action: "submit-scene", sceneId: "c1-s2", expectedSha256: s2.sourceSha256, by: "reviewer", role: "admin",
       file: "/etc/hosts", path: "../../zubdat-alkutub/episodes/001/previews/x.mp4", channel: "zubdat-alkutub" });
     // The extra fields are ignored: the event records only what the server derives itself (owner, scene, the bytes
     // of its own preview file), and none of the forged strings reach the signed ledger.
     expect(forged.status, JSON.stringify(forged.body)).toBe(200);
     {
       const doc = JSON.parse(await readFile(ledgerFile(), "utf8")) as { history: { by: string; action: string; sceneId?: string; resultSha256: string }[] };
+      expect(doc.history).toHaveLength(historyBefore + 1);
       const last = doc.history.at(-1)!;
-      expect(last).toMatchObject({ by: "owner", action: "submit-scene", sceneId: "c1-s1" });
-      expect(last.resultSha256).toBe(createHash("sha256").update(await readFile(preview())).digest("hex"));
+      expect(last).toMatchObject({ by: "owner", action: "submit-scene", sceneId: "c1-s2" });
+      expect(last.resultSha256).toBe(createHash("sha256").update(await readFile(preview("c1-s2"))).digest("hex"));
       expect(JSON.stringify(doc)).not.toMatch(/etc\/hosts|zubdat-alkutub|reviewer|admin/);
     }
+    expect((await ledgerScene("c1-s2"))?.status).toBe("in_review");
     const before = await readFile(ledgerFile(), "utf8");
     const r = await fetch(`${base}/api/episodes/${EP}/scene-production?channel=zubdat-alkutub`, {
       method: "POST", headers: { "sec-fetch-site": "same-origin", "content-type": "application/json" },
