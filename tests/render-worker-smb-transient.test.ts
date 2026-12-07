@@ -18,8 +18,8 @@ const fire = (op: Op, p: unknown) => {
   const i = faults.findIndex((f) => f.op === op && path.resolve(String(p)) === f.file);
   if (i < 0) return false;
   // one failure in all: the first API to touch the path fails, the others then see the share back
-  const file = faults[i].file;
-  for (let j = faults.length - 1; j >= 0; j--) if (faults[j].file === file) faults.splice(j, 1);
+  const file = faults[i]!.file;
+  for (let j = faults.length - 1; j >= 0; j--) if (faults[j]!.file === file) faults.splice(j, 1);
   return true;
 };
 const eio = (p: unknown) => Object.assign(new Error(`EIO: i/o error, '${String(p)}'`), { code: "EIO" });
@@ -114,7 +114,7 @@ describe("1. a child that exits non-zero after done/<id>: a transient read is no
     const f = await failures(root);
     expect(f).toHaveLength(1);
     expect(f[0]).toMatch(/\.attempt-/);
-    expect(JSON.parse(await readFile(path.join(q.failed, f[0], "job.json"), "utf8")).claimedBy).toBe(HOST);
+    expect(JSON.parse(await readFile(path.join(q.failed, f[0]!, "job.json"), "utf8")).claimedBy).toBe(HOST);
     expect(JSON.parse(await readFile(path.join(q.done, ID, "job.json"), "utf8")).claimedBy).toBe("other-host");
   });
 });
