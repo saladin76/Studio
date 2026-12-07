@@ -35,7 +35,7 @@ import { projectRoot } from "../../config/paths";
 import { git, headCommit } from "./git";
 import { probeVideo, type VideoProbe } from "./probe";
 import {
-  doneVideoName, ensureQueue, inShare, mediaRelFor, planSha256, queuePaths, sha256File, snapshotHashOf, validateJob,
+  archiveFailed, doneVideoName, ensureQueue, inShare, jobInFlight, mediaRelFor, planSha256, queuePaths, sha256File, snapshotHashOf, validateJob,
   writeJsonAtomic, SHORT_SIZE, type WorkerJob, type WorkerResult,
 } from "./protocol";
 
@@ -181,9 +181,8 @@ export const submitWorkerShorts = async (ep: string, share: string, o: { only?: 
       ...(shortTitle ? { shortTitle } : {}), commit, quality: "master", media: mediaRel, expected,
       inputs: { planSha256: ctx.planSha256, plan: ctx.plan, media: ctx.media, narrationGain }, createdAt: new Date().toISOString(),
     });
-    const where = [path.join(q.jobs, `${id}.json`), path.join(q.running, `${id}.json`), path.join(q.done, id)].find((f) => existsSync(f));
-    if (where) { skipped.push(id); log(`الشورت ${seg.n}: المهمة نفسها موجودة (${path.basename(path.dirname(where))}).`); continue; }
-    if (existsSync(path.join(q.failed, id))) await rename(path.join(q.failed, id), path.join(q.failed, `${id}.retry-${Date.now()}`));
+    if (jobInFlight(share, id)) { skipped.push(id); log(`الشورت ${seg.n}: المهمة نفسها موجودة (منتظرة أو جارية أو منتهية أو تنتظر الاسترداد).`); continue; }
+    await archiveFailed(share, id);
     submitted[id] = { id, n: seg.n, segment, commit, expected, shortTitle: shortTitle ?? null, planSha256: ctx.planSha256, mediaBase: ctx.media.base, submittedAt: job.createdAt };
     await writeJsonAtomic(path.join(q.jobs, `${id}.json`), job);
     written.push(id);

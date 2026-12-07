@@ -33,7 +33,7 @@ import { probeVideo, type VideoProbe } from "./probe";
 import { assertOneMachine, episodeSceneMachines, machineOfResult, MAC_MACHINE, type SceneMachine } from "./provenance";
 import { assertCommitMatchesWorkingTree, publishSnapshot, DURATION_TOLERANCE_SEC } from "./macSide";
 import {
-  doneVideoName, ensureQueue, heartbeatFile, HEARTBEAT_STALE_MS, isProgressName, planSha256, queuePaths, readProgress, sha256File, sizeFor,
+  archiveFailed, doneVideoName, ensureQueue, heartbeatFile, jobInFlight, HEARTBEAT_STALE_MS, isProgressName, planSha256, queuePaths, readProgress, sha256File, sizeFor,
   validateJobV2, writeJsonAtomic, type CutSpec, type Heartbeat, type TrialX264Preset, type JobProgress, type RenderSpec, type WorkerJobV2, type WorkerResult,
 } from "./protocol";
 import { cutSeconds } from "./verticalShorts";
@@ -234,12 +234,11 @@ export const buildCutJob = (vertical: WorkerJobV2, verticalSha256: string, n: nu
   });
 };
 
-/** يكتب المهمة في jobs/ إلا إن وُجدت (منتظرة أو جارية أو منتهية)؛ والفاشلة السابقة تُنقل جانبًا. */
+/** يكتب المهمة في jobs/ إلا إن وُجدت (منتظرة أو جارية أو منتهية أو نتيجتها تنتظر الاسترداد)؛ والفاشلة السابقة تُنقل جانبًا. */
 export const enqueue = async (share: string, job: WorkerJobV2) => {
   const q = await ensureQueue(share);
-  const where = [path.join(q.jobs, `${job.id}.json`), path.join(q.running, `${job.id}.json`), path.join(q.done, job.id)].find((f) => existsSync(f));
-  if (where) return false;
-  if (existsSync(path.join(q.failed, job.id))) await rename(path.join(q.failed, job.id), path.join(q.failed, `${job.id}.retry-${Date.now()}`));
+  if (jobInFlight(share, job.id)) return false;
+  await archiveFailed(share, job.id);
   await writeJsonAtomic(path.join(q.jobs, `${job.id}.json`), job);
   return true;
 };

@@ -17,7 +17,7 @@
 import path from "node:path";
 import os from "node:os";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile, open } from "node:fs/promises";
 import type { EpisodeMedia } from "../../plan/media";
 import type { Plan } from "../../plan/types";
@@ -219,11 +219,33 @@ export const claimJob = async (share: string, id: string, worker: string, now = 
 export const runningJob = async (share: string, id: string): Promise<AnyJob> =>
   validateAnyJob(JSON.parse(await readFile(jobFile(queuePaths(share).running, id), "utf8")));
 
-/** الفشل: failed/<id>/ فيه error.json وملف المهمة (إن وُجد). لا يُحذف أي شيء آخر. */
+/** فشل سابق بالمعرّف نفسه يُنقل جانبًا إلى failed/<id>.retry-<وقت> (سجل المحاولات لا يُحذف ولا يُستبدل). */
+export const archiveFailed = async (share: string, id: string) => {
+  const dir = path.join(queuePaths(share).failed, id);
+  if (existsSync(dir)) await rename(dir, path.join(queuePaths(share).failed, `${id}.retry-${Date.now()}`));
+};
+
+/** done/.<id>.<محاولة>.partial (والقديم done/.<id>.partial): نتيجة محاولة لم يكتمل نقلها إلى done/<id>/ */
+export const PARTIAL_DIR = /^\.([a-z0-9]+(?:-[a-z0-9]+)*)(?:\.([0-9]+-[0-9]+))?\.partial$/;
+/** مجلد نتيجة لكل محاولة باسم لا يتكرر: لا تمحو محاولةٌ بايتات محاولة أخرى بالمعرّف نفسه */
+export const attemptPartialDir = (done: string, id: string) => path.join(done, `.${id}.${Date.now()}-${process.pid}.partial`);
+/** محاولة انقطع حفظ نتيجتها (job.json داخل مجلدها المؤقت) وتنتظر الاسترداد */
+export const interruptedSaveExists = (share: string, id: string) => {
+  const done = queuePaths(share).done;
+  if (!existsSync(done)) return false;
+  return readdirSync(done).some((n) => PARTIAL_DIR.exec(n)?.[1] === id && existsSync(path.join(done, n, "job.json")));
+};
+/** المعرّف مشغول: منتظر أو جارٍ أو منتهٍ أو نتيجته تنتظر الاسترداد (لا تُرسل محاولة جديدة بالمعرّف نفسه) */
+export const jobInFlight = (share: string, id: string) => {
+  const q = queuePaths(share);
+  return [path.join(q.jobs, `${id}.json`), path.join(q.running, `${id}.json`), path.join(q.done, id)].some((f) => existsSync(f)) || interruptedSaveExists(share, id);
+};
+
+/** الفشل: failed/<id>/ فيه error.json وملف المهمة (إن وُجد). الفشل السابق بالمعرّف نفسه يبقى (archiveFailed). */
 export const failJob = async (share: string, id: string, error: string, logTail: string) => {
   const p = await ensureQueue(share);
   const dir = path.join(p.failed, id);
-  await rm(dir, { recursive: true, force: true });
+  await archiveFailed(share, id);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "error.json"), JSON.stringify({ id, error, logTail: tail(logTail), at: new Date().toISOString(), worker: workerName() }, null, 2) + "\n");
   for (const src of [jobFile(p.running, id), jobFile(p.jobs, id)])
@@ -231,13 +253,23 @@ export const failJob = async (share: string, id: string, error: string, logTail:
   await rm(progressFile(share, id), { force: true });
 };
 
-/** النجاح: يُبنى done/.<id>.partial ثم يُنقل كاملًا إلى done/<id>/ (الماك لا يرى نتيجة ناقصة). */
+/** فشل محاولة لا يُسجَّل في failed/<id> (فـdone/<id> لمحاولة أخرى): يُحفظ جانبًا في failed/<id>.attempt-<وقت>/ بمهمته. */
+export const failJobAside = async (share: string, id: string, error: string, logTail: string) => {
+  const p = await ensureQueue(share);
+  const dir = path.join(p.failed, `${id}.attempt-${Date.now()}`);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, "error.json"), JSON.stringify({ id, error, logTail: tail(logTail), at: new Date().toISOString(), worker: workerName() }, null, 2) + "\n");
+  const src = jobFile(p.running, id);
+  if (existsSync(src)) await rename(src, path.join(dir, "job.json"));
+  await rm(progressFile(share, id), { force: true });
+};
+
+/** النجاح: يُبنى في مجلد المحاولة done/.<id>.<محاولة>.partial ثم يُنقل كاملًا إلى done/<id>/ (الماك لا يرى نتيجة ناقصة). */
 export const completeJob = async (share: string, job: Pick<WorkerJob, "id">, mp4: string, result: WorkerResult, extra: { name: string; file: string }[] = []) => {
   const p = await ensureQueue(share);
-  const partial = path.join(p.done, `.${job.id}.partial`);
+  const partial = attemptPartialDir(p.done, job.id);
   const dir = path.join(p.done, job.id);
   if (existsSync(dir)) fail(`نتيجة سابقة موجودة: ${job.id}`);
-  await rm(partial, { recursive: true, force: true });
   await mkdir(partial, { recursive: true });
   await copyFile(mp4, path.join(partial, doneVideoName(job)));
   // البصمة من النسخة في المجلد المشترك نفسها (لا من الملف المحلي)

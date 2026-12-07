@@ -30,6 +30,7 @@ import { projectRoot } from "../../config/paths";
 import { motionSummary, type MotionReport } from "../motionMeter";
 import { interactivityMinFor } from "../../studio/quality/interactivity";
 import { probeVideo, type VideoProbe } from "./probe";
+import { parseSeams } from "./seams";
 import { assertOneMachine, episodeSceneMachines, previewMachines, recordPreviewProvenance } from "./provenance";
 import { assertCommitMatchesWorkingTree } from "./macSide";
 import { buildCutJob, buildJoinJob, buildMasterJob, buildSceneJob, buildVerticalJob, enqueue, fullEpisodeInputs, verifyV2Output, type Base } from "./macJobs";
@@ -467,19 +468,7 @@ export const defaultStudioImportDeps = (): StudioImportDeps => ({
   },
 });
 
-/** Untrusted seams from the worker: used for timings only, and only if every field has its shape. */
-export const parseSeams = (raw: unknown): JoinedRecord | null => {
-  const r = raw as Record<string, unknown> | null;
-  if (!r || typeof r !== "object") return null;
-  const num = (x: unknown) => typeof x === "number" && Number.isFinite(x);
-  const ss = r.sceneSeconds as Record<string, unknown> | undefined;
-  const loud = r.loudness as { target?: unknown; gain?: Record<string, unknown> } | undefined;
-  if (!num(r.fps) || !ss || typeof ss !== "object" || Object.values(ss).some((x) => !num(x)) || !Array.isArray(r.seams)
-    || r.seams.some((x) => !x || typeof x !== "object" || !num((x as { at?: unknown }).at))
-    || !loud || typeof loud !== "object" || !(loud.target === null || num(loud.target)) || !loud.gain || Object.values(loud.gain).some((x) => !num(x)))
-    return null;
-  return { fps: r.fps as number, sceneSeconds: ss as Record<string, number>, seams: r.seams as JoinedRecord["seams"], loudness: loud as JoinedRecord["loudness"] };
-};
+export { parseSeams };
 
 export type ImportRow = { id: string; kind: StudioKind; sceneId?: string; n?: number; status: "imported" | "refused" | "queued" | "running" | "failed" | "missing" | "superseded";
   reasons?: string[]; progress?: string; file?: string; motion?: number; fresh?: boolean };
