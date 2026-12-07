@@ -94,28 +94,51 @@ export const rowFields = (r: ScenesRow, shot: string): Record<string, string> =>
 };
 
 /**
- * حقول يطلبها الصف ولم تُلتقط قيمتها (D282 بقي سببه: النص مكتوب بعيدًا عن اسم حقله، «…» (`tafsir`) أو `tafsir` السطر الأول «…»،
- * فيسقط بصمت وترسم lib-gloss/lib-term صفحة فارغة). اثنان لا ثالث لهما، فلا إنذار على حقل تُرك فارغًا عمدًا («`verdict` فارغ»):
+ * حقول يطلبها الصف ولم تُلتقط قيمتها (D282 بقي سببه: النص مكتوب بعيدًا عن اسم حقله فيسقط بصمت، وترسم lib-gloss/lib-term
+ * صفحة فارغة). يُقرأ الصف رموزًا مرتبة (اسم حقل بعلامتي ` أو بدونهما، ونص «…»، و«←»، و«فارغ»، وفواصل الفقرة) ويُربط كل
+ * نص بحقله بدقة، لا بعلامات الترقيم وحدها. الحقل «ساقط» في ثلاث حالات لا غير:
  * - كلمة مرساة `xWord` التُقطت ونص `x` نفسه لم يُلتقط؛
- * - أو ذُكر `x` وبعده في الفقرة نفسها (حتى «؛» أو «|» أو «)» أو «.» أو «←») نص بين «» ولم يُلتقط `x`.
+ * - نص «…» ليس قيمة حقل قبله، يليه مباشرة قوس أوله اسم الحقل وحده: «…» (`x`) أو «…» (x، `xWord` …)؛
+ * - اسم الحقل يليه كلام ثم نص «…» قبل أي اسم حقل آخر أو «←» أو «فارغ» أو فاصل («؛» «|» «.» «)»)، والنص ليس كلمة لحظة («…» ←).
+ * فالحقل الفارغ عمدًا («`note` فارغ») لا يُنسب إليه نص حقل لاحق («، ref «هود»»).
  */
+type Tok = { t: "field"; k: string } | { t: "quote" } | { t: "arrow" } | { t: "empty" } | { t: "stop" } | { t: "open" };
+const TOKEN = /«(?:[^«»]|«[^«»]*»)*»|`?(?<![A-Za-z-])([a-z][A-Za-z]+)(?![A-Za-z-])`?|←|فارغ|[؛|.)]|\(/g;
+const tokens = (text: string): Tok[] => [...text.matchAll(TOKEN)].map((m): Tok => {
+  const x = m[0];
+  if (x.startsWith("«")) return { t: "quote" };
+  if (m[1]) return { t: "field", k: m[1] };
+  if (x === "←") return { t: "arrow" };
+  if (x === "فارغ") return { t: "empty" };
+  if (x === "(") return { t: "open" };
+  return { t: "stop" };
+});
 // مراسٍ توقّت عنصرًا بنفسها بلا نص حقلها: matnWord لوحة المرجع في lib-gloss، وsourceWord شارة المصدر (بـkind) في lib-term
 const ANCHOR_ALONE = new Set(["matnWord", "sourceWord"]);
 export const droppedRowFields = (r: ScenesRow, shot: string, got: Record<string, string>): string[] => {
   const allowed = new Set(LIB_UI[shot]?.fields ?? []);
   const out = new Set<string>();
+  const missing = (k: string) => allowed.has(k) && !got[k];
   for (const k of allowed) {
     if (!k.endsWith("Word") || ANCHOR_ALONE.has(k) || got[k] === undefined) continue;
-    const base = k.slice(0, -4);
-    if (allowed.has(base) && !got[base]) out.add(base);
+    if (missing(k.slice(0, -4))) out.add(k.slice(0, -4));
   }
-  const text = rowText(r);
-  for (const m of text.matchAll(/`([a-z][A-Za-z]+)`/g)) {
-    const k = m[1]!;
-    if (!allowed.has(k) || got[k]) continue;
-    // الفقرة نفسها: حتى «؛» أو «|» أو نهاية القوس أو الجملة أو لحظة تالية «←»
-    if (text.slice(m.index! + m[0].length).split(/[؛|).←]/)[0]!.includes("«")) out.add(k);
-  }
+  const ts = tokens(rowText(r));
+  ts.forEach((tk, i) => {
+    // «…» (x): نص ليس قيمة حقل قبله، يليه قوس أوله اسم الحقل وحده (لا «(x فارغ» ولا «(x «…»»)
+    if (tk.t === "quote" && ts[i - 1]?.t !== "field" && ts[i + 1]?.t === "open") {
+      const f = ts[i + 2], after = ts[i + 3];
+      if (f?.t === "field" && missing(f.k) && (!after || after.t === "stop" || after.t === "field")) out.add(f.k);
+    }
+    // x … «…»: أول ما يلي اسم الحقل مما له معنى
+    if (tk.t !== "field" || !missing(tk.k)) return;
+    for (let j = i + 1; j < ts.length; j++) {
+      const n = ts[j]!;
+      if (n.t === "open") continue;
+      if (n.t === "quote" && ts[j + 1]?.t !== "arrow") out.add(tk.k);
+      break;
+    }
+  });
   return [...out];
 };
 

@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import os from "node:os";
+import path from "node:path";
+import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { planFromScenesFile } from "../src/plan/fromScenesFile";
 import { droppedRowFields, fromScenesProblems, rowFields, type FromScenesReport, type ScenesRow } from "../src/plan/fromScenes";
 
 // D282 left the cause open: a scenes.md row that writes its text away from the field name («…» (`tafsir`), or
@@ -46,5 +50,53 @@ describe("plan-from-scenes: a field the row asks for but did not capture is repo
   it("the problem list names the scene and fields, so --write refuses the plan", () => {
     const report = { unplaced: [], unusedRows: [], wordsOnly: [], unknownShots: [], cardMismatch: [], attached: [], unattached: [], droppedFields: ["c2-s30: tafsir، note"] } as FromScenesReport;
     expect(fromScenesProblems(report).join("\n")).toMatch(/c2-s30.*tafsir/);
+  });
+});
+
+// Independent review of #464: precise field-to-quote parsing, not a punctuation window.
+describe("plan-from-scenes: each «text» is tied to its own field", () => {
+  it("«text» (tafsir) with no backticks and no anchor is reported", () => {
+    const r = row("x-1", "`lib-gloss` (مكتبة)", "«وعد النجاة» ← «ليس من أهله الذين شملهم وعد النجاة» (tafsir)؛ `tafsirLabel` «تفسير الطبري، هود ٤٦».");
+    const got = rowFields(r, "lib-gloss");
+    expect(got.tafsir).toBeUndefined();
+    expect(droppedRowFields(r, "lib-gloss", got)).toEqual(["tafsir"]);
+  });
+  it("bare tafsir followed by words and then «text» (not parsed by rowFields) is reported", () => {
+    const r = row("x-2", "`lib-gloss` (مكتبة)", "«وعد النجاة» ← tafsir السطر الأول «ليس من أهله الذين شملهم وعد النجاة»؛ `tafsirLabel` «تفسير الطبري، هود ٤٦».");
+    const got = rowFields(r, "lib-gloss");
+    expect(got.tafsir).toBeUndefined();
+    expect(droppedRowFields(r, "lib-gloss", got)).toEqual(["tafsir"]);
+  });
+  it("an explicitly empty note is not given a later ref «هود» after Arabic punctuation", () => {
+    for (const desc of ["`note` فارغ، ref «هود»", "`note` فارغ، `ref` «هود · ٤٥»", "`note`، ثم ref «هود»"]) {
+      const r = row("x-3", "`lib-gloss` (مكتبة)", desc);
+      const got = rowFields(r, "lib-gloss");
+      expect(got.ref, desc).toMatch(/^هود/);
+      expect(droppedRowFields(r, "lib-gloss", got), desc).toEqual([]);
+    }
+  });
+});
+
+describe("plan-from-scenes --write: a refused plan leaves the existing plan.json byte for byte", () => {
+  const prev = process.env.BAL_CHANNEL;
+  const dirs: string[] = [];
+  afterEach(async () => {
+    if (prev === undefined) delete process.env.BAL_CHANNEL; else process.env.BAL_CHANNEL = prev;
+    for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
+  });
+  it("006 (c1-s26, c2-s27, c2-s30 still dropped) on a copy: --write throws naming them, plan.json unchanged, no backup", async () => {
+    process.env.BAL_CHANNEL = "dafatir-alzaman";
+    const tmp = await mkdtemp(path.join(os.tmpdir(), "plan-dropped-"));
+    dirs.push(tmp);
+    const ep = path.join(tmp, "006-al-safina");
+    await cp(path.join("channels", "dafatir-alzaman", "episodes", "006-al-safina"), ep, { recursive: true });
+    const before = await readFile(path.join(ep, "plan.json"));
+    const listing = async () => (await import("node:fs/promises")).readdir(ep);
+    const filesBefore = (await listing()).sort();
+    const err = await planFromScenesFile(ep, { write: true, overwriteDesigned: true, now: "2026-12-07T00:00:00.000Z" }).then(() => null, (e: Error) => e);
+    expect(err?.message).toMatch(/لم تُكتب الخطة/);
+    for (const id of ["c1-s26", "c2-s27", "c2-s30"]) expect(err?.message).toContain(id);
+    expect((await readFile(path.join(ep, "plan.json"))).equals(before)).toBe(true);
+    expect((await listing()).sort()).toEqual(filesBefore);
   });
 });
