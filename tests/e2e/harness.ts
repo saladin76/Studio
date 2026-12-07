@@ -16,6 +16,7 @@ import { createServer, type ViteDevServer } from "vite";
 import { balApi } from "../../app/server/api";
 import { cleanGitEnv } from "../../scripts/git-env.mjs";
 import { E2E_EPISODE } from "./channels";
+import { grantTestMacRenderPermit } from "../helpers/macRenderPermit";
 
 export const repo = path.resolve(import.meta.dirname, "..", "..");
 export const fixturesDir = path.join(repo, "tests", "fixtures", "e2e");
@@ -51,6 +52,10 @@ export const probe = (file: string) => JSON.parse(execFileSync("ffprobe", ["-v",
 /** Starts the Studio server for one channel over a fresh temporary channels folder. */
 export const startStudio = async (channel: string): Promise<Studio> => {
   const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
+  // D232: on the Mac the Studio renders only with an explicit permit. The journeys render tiny real clips, so they get
+  // the same test permit as the server tests, in this process's temp permit file (tests/setup/git-env.ts), never the
+  // owner's. On Linux (CI) the permit is not read.
+  await grantTestMacRenderPermit(50);
   // Inside the Studio root (git-ignored renders/), because the media routes refuse files outside it.
   await mkdir(path.join(repo, "renders"), { recursive: true });
   const root = await mkdtemp(path.join(repo, "renders", `e2e-${channel}-`));
