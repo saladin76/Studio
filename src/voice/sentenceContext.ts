@@ -5,6 +5,7 @@ import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import config from "../../config.json";
 import { resolveScriptPath } from "../script/episodes";
 import { readJson, readPlanFile } from "../plan/io";
+import { missingPlanReason } from "../plan/buildGuard";
 import type { Plan, PlanScene } from "../plan/types";
 import { loadChannel } from "../channel/index";
 import type { VoiceProfile } from "../channel/types";
@@ -112,7 +113,8 @@ export type Ctx = {
 export const loadCtx = async (episode: string): Promise<Ctx> => {
   const scriptPath = await resolveScriptPath(episode);
   const plan = await readPlanFile(scriptPath);
-  if (!plan) throw new Error("خطة الحلقة غير موجودة.");
+  // بلا خطة: رفض مفهوم بسببه (مسودة، ستوري بورد بانتظار الاختيار، أو لا خطة بعد) كـrequireExistingPlan، لا استثناء غير متوقع (500 وملاحظة)
+  if (!plan) throw Object.assign(new Error(missingPlanReason(scriptPath)), { status: 409, code: "PLAN_MISSING" });
   const model = process.env.ELEVENLABS_MODEL_ID || config.voice.modelId;
   let profile: VoiceProfile | undefined;
   let channelTone: string | undefined;

@@ -63,6 +63,20 @@ describe("D272: مسودة بلا خطة، والقراءة لا تكتب (مج�
     expect(episodeOfScriptPath(scriptFile)).toEqual({ channel: "balislam", episode: "000" });
   });
 
+  it("التشكيل والجمل بلا خطة: رفض 409 PLAN_MISSING بالسبب، لا استثناء غير متوقع (ملاحظة المالك: «خطة الحلقة غير موجودة»)", async () => {
+    // كان loadCtx يرمي Error عاديًا فيصير 500 ويُسجَّل خطأً ويُفتح للمالك ملاحظة؛ والخادم يجيب PLAN_MISSING رفضًا مفهومًا 409
+    const { loadCtx } = await import("../src/voice/sentenceContext");
+    const { readTashkeel } = await import("../src/voice/tashkeelEdit");
+    const before = files();
+    await expect(loadCtx("000")).rejects.toMatchObject({ status: 409, code: "PLAN_MISSING", message: expect.stringMatching(/«مسودة»/) });
+    await expect(readTashkeel("000")).rejects.toMatchObject({ status: 409, code: "PLAN_MISSING" });
+    writeFileSync(scriptFile, approvedScript);
+    await expect(readTashkeel("000")).rejects.toMatchObject({ status: 409, code: "PLAN_MISSING", message: expect.stringMatching(/لا خطة مشاهد/) });
+    expect(existsSync(planFile)).toBe(false);
+    expect(files()).toEqual(before);
+    const api = readFileSync(path.join(root, "app/server/api.ts"), "utf8");
+    expect(api).toMatch(/"PLAN_MISSING"\]\.includes\(String\(\(err as \{ code\?: unknown \}\)\?\.code\)\)\)\s*\n\s*return send\(res, 409/);
+  });
   it("القراءة (صفحة الحلقة، الستوري بورد) لا تنشئ plan.json ولا out/، وتقول السبب", async () => {
     const before = files();
     const p = await planForRead("000");
