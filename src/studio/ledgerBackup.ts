@@ -45,15 +45,33 @@ export const assertLedgerBackupShareReady = (share: string): void => {
 };
 export type LedgerBackupReason = "daily" | "cleanup" | "update" | "manual";
 
-/** كل سجلات الحلقات تحت channels/<قناة>/episodes/<حلقة>/ */
+const absent = (e: unknown) => ["ENOENT", "ENOTDIR"].includes((e as NodeJS.ErrnoException)?.code ?? "");
+/** قائمة مجلد: الغائب حقًا (ENOENT/ENOTDIR) فارغ؛ وأي خطأ آخر (EIO، صلاحية، SMB) يُرمى فلا تُنشر نسخة ناقصة */
+const listOrAbsent = async (dir: string): Promise<string[]> => {
+  try { return await readdir(dir); } catch (e) { if (absent(e)) return []; throw e; }
+};
+const fileExists = async (file: string): Promise<boolean> => {
+  try { return (await stat(file)).isFile(); } catch (e) { if (absent(e)) return false; throw e; }
+};
+
+/**
+ * كل سجلات الحلقات تحت channels/<قناة>/episodes/<حلقة>/. لا يُعدّ خطأ قراءة غيابًا: أي خطأ غير ENOENT/ENOTDIR في
+ * تعداد القنوات أو الحلقات أو فحص السجل يُرمى قبل أي نسخ. ومجلد channels/ نفسه غائبًا خطأ (المشروع يحمله دائمًا؛ غيابه
+ * جذر خاطئ لا «لا سجلات»)؛ وأول تشغيل حقيقي = قنوات بلا سجلات بعد.
+ */
 export const findLedgers = async (projectRoot: string): Promise<{ channel: string; episode: string; file: string }[]> => {
   const out: { channel: string; episode: string; file: string }[] = [];
   const chDir = path.join(projectRoot, "channels");
-  for (const channel of (await readdir(chDir).catch(() => [])).sort()) {
+  let channels: string[];
+  try { channels = await readdir(chDir); } catch (e) {
+    if (absent(e)) throw new Error(`مجلد القنوات غير موجود (${chDir})؛ لا نسخة احتياطية.`);
+    throw e;
+  }
+  for (const channel of channels.sort()) {
     const epDir = path.join(chDir, channel, "episodes");
-    for (const episode of (await readdir(epDir).catch(() => [])).sort()) {
+    for (const episode of (await listOrAbsent(epDir)).sort()) {
       const file = path.join(epDir, episode, LEDGER_FILE);
-      if (existsSync(file)) out.push({ channel, episode, file });
+      if (await fileExists(file)) out.push({ channel, episode, file });
     }
   }
   return out;
