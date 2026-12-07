@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "episode": "906",
+  "title": "حلقة اختبار: حقول المكتبة",
+  "domain": "history",
+  "themeId": "warm",
+  "channel": "dafatir-alzaman",
+  "lang": "ar",
+  "overlays": {
+    "captions": true,
+    "motif": true,
+    "watermark": true,
+    "chapterLabel": false
+  },
+  "updatedAt": "2026-12-07T00:00:00.000Z",
+  "intro": false,
+  "chapters": [
+    {
+      "number": 1,
+      "title": "",
+      "scenes": [
+        {
+          "id": "c1-s1",
+          "template": "horizon-shot",
+          "narration": "من أين جاءت هذه الأرقام؟ منها ما يُروى في الكتب القديمة.",
+          "line": 12,
+          "props": {
+            "shot": "lib-gloss",
+            "lead": "من أين جاءت هذه الأرقام؟",
+            "leadWord": "من",
+            "tafsir": "منها ما يُروى في الكتب القديمة",
+            "tafsirLabel": "الكتب القديمة"
+          },
+          "sfx": []
+        },
+        {
+          "id": "c1-s2",
+          "template": "horizon-shot",
+          "narration": "فكيف نتعامل مع هذه الروايات التي لا نعلم صدقها؟",
+          "line": 14,
+          "props": {
+            "shot": "lib-term",
+            "note": "فكيف نتعامل مع هذه الروايات؟",
+            "noteWord": "نتعامل",
+            "term": "التوقف"
+          },
+          "sfx": []
+        }
+      ]
+    }
+  ]
+}
