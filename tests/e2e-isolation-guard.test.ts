@@ -9,12 +9,15 @@
 import os from "node:os";
 import path from "node:path";
 import { existsSync } from "node:fs";
-import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { mkdtemp, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import { createServer } from "vite";
 import { balApi } from "../app/server/api";
-import { e2eIsolationProblems, studioBackgroundJobsAllowed } from "../src/studio/e2eIsolation";
-import { createE2eIsolation, projectWritesSince, withE2eIsolation } from "./e2e/isolation";
+import { e2eIsolationProblems, e2eWriteTargetProblems, linksLeavingRoot, resolveWriteTarget, studioBackgroundJobsAllowed } from "../src/studio/e2eIsolation";
+import { e2eWriteTargets } from "../src/studio/e2eWriteTargets";
+import { assertSafeOutputDir, createE2eIsolation, projectWritesSince, withE2eIsolation } from "./e2e/isolation";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const scratch: string[] = [];
@@ -169,5 +172,129 @@ describe("the isolation folder (tests/e2e/isolation.ts)", () => {
     await writeFile(path.join(inside, "fine.json"), "inside");
     await writeFile(path.join(project, "renders", "studio-queue.json"), "leak");
     expect(await projectWritesSince(project, since, [inside])).toEqual(["renders/studio-queue.json"]);
+  });
+});
+
+/**
+ * المراجعة الثانية (Codex): المسارات المشتقة والروابط الرمزية. كل «خارج» هنا مجلد مؤقت وهمي يمثّل المجلد المشترك أو
+ * ملفات المالك؛ والمطلوب في كل حالة خطرة: رفض قبل أي كتابة أو مهمة، والمجلد الخارجي يبقى فارغًا.
+ */
+describe("symlinks and the computed write targets", () => {
+  const saved = { ...process.env };
+  afterEach(() => { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; Object.assign(process.env, saved); });
+  const start = () => createServer({
+    configFile: false, root: path.join(repo, "app"), logLevel: "silent", appType: "custom", cacheDir: path.join(os.tmpdir(), `bal-guard-vite-${process.pid}`),
+    plugins: [balApi()], server: { middlewareMode: true, hmr: false, watch: null },
+  });
+  /** بيئة العزل في العملية مباشرة (بلا apply الذي يرفض بنفسه)، كما في e2e:ui خارج vitest */
+  const enter = (env: Record<string, string>) => {
+    Object.assign(process.env, env);
+    for (const k of ["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "BAL_WORKFLOW_HMAC_KEY", "BAL_DRIVE_PREVIEWS_DIR", "BAL_LEGACY_BACKUP_DIR", "BAL_PRON_CHECK_DIR", "VITEST"]) delete process.env[k];
+  };
+  const link = async (target: string, at: string) => { await rm(at, { recursive: true, force: true }); await mkdir(path.dirname(at), { recursive: true }); await symlink(target, at); };
+
+  /** الحالات الخطرة: كل واحدة تُفسد عزلًا صحيحًا برابط إلى «خارج» */
+  const cases: Array<[string, (base: string, outside: string) => Promise<unknown>, RegExp]> = [
+    ["BAL_SHARE is a link to an outside folder", (b, o) => link(o, path.join(b, "share")), /BAL_SHARE: خارج مجلد العزل/],
+    ["HOME/Desktop/للمراجعة is a link outside", (b, o) => link(o, path.join(b, "home", "Desktop", "للمراجعة")), /رابط رمزي يخرج من مجلد العزل: home\/Desktop\/للمراجعة/],
+    ["HOME/balislam-backup is a link outside", (b, o) => link(o, path.join(b, "home", "balislam-backup")), /رابط رمزي يخرج من مجلد العزل: home\/balislam-backup/],
+    ["a render path deep inside (private-media/_render) is a link outside", (b, o) => link(o, path.join(b, "private-media", "_render")), /رابط رمزي يخرج من مجلد العزل: private-media\/_render/],
+    ["the render slots are the shared system folder", async (b) => { process.env.BAL_RENDER_SLOTS_DIR = path.join(os.tmpdir(), "bal-render-slots"); return b; }, /BAL_RENDER_SLOTS_DIR: خارج مجلد العزل/],
+    ["the Mac render permit file is outside", async () => { process.env.BAL_MAC_RENDER_PERMIT_FILE = path.join(os.tmpdir(), "bal-owner-permit.json"); }, /BAL_MAC_RENDER_PERMIT_FILE: خارج مجلد العزل/],
+    ["the Mac render permit file inside is a link to an outside file", (b, o) => link(path.join(o, "permit.json"), path.join(b, "mac-render-permit.json")), /BAL_MAC_RENDER_PERMIT_FILE: خارج مجلد العزل/],
+    ["a dangling link (to an outside path that does not exist yet)", (b, o) => link(path.join(o, "not-yet", "Desktop"), path.join(b, "home", "Desktop")), /home\/Desktop/],
+    ["nested links: share → inside link → outside", async (b, o) => { await link(o, path.join(b, "hop")); await link(path.join(b, "hop"), path.join(b, "share")); }, /BAL_SHARE: خارج مجلد العزل/],
+    ["a link loop", async (b) => { await link(path.join(b, "loop-b"), path.join(b, "loop-a")); await link(path.join(b, "loop-a"), path.join(b, "loop-b")); }, /loop-a|loop-b/],
+  ];
+
+  for (const [name, spoil, expected] of cases) {
+    it(`refused before any write or job: ${name}`, async () => {
+      const { iso } = await isolated({ standalone: true });
+      const outside = await tmp("bal-e2e-outside-");
+      enter(iso.env);
+      await spoil(iso.base, outside);
+      expect(e2eIsolationProblems(process.env, { projectRoot: repo }).join("\n")).toMatch(expected);
+      let vite: Awaited<ReturnType<typeof start>> | undefined;
+      await expect((async () => { vite = await start(); })()).rejects.toThrow(/العزل غير مثبت/);
+      await vite?.close();
+      await new Promise((r) => setTimeout(r, 300));
+      expect(await readdir(outside)).toEqual([]);
+      expect(existsSync(path.join(outside, "not-yet"))).toBe(false);
+    }, 30_000);
+  }
+
+  it("the computed targets (not only the variables) are checked: ~/Desktop/للمراجعة and ~/balislam-backup by their functions", async () => {
+    const { iso } = await isolated({ standalone: true });
+    const outside = await tmp("bal-e2e-outside-");
+    enter(iso.env);
+    expect(e2eWriteTargetProblems(e2eWriteTargets())).toEqual([]);
+    await link(outside, path.join(iso.base, "home", "Desktop"));
+    await link(outside, path.join(iso.base, "home", "balislam-backup"));
+    const p = e2eWriteTargetProblems(e2eWriteTargets()).join("\n");
+    for (const t of ["~/Desktop/للمراجعة", "ستوري-بورد", "محرر-المحتوى", "~/balislam-backup", "نسخة ترحيل السجلات"]) expect(p).toContain(t);
+    // طلبات النطق والمحذوفات لها متغيراتها داخل العزل (BAL_PRON_DIR، BAL_TRASH_DIR)، فلا يمسها رابط HOME
+    expect(p).not.toContain("طلبات النطق");
+  });
+
+  it("a link replaced after the start: the next API request is refused (503) and nothing is written outside", async () => {
+    const { iso } = await isolated({ standalone: true });
+    const outside = await tmp("bal-e2e-outside-");
+    enter(iso.env);
+    const vite = await start();
+    const server = http.createServer(vite.middlewares);
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/channels`;
+      const before = await fetch(url, { headers: { "sec-fetch-site": "same-origin" } });
+      expect(before.status).not.toBe(503);
+      await link(outside, path.join(iso.base, "share"));
+      await new Promise((r) => setTimeout(r, 250));
+      const after = await fetch(url, { headers: { "sec-fetch-site": "same-origin" } });
+      expect(after.status).toBe(503);
+      expect(((await after.json()) as { error: string }).error).toMatch(/العزل لم يعد مثبتًا/);
+      expect(await readdir(outside)).toEqual([]);
+    } finally { await new Promise<void>((r) => server.close(() => r())); await vite.close(); }
+  }, 30_000);
+
+  it("no false refusal: links that stay inside the isolation folder, and a system temp folder reached through /var → /private/var", async () => {
+    const { iso } = await isolated({ standalone: true });
+    await mkdir(path.join(iso.base, "share-real"), { recursive: true });
+    await link(path.join(iso.base, "share-real"), path.join(iso.base, "share"));
+    await link(path.join(iso.base, "home"), path.join(iso.base, "home-alias"));
+    enter(iso.env);
+    expect(e2eIsolationProblems(process.env, { projectRoot: repo })).toEqual([]);
+    expect(linksLeavingRoot(iso.base)).toEqual([]);
+    expect(e2eWriteTargetProblems(e2eWriteTargets())).toEqual([]);
+    const vite = await start();
+    await vite.close();
+  }, 30_000);
+
+  it("resolves a path that does not exist yet through its nearest existing parent, and follows dangling links", async () => {
+    const base = await tmp("bal-e2e-resolve-");
+    const outside = await tmp("bal-e2e-outside-");
+    await symlink(path.join(outside, "later"), path.join(base, "dangling"));
+    expect(resolveWriteTarget(path.join(base, "dangling", "a", "b.json"))).toBe(path.join(resolveWriteTarget(outside), "later", "a", "b.json"));
+    expect(resolveWriteTarget(path.join(base, "new", "x"))).toBe(path.join(resolveWriteTarget(base), "new", "x"));
+  });
+});
+
+describe("optional outputs (e2e:ui --shots)", () => {
+  it("only under the system temp folder, RUNNER_TEMP or the isolation folder, after resolving links, and only screenshots in it", async () => {
+    const ok = path.join(await tmp("bal-e2e-shots-"), "shots");
+    expect(assertSafeOutputDir(ok)).toBeTruthy();
+    expect(() => assertSafeOutputDir(path.join(repo, "channels"))).toThrow(/داخل المستودع/);
+    expect(() => assertSafeOutputDir(path.join(repo, "renders", "shots"))).toThrow(/داخل المستودع/);
+    expect(() => assertSafeOutputDir("/Volumes/bal-share/e2e-shots")).toThrow(/خارج المجلد المؤقت/);
+    const escape = path.join(await tmp("bal-e2e-shots-link-"), "shots");
+    await symlink(path.join(repo, "docs"), escape);
+    expect(() => assertSafeOutputDir(escape)).toThrow(/داخل المستودع/);
+    // the same rules whatever the repository's own place (the push gate runs it from a clone under the temp folder)
+    const fakeRepo = await tmp("bal-e2e-fake-repo-");
+    expect(() => assertSafeOutputDir(path.join(fakeRepo, "renders", "shots"), { projectRoot: fakeRepo })).toThrow(/داخل المستودع/);
+    const used = await tmp("bal-e2e-shots-used-");
+    await writeFile(path.join(used, "script.md"), "owner text");
+    expect(() => assertSafeOutputDir(used)).toThrow(/غير لقطات/);
+    const ci = await tmp("bal-e2e-runner-");
+    expect(assertSafeOutputDir(path.join(ci, "e2e-ui-shots"), { env: { RUNNER_TEMP: ci } })).toBeTruthy();
   });
 });

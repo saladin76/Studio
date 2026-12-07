@@ -3,7 +3,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin, ViteDevServer } from "vite";
-import { busy, busyRefusal, longJobs, recoverStudioQueue, renderJobs, startRenderJob } from "./jobQueue.ts";
+import { busy, busyRefusal, longJobs, recoverStudioQueue, renderJobs, startRenderJob, studioQueueFile } from "./jobQueue.ts";
 import { ownerRefusal } from "./routeContext.ts";
 import { handleStudioRoutes } from "./routes/index.ts";
 import { contentSyncEnabled, createContentSync, setSharedContentSync } from "./contentSync.ts";
@@ -18,7 +18,7 @@ import { captureRouteError, handleErrorRoutes, isProgrammingError, testFault } f
 import { handlePronunciationRoutes } from "./pronunciationCheck.ts";
 import { startNightlyScheduler } from "./nightly.ts";
 import { redactSecrets, secretValues } from "../../src/studio/errorLog.ts";
-import { assertE2eIsolation, isE2eRun, studioBackgroundJobsAllowed } from "../../src/studio/e2eIsolation.ts";
+import { assertE2eIsolation, assertE2eWriteTargets, e2eIsolationProblems, e2eWriteTargetProblems, isE2eRun, studioBackgroundJobsAllowed } from "../../src/studio/e2eIsolation.ts";
 
 /**
  * واجهة برمجية محلية للاستوديو: تقرأ وتكتب نفس ملفات المستودع التي تستخدمها أوامر bal.
@@ -122,22 +122,48 @@ export const studioSecurityHeaders = (): Plugin => ({
 
 export const balApi = (): Plugin => ({
   name: "bal-api",
-  configureServer(server: ViteDevServer) {
-    // P0: تشغيل الاختبار (BAL_E2E=1) لا يبدأ إلا معزولًا تمامًا (المجلد المشترك ومجلد المالك وملفات المستودع ومفاتيح
-    // الإنتاج)، والرفض هنا قبل أي مهمة أو كتابة؛ والمهام الخلفية للإنتاج لا تبدأ في أي تشغيل اختبار (src/studio/e2eIsolation.ts).
-    if (isE2eRun()) assertE2eIsolation();
-    const productionBackground = studioBackgroundJobsAllowed();
-    // استعادة طابور الرندر بعد إعادة تشغيل الاستوديو (الأمر 010)
-    // Never replay legacy render/packaging jobs while V2's guarded API is enforced.
-    // A saved job payload is not a trusted V2 approval token.
-    void recoverStudioQueue();
-    installStudioCrashGuard();
+  // async only for the test run (BAL_E2E=1): the owner's Studio never awaits here, so it starts exactly as before
+  async configureServer(server: ViteDevServer) {
     /** تحميل وحدات المشروع (TypeScript) من جذر المستودع. */
     // ‎/@fs/ يحتاج مسارًا بشرطات مائلة للأمام (ويندوز: /@fs/C:/...)
     const load = async <T = any>(file: string): Promise<T> => {
       const abs = path.join(root, file).replace(/\\/g, "/");
       return (await server.ssrLoadModule(`/@fs${abs.startsWith("/") ? "" : "/"}${abs}`)) as T;
     };
+    // P0: تشغيل الاختبار (BAL_E2E=1) لا يبدأ إلا معزولًا تمامًا، والرفض هنا قبل أي مهمة أو كتابة: متغيرات المسارات، ثم كل
+    // وجهة كتابة محسوبة بدوالّها الفعلية بعد حل الروابط الرمزية (src/studio/e2eIsolation.ts، e2eWriteTargets.ts). ويُعاد
+    // الفحص قبل كل طلب API وكل دورة لعامل المشاهد (رابط تغيّر بعد البدء ⇒ رفض بلا كتابة). والمهام الخلفية للإنتاج لا تبدأ.
+    let e2eRecheck: (() => Promise<string[]>) | null = null;
+    if (isE2eRun()) {
+      assertE2eIsolation();
+      const targetsMod = await load("/src/studio/e2eWriteTargets.ts");
+      const { backupRoot } = await load("/app/server/safeUpdate.ts");
+      const targets = () => targetsMod.e2eWriteTargets({ "طابور الرندر": studioQueueFile(), "نسخ التحديث": backupRoot() });
+      assertE2eWriteTargets(targets());
+      let last = 0;
+      let cached: string[] = [];
+      e2eRecheck = async () => {
+        if (Date.now() - last < 200) return cached;
+        cached = [...e2eIsolationProblems(process.env, { afterStart: true }), ...e2eWriteTargetProblems(targets())];
+        last = Date.now();
+        return cached;
+      };
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith("/api/")) return next();
+        const problems = await e2eRecheck!();
+        if (!problems.length) return next();
+        console.error(`[studio] e2e isolation broken; request refused: ${problems.join(" | ")}`);
+        res.statusCode = 503;
+        res.setHeader("content-type", "application/json; charset=utf-8");
+        res.end(JSON.stringify({ error: `العزل لم يعد مثبتًا؛ لم يُنفَّذ الطلب: ${problems.join("؛ ")}` }));
+      });
+    }
+    const productionBackground = studioBackgroundJobsAllowed();
+    // استعادة طابور الرندر بعد إعادة تشغيل الاستوديو (الأمر 010)
+    // Never replay legacy render/packaging jobs while V2's guarded API is enforced.
+    // A saved job payload is not a trusted V2 approval token.
+    void recoverStudioQueue();
+    installStudioCrashGuard();
 
     const checkText = async (text: string, file = "script.md") => {
       const { parseScript } = await load("/src/script/parse.ts");
@@ -198,6 +224,7 @@ export const balApi = (): Plugin => ({
     const sceneImportFailed = new Map<string, number>();
     const sceneWorkerImporting = new Set<string>();
     const sceneWorker = createSceneWorkerLoop(async (ch, ep) => {
+      if (e2eRecheck && (await e2eRecheck()).length) return false; // P0: isolation broken after start: no share access
       const channelMod = await load("/src/channel/index.ts");
       return channelMod.runWithChannel(ch, async () => {
         const key = `${ch}/${ep}`;

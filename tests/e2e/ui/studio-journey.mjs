@@ -49,13 +49,15 @@ const { chromium } = loadPlaywright();
 // owner's own files): the share, HOME, Drive, .env and the device key, the render queue and media, the error log, the
 // Vite cache and the Mac render permit. The server itself refuses BAL_E2E=1 without it (src/studio/e2eIsolation.ts),
 // production background jobs do not start, and the folder is removed after success or failure (BAL_E2E_KEEP keeps it).
-const { createE2eIsolation, projectWritesSince } = await import("../isolation.ts");
+const { assertSafeOutputDir, createE2eIsolation, projectWritesSince } = await import("../isolation.ts");
 const startedAt = Date.now();
 let iso;
 try { iso = await createE2eIsolation(path.join(repo, "renders"), "e2e-ui-", { standalone: true }); }
 catch (e) { console.error(`FAIL ${e.message}`); process.exit(1); }
 process.on("exit", () => { if (!process.env.BAL_E2E_KEEP) rmSync(iso.base, { recursive: true, force: true }); });
 for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => process.exit(130));
+// the optional screenshots folder: only a temporary folder (or the isolation one), checked before anything runs
+if (shots) { try { assertSafeOutputDir(shots, { isolationRoot: iso.base }); } catch (e) { console.error(`FAIL ${e.message}`); process.exit(1); } }
 // the browsers installed for this user stay where Playwright put them (HOME changes below)
 process.env.PLAYWRIGHT_BROWSERS_PATH ||= process.platform === "darwin" ? path.join(os.homedir(), "Library", "Caches", "ms-playwright")
   : process.platform === "win32" ? path.join(process.env.LOCALAPPDATA || os.homedir(), "ms-playwright") : path.join(os.homedir(), ".cache", "ms-playwright");
