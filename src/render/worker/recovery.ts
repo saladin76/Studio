@@ -17,7 +17,6 @@
  * أي خطأ نظام ملفات (SMB عابر) في أي خطوة يؤجّل بلا تغيير.
  */
 import path from "node:path";
-import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import {
   archiveFailed, isV2, PARTIAL_DIR, progressFile, queuePaths, sha256File, validateAnyJob, workerName, writeJsonAtomic,
@@ -44,6 +43,14 @@ const readOptionalJson = async (file: string): Promise<unknown> => {
     throw e;
   }
   try { return JSON.parse(text); } catch { return null; }
+};
+/** وجود مسار: لا يُعدّ «غائبًا» إلا بـENOENT/ENOTDIR؛ أي خطأ آخر (SMB عابر، صلاحية) يُرمى فيؤجّل (لا existsSync: يعيد false عند أي خطأ) */
+export const present = async (p: string): Promise<boolean> => {
+  try { await stat(p); return true; } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return false;
+    throw e;
+  }
 };
 const claimedAtOf = (raw: unknown) => (isObj(raw) && typeof raw.claimedAt === "string" ? raw.claimedAt : "");
 
@@ -96,11 +103,12 @@ const verifyResult = async (dir: string, id: string, raw: unknown) => {
 /** أحدث محاولة معروفة بالمعرّف نفسه بعد هذه؟ (يرمي أخطاء نظام الملفات: يؤجّل) */
 const newerAttempt = async (share: string, id: string, claimedAt: string): Promise<string | null> => {
   const q = queuePaths(share);
-  if (existsSync(path.join(q.done, id))) return "النتيجة المنتهية done/ لمحاولة أخرى";
-  if (existsSync(path.join(q.jobs, `${id}.json`))) return "محاولة أحدث منتظرة في jobs/";
+  // كل فحص وجود يميّز الغياب (ENOENT) من خطأ القراءة: خطأ SMB عابر لا يُخفي محاولة أحدث فيُرقّي بايتات أقدم
+  if (await present(path.join(q.done, id))) return "النتيجة المنتهية done/ لمحاولة أخرى";
+  if (await present(path.join(q.jobs, `${id}.json`))) return "محاولة أحدث منتظرة في jobs/";
   // running/ لا يبقى فيه لهذا الجهاز شيء بعد استرداد البدء: ما فيه أُخذ بعد هذه المحاولة
-  if (existsSync(path.join(q.running, `${id}.json`))) return "محاولة أحدث جارية في running/";
-  const records = [id, ...(existsSync(q.failed) ? (await readdir(q.failed)).filter((n) => n.startsWith(`${id}.retry-`)) : [])];
+  if (await present(path.join(q.running, `${id}.json`))) return "محاولة أحدث جارية في running/";
+  const records = [id, ...(await present(q.failed) ? (await readdir(q.failed)).filter((n) => n.startsWith(`${id}.retry-`)) : [])];
   for (const r of records) {
     const job = await readOptionalJson(path.join(q.failed, r, "job.json"));
     const at = claimedAtOf(job);
@@ -163,7 +171,7 @@ export const recoverInterruptedCompletions = async (share: string, o: { host?: s
   const out: RecoveryReport = { completed: [], failed: [], superseded: [], deferred: [] };
   const done = queuePaths(share).done;
   let names: string[];
-  try { names = existsSync(done) ? await readdir(done) : []; } catch (e) { out.deferred.push({ id: "*", why: (e as Error).message }); return out; }
+  try { names = (await present(done)) ? await readdir(done) : []; } catch (e) { out.deferred.push({ id: "*", why: (e as Error).message }); return out; }
   for (const name of names.sort()) {
     const id = PARTIAL_DIR.exec(name)?.[1];
     if (!id || (o.only && o.only.id !== id)) continue;
@@ -183,7 +191,7 @@ export const recoverInterruptedCompletions = async (share: string, o: { host?: s
 /** محاولة لهذا الجهاز لم تُحسم بعد بهذا المعرّف (لا تُؤخذ مهمة أحدث بمعرّفها قبل حسمها). خطأ القراءة يُعدّ «نعم». */
 export const unresolvedOwnAttempt = async (share: string, id: string, host = workerName()) => {
   const done = queuePaths(share).done;
-  if (!existsSync(done)) return false;
+  if (!(await present(done))) return false;
   for (const name of await readdir(done)) {
     if (PARTIAL_DIR.exec(name)?.[1] !== id) continue;
     try {
@@ -192,4 +200,27 @@ export const unresolvedOwnAttempt = async (share: string, id: string, host = wor
     } catch { return true; }
   }
   return false;
+};
+
+/**
+ * done/<id> بعد خروج الفرعية بخطأ: لهذه المحاولة («ours»)، أو لمحاولة أخرى مؤكَّدًا («other»)، أو لا يُعرف لخطأ قراءة
+ * عابر («unknown»: لا يُكتب نجاح ولا فشل). التأكيد: وقت الأخذ في done/<id>/job.json مختلف، أو job.json غائب منه (نتيجتنا
+ * تحمله دائمًا)، أو ملف مهمتنا ما زال في running/ (completeJob ينقله إلى النتيجة قبل done/<id>).
+ */
+export const doneIdentity = async (share: string, id: string, claimedAt: string | undefined): Promise<"ours" | "other" | "unknown"> => {
+  const q = queuePaths(share);
+  let raw: unknown;
+  try { raw = await readOptionalJson(path.join(q.done, id, "job.json")); } catch { raw = null; }
+  if (raw === undefined) return "other";
+  if (isObj(raw)) {
+    const at = claimedAtOf(raw);
+    if (at && claimedAt && at === claimedAt) return "ours";
+    if (at) return "other";
+  }
+  // تعذّرت القراءة أو الملف بلا وقت أخذ: ملف مهمتنا في running/ وحده يؤكد أن النتيجة لغيرها
+  try {
+    const mine = await readOptionalJson(path.join(q.running, `${id}.json`));
+    if (isObj(mine) && claimedAt && claimedAtOf(mine) === claimedAt) return "other";
+  } catch { /* خطأ عابر: لا تأكيد */ }
+  return "unknown";
 };

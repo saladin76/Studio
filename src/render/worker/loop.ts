@@ -18,7 +18,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { recoverInterruptedCompletions, unresolvedOwnAttempt, type RecoveryReport } from "./recovery";
+import { doneIdentity, present, recoverInterruptedCompletions, unresolvedOwnAttempt, type RecoveryReport } from "./recovery";
 import { acquireLock, claimJob, failJob, failJobAside, isProgressName, pendingJobs, progressFile, queuePaths, tail, workerName, writeHeartbeat, type JobEnvelope } from "./protocol";
 import { git, runCmd } from "./git";
 import { runCleanupJobs } from "./cleanupQueue";
@@ -136,17 +136,25 @@ export const runOnce = async (share: string, deps: WorkerDeps): Promise<string |
       let r: { code: number; log: string };
       try { r = await deps.renderChild(share, job); } finally { if (beat) clearInterval(beat); }
       const doneDir = path.join(queuePaths(share).done, job.id);
-      const done = existsSync(doneDir);
+      // وجود done/<id> نفسه بخطأ SMB عابر لا يُقرأ «غائبًا» (existsSync يعيد false عند أي خطأ): يؤجَّل، وما بقي
+      // من ملف المهمة في running/ يحسمه استرداد بداية الدورة التالية
+      let done: boolean;
+      try { done = await present(doneDir); } catch (e) {
+        deps.log(`تأجّل حسم ${job.id}: تعذّر فحص done/${job.id} (${(e as Error).message})؛ لا نجاح ولا فشل يُكتب الآن.`);
+        return job.id;
+      }
       if (r.code !== 0 && done) {
         // الفرعية خرجت بخطأ بعد أن صارت نتيجتها في done/<id>: لا تكون المهمة منتهية وفاشلة معًا
-        let at: unknown;
-        try { at = (JSON.parse(await readFile(path.join(doneDir, "job.json"), "utf8")) as { claimedAt?: unknown }).claimedAt; } catch { at = undefined; }
-        if (at === job.claimedAt) {
+        // خطأ قراءة عابر ليس دليلًا على اختلاف الهوية: لا يُكتب فشل لمحاولة قد تكون نتيجتها هي done/<id>
+        const who = await doneIdentity(share, job.id, job.claimedAt);
+        if (who === "ours") {
           await rm(progressFile(share, job.id), { force: true }).catch(() => undefined);
           deps.log(`تمت: done/${job.id}/ (خرجت العملية برمز ${r.code} بعد اكتمال النتيجة؛ يتحقق منها الماك قبل استعمالها)`);
-        } else {
+        } else if (who === "other") {
           await failJobAside(share, job.id, `انتهى الرندر برمز ${r.code}، وفي done/ نتيجة محاولة أخرى بالمعرّف نفسه.`, r.log);
           deps.log(`فشلت محاولة ${job.id} (سُجّلت جانبًا؛ done/ لمحاولة أخرى)`);
+        } else {
+          deps.log(`تأجّل حسم ${job.id}: خرجت العملية برمز ${r.code} وتعذّرت قراءة done/${job.id}/job.json؛ لا نجاح ولا فشل يُكتب، والماك يتحقق من done/ عند الاستلام.`);
         }
         return job.id;
       }
