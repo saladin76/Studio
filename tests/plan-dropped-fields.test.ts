@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import os from "node:os";
 import path from "node:path";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { planFromScenesFile } from "../src/plan/fromScenesFile";
 import { droppedRowFields, fromScenesProblems, rowFields, type FromScenesReport, type ScenesRow } from "../src/plan/fromScenes";
 
@@ -78,25 +78,54 @@ describe("plan-from-scenes: each «text» is tied to its own field", () => {
 });
 
 describe("plan-from-scenes --write: a refused plan leaves the existing plan.json byte for byte", () => {
+  // A fixed, committed QA fixture (not the owner's production 006, which the owner may correct at any time): two rows
+  // whose text is written away from its field (bare `tafsir` then words then «…»; «…» (`note`، …)), and the existing
+  // plan.json those rows produce once written correctly. The real planFromScenesFile(..., { write: true }) path runs.
+  const FIXTURE = path.resolve(import.meta.dirname, "fixtures", "plan-dropped-fields", "906-dropped-fields");
   const prev = process.env.BAL_CHANNEL;
   const dirs: string[] = [];
   afterEach(async () => {
     if (prev === undefined) delete process.env.BAL_CHANNEL; else process.env.BAL_CHANNEL = prev;
     for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
   });
-  it("006 (c1-s26, c2-s27, c2-s30 still dropped) on a copy: --write throws naming them, plan.json unchanged, no backup", async () => {
+  const copy = async () => {
     process.env.BAL_CHANNEL = "dafatir-alzaman";
     const tmp = await mkdtemp(path.join(os.tmpdir(), "plan-dropped-"));
     dirs.push(tmp);
-    const ep = path.join(tmp, "006-al-safina");
-    await cp(path.join("channels", "dafatir-alzaman", "episodes", "006-al-safina"), ep, { recursive: true });
+    const ep = path.join(tmp, "906-dropped-fields");
+    await cp(FIXTURE, ep, { recursive: true });
+    return ep;
+  };
+  const listing = async (ep: string) => (await readdir(ep)).sort();
+  const NOW = "2026-12-07T00:00:00.000Z";
+
+  it("--write throws naming the dropped fields; plan.json unchanged byte for byte, no file added (no backup)", async () => {
+    const ep = await copy();
     const before = await readFile(path.join(ep, "plan.json"));
-    const listing = async () => (await import("node:fs/promises")).readdir(ep);
-    const filesBefore = (await listing()).sort();
-    const err = await planFromScenesFile(ep, { write: true, overwriteDesigned: true, now: "2026-12-07T00:00:00.000Z" }).then(() => null, (e: Error) => e);
+    const filesBefore = await listing(ep);
+    const err = await planFromScenesFile(ep, { write: true, overwriteDesigned: true, now: NOW }).then(() => null, (e: Error) => e);
     expect(err?.message).toMatch(/لم تُكتب الخطة/);
-    for (const id of ["c1-s26", "c2-s27", "c2-s30"]) expect(err?.message).toContain(id);
+    expect(err?.message).toMatch(/c1-s1: tafsir/);
+    expect(err?.message).toMatch(/c1-s2: note/);
     expect((await readFile(path.join(ep, "plan.json"))).equals(before)).toBe(true);
-    expect((await listing()).sort()).toEqual(filesBefore);
+    expect(await listing(ep)).toEqual(filesBefore);
+  });
+
+  it("control: the same fixture with the two rows written correctly passes and is written, so the dropped fields are the only refusal", async () => {
+    const ep = await copy();
+    const md = await readFile(path.join(ep, "scenes.md"), "utf8");
+    const fixed = md.replace("tafsir السطر الأول «منها", "`tafsir` «منها")
+      .replace("تعليق الهامش «فكيف نتعامل مع هذه الروايات؟» (`note`،", "تعليق الهامش `note` «فكيف نتعامل مع هذه الروايات؟» (");
+    expect(fixed).not.toBe(md);
+    await writeFile(path.join(ep, "scenes.md"), fixed);
+    const dry = await planFromScenesFile(ep, { now: NOW });
+    expect(dry.problems).toEqual([]);
+    const r = await planFromScenesFile(ep, { write: true, overwriteDesigned: true, now: NOW });
+    expect(r.written).toBe(true);
+    // the committed plan.json is exactly what these corrected rows produce
+    const props = (await import("node:fs/promises")).readFile(path.join(FIXTURE, "plan.json"), "utf8");
+    const scenes = (JSON.parse(await props) as { chapters: { scenes: { id: string; props: Record<string, string> }[] }[] }).chapters.flatMap((c) => c.scenes);
+    expect(scenes.find((s) => s.id === "c1-s1")?.props.tafsir).toBe("منها ما يُروى في الكتب القديمة");
+    expect(scenes.find((s) => s.id === "c1-s2")?.props.note).toBe("فكيف نتعامل مع هذه الروايات؟");
   });
 });
