@@ -165,6 +165,12 @@ export const submitSceneAvPreview = (p: SceneFirstProduction, sceneId: string, s
   const s = p.scenes[i]!;
   if (sourceSha256 !== s.sourceSha256)
     return block("The submitted sound/visual input differs from the current scene.");
+  // QA-04: the same bytes sent again (stale tab, double click, concurrent request) never reopen an approved scene
+  // nor drop the assembly, Master and publish permission; only a new render is reviewed again.
+  if (s.status === "approved" && s.approval?.previewSha256 === previewSha256)
+    return block("This scene is already approved on these exact bytes.");
+  if (s.status === "in_review" && s.previewSha256 === previewSha256)
+    return block("This scene is already in review on these exact bytes.");
   return replaceScene(p, i, { id: s.id, sourceSha256, status: "in_review", previewSha256 });
 };
 
