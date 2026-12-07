@@ -54,6 +54,8 @@ const EXACT: Record<string, string> = {
   "The storyboard changed before approval.": "تغيّر الستوري بورد منذ فتحته؛ حُدّثت الحالة، اعتمد مجددًا.",
   "Script already approved; edit explicitly to reopen.": "السكريبت معتمد بالفعل؛ حُدّثت الحالة.",
   "Storyboard already approved; edit explicitly to reopen.": "الستوري بورد معتمد بالفعل؛ حُدّثت الحالة.",
+  "This scene is already approved on these exact bytes.": "المشهد معتمد بالفعل على هذه النسخة نفسها؛ حُدّثت الحالة.",
+  "This scene is already in review on these exact bytes.": "المشهد أُرسل للمراجعة بالفعل؛ حُدّثت الحالة.",
   "Every scene needs a stable, safe, unique identifier.": "كل مشهد يحتاج معرّفًا ثابتًا فريدًا؛ أعد تجهيز الخطة من السكريبت.",
   "A Studio source is not a regular file.": "أحد ملفات الحلقة ليس ملفًا عاديًا (اختصار أو مجلد)؛ أرسل هذه الرسالة إلى Claude.",
   "Scene ledger is not a regular file.": "سجل اعتمادات المشاهد ليس ملفًا عاديًا؛ أرسل هذه الرسالة إلى Claude.",
