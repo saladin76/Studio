@@ -16,6 +16,7 @@ import { createE2eIsolation } from "./isolation";
 import { balApi } from "../../app/server/api";
 import { cleanGitEnv } from "../../scripts/git-env.mjs";
 import { E2E_EPISODE } from "./channels";
+import { grantTestMacRenderPermit } from "../helpers/macRenderPermit";
 
 export const repo = path.resolve(import.meta.dirname, "..", "..");
 export const fixturesDir = path.join(repo, "tests", "fixtures", "e2e");
@@ -81,6 +82,8 @@ export const startStudio = async (channel: string): Promise<Studio> => {
   for (const k of ["BAL_CONTENT_SYNC", "BAL_NOTES_SYNC"]) delete process.env[k];
   let restoreEnv: () => void;
   try { restoreEnv = iso.apply(); } catch (e) { await iso.cleanup(); throw e; }
+  // QA-04: grant only after applying the E2E isolation env; never the owner permit.
+  try { await grantTestMacRenderPermit(50); } catch (e) { restoreEnv(); await iso.cleanup(); throw e; }
 
   let vite: ViteDevServer;
   try {
