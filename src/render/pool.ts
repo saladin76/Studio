@@ -170,7 +170,8 @@ const killTree = (pid: number, signal: NodeJS.Signals) => {
  * سجل المهام الجارية على الجهاز كله (لا في هذه العملية وحدها): الاستوديو وأوامر الرندر قد تعمل معًا،
  * فكل طابور يحسب مهام غيره عند تقدير الذاكرة. ملف صغير لكل مهمة جارية، ويُهمل ملف عملية ميتة.
  */
-const SLOTS = path.join(os.tmpdir(), "bal-render-slots");
+/** BAL_RENDER_SLOTS_DIR: the isolated test run only (src/studio/e2eIsolation.ts), so a test never holds the live Studio's slots */
+export const renderSlotsDir = () => process.env.BAL_RENDER_SLOTS_DIR || path.join(os.tmpdir(), "bal-render-slots");
 /** EPERM = the process exists but belongs to another user: alive (QA, 10 Nov 2026). */
 const alive = (pid: number) => {
   try {
@@ -185,9 +186,9 @@ const SLOT_UNREADABLE_GRACE_MS = 60_000;
 export const hostSlots = {
   register(id: string, pid: number, estimateMB: number) {
     try {
-      mkdirSync(SLOTS, { recursive: true });
+      mkdirSync(renderSlotsDir(), { recursive: true });
       // Atomic (tmp + rename): another queue never reads a half-written slot.
-      const file = path.join(SLOTS, `${process.pid}-${pid}.json`);
+      const file = path.join(renderSlotsDir(), `${process.pid}-${pid}.json`);
       const tmp = `${file}.${process.pid}.tmp`;
       writeFileSync(tmp, JSON.stringify({ id, pid, owner: process.pid, estimateMB }));
       renameSync(tmp, file);
@@ -196,7 +197,7 @@ export const hostSlots = {
     }
   },
   release(pid: number) {
-    rmSync(path.join(SLOTS, `${process.pid}-${pid}.json`), { force: true });
+    rmSync(path.join(renderSlotsDir(), `${process.pid}-${pid}.json`), { force: true });
   },
   /**
    * مهام الطوابير الأخرى الجارية الآن. يُحذف ملف عملية ميتة فقط؛ ملف عملية حية لا يُمس أبدًا،
@@ -205,9 +206,9 @@ export const hostSlots = {
   foreign(): { pid: number; estimateMB: number }[] {
     try {
       const out: { pid: number; estimateMB: number }[] = [];
-      for (const f of readdirSync(SLOTS)) {
+      for (const f of readdirSync(renderSlotsDir())) {
         if (!f.endsWith(".json")) continue;
-        const file = path.join(SLOTS, f);
+        const file = path.join(renderSlotsDir(), f);
         try {
           const s = JSON.parse(readFileSync(file, "utf8")) as { pid: number; owner: number; estimateMB: number };
           if (!Number.isInteger(s.pid) || !Number.isInteger(s.owner)) throw new Error("bad slot");

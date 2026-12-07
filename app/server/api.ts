@@ -3,7 +3,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin, ViteDevServer } from "vite";
-import { busy, busyRefusal, longJobs, recoverStudioQueue, renderJobs, startRenderJob } from "./jobQueue.ts";
+import { busy, busyRefusal, longJobs, recoverStudioQueue, renderJobs, startRenderJob, studioQueueFile } from "./jobQueue.ts";
 import { ownerRefusal } from "./routeContext.ts";
 import { handleStudioRoutes } from "./routes/index.ts";
 import { contentSyncEnabled, createContentSync, setSharedContentSync } from "./contentSync.ts";
@@ -18,6 +18,7 @@ import { captureRouteError, handleErrorRoutes, isProgrammingError, testFault } f
 import { handlePronunciationRoutes } from "./pronunciationCheck.ts";
 import { startNightlyScheduler } from "./nightly.ts";
 import { redactSecrets, secretValues } from "../../src/studio/errorLog.ts";
+import { assertE2eIsolation, assertE2eWriteTargets, e2eIsolationProblems, e2eWriteTargetProblems, isE2eRun, studioBackgroundJobsAllowed } from "../../src/studio/e2eIsolation.ts";
 
 /**
  * واجهة برمجية محلية للاستوديو: تقرأ وتكتب نفس ملفات المستودع التي تستخدمها أوامر bal.
@@ -121,18 +122,48 @@ export const studioSecurityHeaders = (): Plugin => ({
 
 export const balApi = (): Plugin => ({
   name: "bal-api",
-  configureServer(server: ViteDevServer) {
-    // استعادة طابور الرندر بعد إعادة تشغيل الاستوديو (الأمر 010)
-    // Never replay legacy render/packaging jobs while V2's guarded API is enforced.
-    // A saved job payload is not a trusted V2 approval token.
-    void recoverStudioQueue();
-    installStudioCrashGuard();
+  // async only for the test run (BAL_E2E=1): the owner's Studio never awaits here, so it starts exactly as before
+  async configureServer(server: ViteDevServer) {
     /** تحميل وحدات المشروع (TypeScript) من جذر المستودع. */
     // ‎/@fs/ يحتاج مسارًا بشرطات مائلة للأمام (ويندوز: /@fs/C:/...)
     const load = async <T = any>(file: string): Promise<T> => {
       const abs = path.join(root, file).replace(/\\/g, "/");
       return (await server.ssrLoadModule(`/@fs${abs.startsWith("/") ? "" : "/"}${abs}`)) as T;
     };
+    // P0: تشغيل الاختبار (BAL_E2E=1) لا يبدأ إلا معزولًا تمامًا، والرفض هنا قبل أي مهمة أو كتابة: متغيرات المسارات، ثم كل
+    // وجهة كتابة محسوبة بدوالّها الفعلية بعد حل الروابط الرمزية (src/studio/e2eIsolation.ts، e2eWriteTargets.ts). ويُعاد
+    // الفحص قبل كل طلب API وكل دورة لعامل المشاهد (رابط تغيّر بعد البدء ⇒ رفض بلا كتابة). والمهام الخلفية للإنتاج لا تبدأ.
+    let e2eRecheck: (() => Promise<string[]>) | null = null;
+    if (isE2eRun()) {
+      assertE2eIsolation();
+      const targetsMod = await load("/src/studio/e2eWriteTargets.ts");
+      const { backupRoot } = await load("/app/server/safeUpdate.ts");
+      const targets = () => targetsMod.e2eWriteTargets({ "طابور الرندر": studioQueueFile(), "نسخ التحديث": backupRoot() });
+      assertE2eWriteTargets(targets());
+      let last = 0;
+      let cached: string[] = [];
+      e2eRecheck = async () => {
+        if (Date.now() - last < 200) return cached;
+        cached = [...e2eIsolationProblems(process.env, { afterStart: true }), ...e2eWriteTargetProblems(targets())];
+        last = Date.now();
+        return cached;
+      };
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith("/api/")) return next();
+        const problems = await e2eRecheck!();
+        if (!problems.length) return next();
+        console.error(`[studio] e2e isolation broken; request refused: ${problems.join(" | ")}`);
+        res.statusCode = 503;
+        res.setHeader("content-type", "application/json; charset=utf-8");
+        res.end(JSON.stringify({ error: `العزل لم يعد مثبتًا؛ لم يُنفَّذ الطلب: ${problems.join("؛ ")}` }));
+      });
+    }
+    const productionBackground = studioBackgroundJobsAllowed();
+    // استعادة طابور الرندر بعد إعادة تشغيل الاستوديو (الأمر 010)
+    // Never replay legacy render/packaging jobs while V2's guarded API is enforced.
+    // A saved job payload is not a trusted V2 approval token.
+    void recoverStudioQueue();
+    installStudioCrashGuard();
 
     const checkText = async (text: string, file = "script.md") => {
       const { parseScript } = await load("/src/script/parse.ts");
@@ -143,11 +174,11 @@ export const balApi = (): Plugin => ({
     // أسرار الاعتماد المحلية تُولَّد مرة واحدة في .env، فيعمل الاعتماد بلا إعداد يدوي
     const secretsReady = load("/src/settings/env.ts").then((m) => m.ensureLocalSecrets()).catch((e) => console.error("[studio] local secrets:", (e as Error).message));
     // صندوق ملاحظات المالك: ما بقي «بانتظار الإرسال» (بلا اتصال) يُعاد عند كل تشغيل، في الخلفية (docs/studio/notes-inbox.md)
-    void Promise.all([load("/src/studio/notesSync.ts"), load("/src/channel/index.ts")])
+    if (!isE2eRun()) void Promise.all([load("/src/studio/notesSync.ts"), load("/src/channel/index.ts")])
       .then(([sync, ch]) => sync.scheduleStudioNotesSync(ch.channelsDir()))
       .catch((e) => console.error("[studio] owner notes retry:", (e as Error).message));
     // معاينات الجلسات السحابية (D75): git pull لا يجلب فروع previews/* الثقيلة (refspec سالب، محلي، مرة واحدة)
-    void load("/src/render/cloudPreviews.ts")
+    if (!isE2eRun()) void load("/src/render/cloudPreviews.ts")
       .then((cp) => cp.ensurePreviewFetchExclusion(root, (m: string) => console.log(m)))
       .catch((e) => console.error("[studio] cloud previews fetch config:", (e as Error).message));
     // «أصلح الكلمة» انقطع بعد شراء المقطع وقبل تسجيله: يُنقل إلى voice/superseded/sentences (لا يُحذف)
@@ -162,13 +193,13 @@ export const balApi = (): Plugin => ({
       .catch((e) => console.error("[studio] old previews:", (e as Error).message));
     // D120 (العمل ٧): السجلات القديمة التي لا يقرؤها شيء تُنقل مرة مع كل تشغيل إلى أرشيف محلي في .studio/ بعد نسخة في
     // ~/balislam-backup (src/studio/legacyMigration.ts). لا شيء ⇒ لا كتابة. لا يُعتمد بها شيء ولا يُلغى. لا يعمل داخل الاختبارات.
-    if (!process.env.VITEST) void Promise.all([load("/src/studio/legacyMigration.ts"), load("/src/channel/index.ts")])
+    if (productionBackground) void Promise.all([load("/src/studio/legacyMigration.ts"), load("/src/channel/index.ts")])
       .then(([m, ch]) => m.migrateLegacyRecords({ channelsDir: ch.channelsDir() }))
       .then((r) => { if (r.moved.length || r.skipped.length) console.log(`[studio] ${r.moved.length ? "legacy records archived" : "legacy records left in place"}: ${r.moved.length} moved, ${r.skipped.length} left.`); })
       .catch((e) => console.error("[studio] legacy migration:", (e as Error).message));
     // D244 البند ٥: نسخة يومية للسجل الموقّع لكل الحلقات على المجلد المشترك (backups/ledger/، آخر ٣٠)؛ تُفحص كل ساعة
     // D284: لا وصول إلى المجلد المشترك قبل فحصه في عملية منفصلة بمهلة ١٠ ث (shareReach)؛ المعلّق لا يوقف التشغيل
-    if (!process.env.VITEST) void Promise.all([load("/src/studio/ledgerBackup.ts"), load("/src/render/worker/shareReach.ts")]).then(([m, reach]) => {
+    if (productionBackground) void Promise.all([load("/src/studio/ledgerBackup.ts"), load("/src/render/worker/shareReach.ts")]).then(([m, reach]) => {
       const share = process.env.BAL_SHARE || "/Volumes/bal-share";
       const tick = () => reach.shareConnected(share).then((ok: boolean) => ok ? m.dailyLedgerBackup(root, share) : null)
         .then((d: string | null) => { if (d) console.log(`[studio] ledger backup: ${d}`); }).catch(() => {});
@@ -176,7 +207,7 @@ export const balApi = (): Plugin => ({
       setInterval(tick, 60 * 60 * 1000).unref?.();
     }).catch((e) => console.error("[studio] ledger backup:", (e as Error).message));
     // D191: الطابور الليلي (ما اعتمده المالك وحده، بلا صوت مدفوع ولا نشر) والمراجعة الأسبوعية، ما دام الاستوديو يعمل
-    void startNightlyScheduler(root, load).catch((e) => console.error("[studio] nightly scheduler:", (e as Error).message));
+    if (!isE2eRun()) void startNightlyScheduler(root, load).catch((e) => console.error("[studio] nightly scheduler:", (e as Error).message));
     // «كل الأماكن نسخة واحدة» (D101): حفظ محتوى المالك في main واستقبال التحديثات آليًا، على جهاز المالك وحده
     const contentSync = createContentSync(root, {
       canRestart: () => busy.size === 0 && !sceneWorker.busy() && ![...renderJobs.values(), ...longJobs.values()].some((j) => j.status === "running"),
@@ -193,6 +224,7 @@ export const balApi = (): Plugin => ({
     const sceneImportFailed = new Map<string, number>();
     const sceneWorkerImporting = new Set<string>();
     const sceneWorker = createSceneWorkerLoop(async (ch, ep) => {
+      if (e2eRecheck && (await e2eRecheck()).length) return false; // P0: isolation broken after start: no share access
       const channelMod = await load("/src/channel/index.ts");
       return channelMod.runWithChannel(ch, async () => {
         const key = `${ch}/${ep}`;
@@ -234,7 +266,7 @@ export const balApi = (): Plugin => ({
     sceneWorker.start();
     // D284: المجلد المشترك يُفحص في الخلفية (عملية منفصلة بمهلة ١٠ ث) فلا يوقف التشغيل ولا الخادم إن علِق، و«خطة الطابور»
     // المحفوظة على الماك (out/worker-studio/queue-plan.json) يُرسل منها كل دقيقة ما تحقق شرطه بالأوامر القائمة وكل بواباتها.
-    if (!process.env.VITEST) void Promise.all([load("/src/render/worker/shareReach.ts"), load("/src/render/worker/queuePlan.ts"), load("/src/studio/sceneToWorker.ts")])
+    if (productionBackground) void Promise.all([load("/src/render/worker/shareReach.ts"), load("/src/render/worker/queuePlan.ts"), load("/src/studio/sceneToWorker.ts")])
       .then(([reach, plan, toWorker]) => {
         const share: string = toWorker.studioSharePath();
         reach.startShareMonitor(share);

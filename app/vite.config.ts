@@ -8,7 +8,8 @@ const root = path.resolve(import.meta.dirname, "..");
 // ملف المفاتيح يمكن مشاركته بين worktrees عند تحديد BAL_ENV_FILE صراحةً.
 // لا ننسخ المفاتيح ولا نستوردها من مجلد مشروع آخر تلقائيًا.
 const envPath = process.env.BAL_ENV_FILE ? path.resolve(process.env.BAL_ENV_FILE) : path.join(root, ".env");
-if (existsSync(envPath)) process.loadEnvFile(envPath);
+// P0: تشغيل الاختبار (BAL_E2E=1) لا يحمّل .env المستودع (مفاتيح الإنتاج) أبدًا؛ بلا BAL_ENV_FILE معزول يرفضه الخادم.
+if (existsSync(envPath) && !(process.env.BAL_E2E === "1" && !process.env.BAL_ENV_FILE)) process.loadEnvFile(envPath);
 
 /** Prevent Vite's own static and /@fs middleware from exposing private
  * narration, Quran recordings, episode images or old public/_render snapshots. */

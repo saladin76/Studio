@@ -7,8 +7,9 @@ import { assertNoLinkedPath, copyUnlinkedFile, ensureUnlinkedDirectory } from ".
 import { projectRoot } from "../config/paths";
 
 /** Persistent local staging lives outside Vite publicDir; each Remotion bundle
- * receives only the specific immutable snapshot it is authorized to consume. */
-export const defaultRenderMediaRoot = () => path.join(projectRoot, "renders", ".private-media");
+ * receives only the specific immutable snapshot it is authorized to consume. BAL_RENDER_MEDIA_ROOT: the isolated
+ * test run only (src/studio/e2eIsolation.ts). */
+export const defaultRenderMediaRoot = () => process.env.BAL_RENDER_MEDIA_ROOT || path.join(projectRoot, "renders", ".private-media");
 
 export type RenderStageFile = { kind: "voice" | "sfx" | "recitations" | "images"; name: string; source: string };
 export type RenderStageOptions = { publicRoot: string; signal?: AbortSignal };

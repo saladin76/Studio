@@ -19,8 +19,9 @@
  * Playwright is resolved from the project, PLAYWRIGHT_MODULE, or /opt/node-tools. Exit code 1 when anything fails.
  */
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { existsSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cp, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -44,10 +45,27 @@ const loadPlaywright = () => {
 };
 const { chromium } = loadPlaywright();
 
-// ── a temporary channels folder (under renders/, so the media guard serves it like the owner's own files) ──
-await mkdir(path.join(repo, "renders"), { recursive: true });
-const root = await mkdtemp(path.join(repo, "renders", "e2e-ui-"));
-const drive = await mkdtemp(path.join(os.tmpdir(), "bal-e2e-ui-drive-"));
+// ── P0: one isolation folder, ready BEFORE the Studio starts (under renders/, so the media guard serves it like the
+// owner's own files): the share, HOME, Drive, .env and the device key, the render queue and media, the error log, the
+// Vite cache and the Mac render permit. The server itself refuses BAL_E2E=1 without it (src/studio/e2eIsolation.ts),
+// production background jobs do not start, and the folder is removed after success or failure (BAL_E2E_KEEP keeps it).
+const { assertSafeOutputDir, createE2eIsolation, projectWritesSince } = await import("../isolation.ts");
+const startedAt = Date.now();
+let iso;
+try { iso = await createE2eIsolation(path.join(repo, "renders"), "e2e-ui-", { standalone: true }); }
+catch (e) { console.error(`FAIL ${e.message}`); process.exit(1); }
+process.on("exit", () => { if (!process.env.BAL_E2E_KEEP) rmSync(iso.base, { recursive: true, force: true }); });
+for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => process.exit(130));
+// the optional screenshots folder: only a temporary folder (or the isolation one), checked before anything runs
+if (shots) { try { assertSafeOutputDir(shots, { isolationRoot: iso.base }); } catch (e) { console.error(`FAIL ${e.message}`); process.exit(1); } }
+// the browsers installed for this user stay where Playwright put them (HOME changes below)
+process.env.PLAYWRIGHT_BROWSERS_PATH ||= process.platform === "darwin" ? path.join(os.homedir(), "Library", "Caches", "ms-playwright")
+  : process.platform === "win32" ? path.join(process.env.LOCALAPPDATA || os.homedir(), "ms-playwright") : path.join(os.homedir(), ".cache", "ms-playwright");
+try { iso.apply(); } catch (e) { console.error(`FAIL ${e.message}`); process.exit(1); }
+const root = iso.env.BAL_CHANNELS_DIR;
+const drive = iso.env.BAL_DRIVE_PUBLISH_DIR;
+// D232: on the Mac the Studio renders only with a permit; the journey's own, in the isolation folder (never the owner's)
+await (await import("../../../src/render/macRenderPermit.ts")).grantMacRenderPermit({ ownerWords: "اختبار آلي: إذن رندر في مجلد العزل", uses: 50, minutes: 120 });
 const chDir = path.join(root, CH);
 for (const ch of new Set([CH, ...DOCK_CHANNELS])) {
   await mkdir(path.join(root, ch, "episodes"), { recursive: true });
@@ -60,11 +78,6 @@ const passEditor = async (ch, ep) => {
   const { recordEditorPass } = await import("../../../src/studio/scriptPipelineStore.ts");
   return recordEditorPass(path.join(eps, dir, "script.md"), { by: "محرر الاختبار", recordedBy: "e2e-ui" });
 };
-Object.assign(process.env, {
-  BAL_CHANNELS_DIR: root, BAL_ENV_FILE: path.join(root, ".env"), BAL_CONTENT_SYNC: "off", BAL_DRIVE_PUBLISH_DIR: drive,
-  BAL_VOICE_PROVIDER: "fake", BAL_E2E: "1", BAL_E2E_RENDER: "tiny",
-});
-for (const k of ["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "BAL_WORKFLOW_HMAC_KEY", "BAL_DRIVE_PREVIEWS_DIR"]) delete process.env[k];
 
 // D136: every request the fake voice provider receives (the Studio runs in this process), to check what a tone sends
 const voiceCalls = (globalThis.__balFakeVoiceCalls = []);
@@ -78,8 +91,12 @@ globalThis.fetch = async (input, init) => {
 };
 
 const { createServer } = await import("vite");
-const vite = await createServer({ configFile: path.join(repo, "app", "vite.config.ts"), logLevel: "error", server: { port, strictPort: true, host: "127.0.0.1", hmr: false, watch: null } });
-await vite.listen();
+let vite;
+try {
+  vite = await createServer({ configFile: path.join(repo, "app", "vite.config.ts"), logLevel: "error", cacheDir: iso.viteCacheDir,
+    server: { port, strictPort: true, host: "127.0.0.1", hmr: false, watch: null } });
+  await vite.listen();
+} catch (e) { await vite?.close().catch(() => {}); console.error(`FAIL the Studio did not start: ${e.message}`); process.exit(1); }
 const origin = `http://127.0.0.1:${port}`;
 const fails = [];
 const ok = (cond, what) => { console.log(`${cond ? "ok  " : "FAIL"} ${what}`); if (!cond) fails.push(what); };
@@ -414,10 +431,14 @@ try {
 } finally {
   await browser?.close().catch(() => {});
   await vite.close().catch(() => {});
-  if (!process.env.BAL_E2E_KEEP) {
-    await rm(root, { recursive: true, force: true });
-    await rm(drive, { recursive: true, force: true });
-  } else console.log(`kept ${root} ${drive}`);
+  // P0: nothing written in the repository outside the isolation folder (renders/, .studio/, out/, .env…), nor in the
+  // git config it shares with the owner's checkout, nor in the Vite cache of node_modules
+  let gitConfig = "";
+  try { gitConfig = path.resolve(repo, execFileSync("git", ["rev-parse", "--git-common-dir"], { cwd: repo, encoding: "utf8" }).trim(), "config"); } catch { /* not a checkout */ }
+  const leaks = await projectWritesSince(repo, startedAt, [iso.base], [gitConfig, path.join(repo, "node_modules", ".vite")].filter(Boolean));
+  ok(leaks.length === 0, `nothing written outside the isolation folder (${leaks.slice(0, 20).join(", ")})`);
+  if (process.env.BAL_E2E_KEEP) console.log(`kept ${iso.base}`);
+  else await rm(iso.base, { recursive: true, force: true });
 }
 console.log(fails.length ? `\n${fails.length} failed` : "\nall passed");
 process.exit(fails.length ? 1 : 0);

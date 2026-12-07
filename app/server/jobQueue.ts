@@ -103,7 +103,10 @@ export const ownerLogLine = (line: string, log: string[]): string | null => {
  * المصنَّف في renders/studio-queue.json ولا يمس غيرها. وعند إعادة تشغيل الاستوديو تُستعاد المنتظرة
  * والمنقطعة منها (recoverStudioQueue) وتعود بطاقاتها إلى الواجهة.
  */
-export const studioPool = new RenderPool({ ledger: path.join(path.resolve(import.meta.dirname, "..", ".."), "renders", "studio-queue.json") });
+const defaultStudioQueueFile = path.join(path.resolve(import.meta.dirname, "..", ".."), "renders", "studio-queue.json");
+/** BAL_STUDIO_QUEUE_FILE للاختبار المعزول وحده (src/studio/e2eIsolation.ts)؛ يُقرأ عند كل استعمال لا عند التحميل */
+export const studioQueueFile = () => process.env.BAL_STUDIO_QUEUE_FILE || defaultStudioQueueFile;
+export const studioPool = new RenderPool({ get ledger() { return studioQueueFile(); } });
 export const queued = (j: { log: string[] }, id: string) => {
   const ahead = queuePosition(studioPool, id);
   j.log.push(`في الطابور: ينتظر ذاكرة كافية لبدء الرندر${ahead ? ` (${ahead} قبله)` : ""}…`);
